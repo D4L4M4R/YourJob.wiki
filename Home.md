@@ -1,17 +1,70 @@
-Cuando se hace click al botón del componente, se llama a este método:
+Tengo este control que 
 
-  openModal(event: MouseEvent): void {
-    const buttonRect = (event.target as HTMLElement).getBoundingClientRect();
+import { Component, ComponentRef, ElementRef, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
+import { PopupService } from './popup-service.service';
 
-    this.popupService.openPopup(null, 'Nuevo título del modal', {
-      someInput: 'Initial data'
-    },
-      buttonRect.bottom,
-      buttonRect.left
-    );
+@Component({
+  selector: 'pm-popup-global-info-pricings',
+  templateUrl: './popup-global-info-pricings.component.html',
+  styleUrls: ['./popup-global-info-pricings.component.css']
+})
+export class PopupGlobalInfoPricingsComponent implements OnInit, OnDestroy {
+  @Input() title: string = '';
+  @Input() positionTop?: number = 100;
+  @Input() positionLeft?: number = 100;
+  @Input() component: any;
+  @Input() data: any;
+  @Output() close = new EventEmitter<void>();
+
+  @ViewChild('popup', { static: true }) popupElement!: ElementRef;
+
+  constructor(private popupService: PopupService){}
+
+  public isVisible: boolean = true;
+
+  private childComponentRef!: ComponentRef<any>;
+  private isDragging = false;
+  private startX = 0;
+  private startY = 0;
+
+  ngOnInit(): void {
+    console.log(this.data);
   }
 
-Este es el servicio que se encarga de abrir el modal:
+  startDragging(event: MouseEvent): void {
+    this.isDragging = true;
+    this.startX = event.clientX - this.positionLeft!;
+    this.startY = event.clientY - this.positionTop!;
+
+    // Avoid to select the text while you drag
+    event.preventDefault();
+  }
+
+  @HostListener('document:mousemove', ['$event'])
+  onDragging(event: MouseEvent): void {
+    if (!this.isDragging) return;
+
+    this.positionLeft = event.clientX - this.startX;
+    this.positionTop = event.clientY - this.startY;
+  }
+
+  stopDragging(): void {
+    this.isDragging = false;
+  }
+
+  closePopup(): void {
+    this.childComponentRef?.destroy();
+    this.isVisible = false;
+  }
+
+  ngOnDestroy(): void {
+    this.childComponentRef?.destroy();
+  }
+}
+
+
+
+Este es el servicio que maneja la funcionalidad del popup:
 
 import { Injectable, ComponentRef, ComponentFactoryResolver, ApplicationRef, Injector } from '@angular/core';
 import { PopupGlobalInfoPricingsComponent } from './popup-global-info-pricings.component';
@@ -20,15 +73,18 @@ import { PopupGlobalInfoPricingsComponent } from './popup-global-info-pricings.c
   providedIn: 'root',
 })
 export class PopupService {
-  private popups: ComponentRef<any>[] = [];
+  private isPopupOpen: boolean = false;
 
   constructor(
     private resolver: ComponentFactoryResolver,
     private appRef: ApplicationRef,
     private injector: Injector
-  ) {}
+  ) { }
 
   openPopup(component: any, title: string, data?: any, positionTop?: number, positionLeft?: number): void {
+
+    if (this.isPopupOpen) return;
+
     const factory = this.resolver.resolveComponentFactory(PopupGlobalInfoPricingsComponent);
     const popupRef = factory.create(this.injector);
 
@@ -43,17 +99,13 @@ export class PopupService {
     this.appRef.attachView(popupRef.hostView);
     document.body.appendChild(popupRef.location.nativeElement);
 
-    this.popups.push(popupRef);
+    this.isPopupOpen = true;
   }
 
-  closePopup(popupRef: ComponentRef<any>): void {
-    const index = this.popups.indexOf(popupRef);
-    if (index > -1) {
-      this.appRef.detachView(popupRef.hostView);
-      popupRef.destroy();
-      this.popups.splice(index, 1);
-    }
+  private closePopup(popupRef: ComponentRef<any>): void {
+    this.appRef.detachView(popupRef.hostView);
+    popupRef.destroy();
+
+    this.isPopupOpen = false;
   }
 }
-
-El problema es que si el usuario le da varias veces al botón se abren varias copias iguales. Cómo puedo evitar abrir más de una ventana?
