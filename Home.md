@@ -1,73 +1,73 @@
-import { Component, ElementRef, EventEmitter, HostListener, Input, OnInit, Output, ViewChild } from '@angular/core';
+He creado este componente:
 
-@Component({
-  selector: 'app-popup-wrapper',
-  template: `
-    <div
-      class="popup"
-      [ngStyle]="{ top: positionTop + 'px', left: positionLeft + 'px' }"
-      #popup
-    >
-      <div
-        class="popup-header"
-        (mousedown)="startDragging($event)"
-        (mouseup)="stopDragging()"
-      >
+<div class="popup">
+    <div class="popup-header"
+         (mousedown)="startDragging($event)"
+         (mouseup)="stopDragging()">
         <span>{{ title }}</span>
         <button (click)="close.emit()">X</button>
-      </div>
-      <div class="popup-body">
-        <ng-container #dynamicComponent></ng-container>
-      </div>
     </div>
-  `,
-  styles: [
-    `
-      .popup {
-        position: fixed;
-        width: 400px;
-        border: 1px solid #ccc;
-        background: #fff;
-        z-index: 1000;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-      }
-      .popup-header {
-        display: flex;
-        justify-content: space-between;
-        background: #007bff;
-        color: #fff;
-        padding: 10px;
-        cursor: move;
-      }
-      .popup-body {
-        padding: 10px;
-      }
-    `,
-  ],
+    <div class="popup-body">
+        <ng-container #dynamicComponent>
+            What is Lorem Ipsum?
+            Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the
+            industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and
+            scrambled it to make a type specimen book. It has survived not only five centuries, but also the leap into
+            electronic typesetting, remaining essentially unchanged. It was popularised in the 1960s with the release of
+            Letraset sheets containing Lorem Ipsum passages, and more recently with desktop publishing software like
+            Aldus PageMaker including versions of Lorem Ipsum.
+        </ng-container>
+    </div>
+</div>
+
+.popup {
+  position: fixed;
+  top: 50px;
+  left: 50px;
+  width: 400px;
+  border: 1px solid #ccc;
+  background: #fff;
+  z-index: 1000;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+.popup-header {
+  display: flex;
+  justify-content: space-between;
+  background: #007bff;
+  color: #fff;
+  padding: 10px;
+  cursor: move;
+}
+.popup-body {
+  padding: 10px;
+}
+
+import { Component, ElementRef, EventEmitter, HostListener, Input, Output, ViewChild } from '@angular/core';
+
+@Component({
+  selector: 'pm-popup-global-info-pricings',
+  templateUrl: './popup-global-info-pricings.component.html',
+  styleUrls: ['./popup-global-info-pricings.component.css']
 })
-export class PopupWrapperComponent implements OnInit {
+export class PopupGlobalInfoPricingsComponent {
   @Input() title: string = '';
   @Output() close = new EventEmitter<void>();
 
   @ViewChild('popup', { static: true }) popupElement!: ElementRef;
 
-  positionTop: number = 100; // Posición inicial
+  positionTop: number = 100;
   positionLeft: number = 100;
 
   private isDragging = false;
   private startX = 0;
   private startY = 0;
 
-  constructor() {}
-
-  ngOnInit(): void {}
-
   startDragging(event: MouseEvent): void {
     this.isDragging = true;
     this.startX = event.clientX - this.positionLeft;
     this.startY = event.clientY - this.positionTop;
 
-    // Evitar que el texto se seleccione mientras arrastras
+    // Avoid to select the text while you drag
     event.preventDefault();
   }
 
@@ -83,3 +83,9 @@ export class PopupWrapperComponent implements OnInit {
     this.isDragging = false;
   }
 }
+
+Y lo he incluido en otro así:
+
+<pm-popup-global-info-pricings></pm-popup-global-info-pricings>
+
+por qué no puedo mover esta ventana por la pantalla?
