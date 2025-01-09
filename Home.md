@@ -1,19 +1,18 @@
-import {
-  Component,
-  EventEmitter,
-  Input,
-  OnInit,
-  Output,
-  ViewChild,
-  ViewContainerRef,
-  ComponentFactoryResolver,
-} from '@angular/core';
+import { Component, ElementRef, EventEmitter, HostListener, Input, OnInit, Output, ViewChild } from '@angular/core';
 
 @Component({
   selector: 'app-popup-wrapper',
   template: `
-    <div class="popup">
-      <div class="popup-header">
+    <div
+      class="popup"
+      [ngStyle]="{ top: positionTop + 'px', left: positionLeft + 'px' }"
+      #popup
+    >
+      <div
+        class="popup-header"
+        (mousedown)="startDragging($event)"
+        (mouseup)="stopDragging()"
+      >
         <span>{{ title }}</span>
         <button (click)="close.emit()">X</button>
       </div>
@@ -26,8 +25,6 @@ import {
     `
       .popup {
         position: fixed;
-        top: 50px;
-        left: 50px;
         width: 400px;
         border: 1px solid #ccc;
         background: #fff;
@@ -50,25 +47,39 @@ import {
 })
 export class PopupWrapperComponent implements OnInit {
   @Input() title: string = '';
-  @Input() component: any;
-  @Input() data: any;
   @Output() close = new EventEmitter<void>();
-  @ViewChild('dynamicComponent', { read: ViewContainerRef }) dynamicComponent!: ViewContainerRef;
 
-  constructor(private resolver: ComponentFactoryResolver) {}
+  @ViewChild('popup', { static: true }) popupElement!: ElementRef;
 
-  ngOnInit(): void {
-    const factory = this.resolver.resolveComponentFactory(this.component);
-    const componentRef = this.dynamicComponent.createComponent(factory);
-    if (this.data) {
-      Object.assign(componentRef.instance, this.data);
-    }
+  positionTop: number = 100; // Posición inicial
+  positionLeft: number = 100;
 
-    // Propagar eventos desde el hijo
-    if (componentRef.instance['outputEvent']) {
-      componentRef.instance['outputEvent'].subscribe((event: any) =>
-        this.close.emit(event)
-      );
-    }
+  private isDragging = false;
+  private startX = 0;
+  private startY = 0;
+
+  constructor() {}
+
+  ngOnInit(): void {}
+
+  startDragging(event: MouseEvent): void {
+    this.isDragging = true;
+    this.startX = event.clientX - this.positionLeft;
+    this.startY = event.clientY - this.positionTop;
+
+    // Evitar que el texto se seleccione mientras arrastras
+    event.preventDefault();
+  }
+
+  @HostListener('document:mousemove', ['$event'])
+  onDragging(event: MouseEvent): void {
+    if (!this.isDragging) return;
+
+    this.positionLeft = event.clientX - this.startX;
+    this.positionTop = event.clientY - this.startY;
+  }
+
+  stopDragging(): void {
+    this.isDragging = false;
   }
 }
