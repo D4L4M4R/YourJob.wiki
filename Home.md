@@ -1,12 +1,19 @@
-  setLeaseAvailableChecked(marketplaceId: string, checked: boolean): void {
-    const config = this.marketplacesPricesConfig.find(cfg =>
-      cfg.marketplaceId == marketplaceId
-    );
+if (config) {
+    config.leaseAvailableChecked = checked;
 
-    if (config){
-      config.leaseAvailableChecked = checked;
-      if (config.availableFinanceModes?.map(item=> item.toLowerCase())?.includes('lease'))
+    if (!config.availableFinanceModes) {
+      config.availableFinanceModes = []; // Asegurar que existe el array
     }
 
-    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
+    if (checked) {
+      // Añadir 'lease' si no existe
+      if (!config.availableFinanceModes.map(item => item.toLowerCase()).includes('lease')) {
+        config.availableFinanceModes.push('lease');
+      }
+    } else {
+      // Eliminar 'lease' si existe
+      config.availableFinanceModes = config.availableFinanceModes.filter(
+        item => item.toLowerCase() !== 'lease'
+      );
+    }
   }
