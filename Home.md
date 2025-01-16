@@ -1,24 +1,17 @@
-  getMarkeplacePrices(marketplaceId: string): CampaignMarketplaceDetail | undefined {
-    return this.marketplacesPricesConfig.find(mk =>
-      mk.marketplaceId == marketplaceId
-    );
-    
-    
-    .map(mk => {
-      mk.pricings = mk.leaseGlobalInfoChecked ? [] : mk.pricings;
-      mk.loanPrices = mk.loanGlobalInfoChecked ? [] : mk.loanPrices;
-      mk.salePrices = mk.saleGlobalInfoChecked ? [] : mk.salePrices;
+private transformMarketplace(mk: CampaignMarketplaceDetail): CampaignMarketplaceDetail {
+  return {
+    ...mk,
+    pricings: mk.leaseGlobalInfoChecked ? [] : mk.pricings,
+    loanPrices: mk.loanGlobalInfoChecked ? [] : mk.loanPrices,
+    salePrices: mk.saleGlobalInfoChecked ? [] : mk.salePrices
+  };
+}
 
-      return mk;
-    });
-  }
+getAllMarkeplacePrices(): CampaignMarketplaceDetail[] {
+  return this.marketplacesPricesConfig.map(mk => this.transformMarketplace(mk));
+}
 
-  getAllMarkeplacePrices(): CampaignMarketplaceDetail[] {
-    return this.marketplacesPricesConfig.map(mk => {
-      mk.pricings = mk.leaseGlobalInfoChecked ? [] : mk.pricings;
-      mk.loanPrices = mk.loanGlobalInfoChecked ? [] : mk.loanPrices;
-      mk.salePrices = mk.saleGlobalInfoChecked ? [] : mk.salePrices;
-
-      return mk;
-    });
-  }
+getMarkeplacePrices(marketplaceId: string): CampaignMarketplaceDetail | undefined {
+  const found = this.marketplacesPricesConfig.find(mk => mk.marketplaceId === marketplaceId);
+  return found ? this.transformMarketplace(found) : undefined;
+}
