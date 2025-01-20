@@ -108,35 +108,24 @@ export class MarketplacePricingsComponent extends ComponentBase implements OnIni
       }),
     });
 
-    this.route.paramMap.subscribe(params => {
-      const marketplaceId = params.get('marketplaceId');
+    import { combineLatest } from 'rxjs';
 
-      console.log('marketplaceId: ' + marketplaceId);
+ngOnInit(): void {
+  this.sub = combineLatest([
+    this.route.paramMap, 
+    this.route.parent?.parent?.data ?? []
+  ]).subscribe(([params, data]) => {
+    const marketplaceId = params.get('marketplaceId');
+    const resolvedData = data['resolvedData'];
 
-      if (marketplaceId) {
-        this.marketplaceId = marketplaceId;
-      }
-    });
+    this.marketplaceId = marketplaceId ?? undefined;
+    this.campaignDetail = resolvedData?.campaignDetail;
+    this.campaignPricings = resolvedData?.campaignDetail?.pricings;
+    // ...
+    this.initializeMarketplaceDetail();
+  });
+}
 
-    this.subResolvedData = this.route.parent?.parent?.data.subscribe(data => {
-      this.campaignDetailResolved = data['resolvedData'] as CampaignDetailResolved;
-      if (this.campaignDetailResolved) {
-        if (this.campaignDetailResolved.error) {
-          this.openDialog(this.campaignDetailResolved.error);
-        }
-        else {
-          if (this.campaignDetailResolved && this.campaignDetailResolved.campaignDetail) {
-            this.campaignDetail = this.campaignDetailResolved.campaignDetail;
-
-            this.campaignPricings = this.campaignDetail.pricings;
-            this.campaignLoanPrices = this.campaignDetail.loanPrices;
-            this.campaignSalePrices = this.campaignDetail.salePrices;
-
-            this.initializeMarketplaceDetail();
-          }
-        }
-      }
-    });
 
     this.subLease = this.mainForm.get("lease")?.valueChanges.subscribe((pricings: PricingDetail[]) => {
       if (this.marketplaceId)
