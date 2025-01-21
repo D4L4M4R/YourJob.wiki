@@ -1,133 +1,170 @@
-Error: src/app/campaign-modification/pricing-modification/per-channel/popup-global-info/popup-global-info-pricings.component.spec.ts:3:50 - error TS2307: Cannot find module './popup-global-info-pricings/popup-global-info-pricings.component' or its corresponding 
-type declarations.
+import { TestBed } from '@angular/core/testing';
+import { MarketPricingsService } from './market-pricings.service';
+import { CampaignMarketplaceDetail, PricingDetail, SalePriceDetail } from '../../campaign-detail';
+import { PopupService } from './popup-global-info/popup-service.service';
 
-3 import { PopupGlobalInfoPricingsComponent } from './popup-global-info-pricings/popup-global-info-pricings.component';
-                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+describe('PricingPerMarketService tests', () => {
+  let service: MarketPricingsService;
+  let mockPopupServiceService;
 
+  beforeEach(() => {
+    mockPopupServiceService= jasmine.createSpyObj([]);  
 
-Error: src/app/campaign-modification/pricing-modification/per-channel/popup-global-info/popup-service.service.spec.ts:3:10 - error TS2305: Module '"./popup-service.service"' has no exported member 'PopupServiceService'.
+    TestBed.configureTestingModule({
+      declarations: [],
+      imports: [],
+      providers: [
+        { provide: PopupService, useValue: mockPopupServiceService }
+      ]
+    });
+    service = TestBed.inject(MarketPricingsService);
+  });
 
-3 import { PopupServiceService } from './popup-service.service';
-           ~~~~~~~~~~~~~~~~~~~
+  it('should be created', () => {
+    expect(service).toBeTruthy();
+  });
 
+  it('should return no prices if availableFinanceModes is empty)', () => {
+    //Arrange
+    const campaignMarketplacesDetails: CampaignMarketplaceDetail[] = [
+      {
+        marketplaceId: 'LDA',
+        availableFinanceModes: [],
+        pricings: [],
+        loanPrices: [
+          { termInMonths: 12, monthFee: 150, pricingId: '321321' } as PricingDetail
+        ],
+        salePrices: undefined,
+        status: 'active',
+        publicationDate: null,
+        cancelDate: null,
+        errorDetail: '',
+        externalId: ''
+      }
+    ];
 
-Error: src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:36:11 - error TS2741: Property 'type' is missing in type '{ downPayment: number; yearKms: number; termInMonths: number; annualMileageUnit: 
-string; monthFee: undefined; monthFeeExcludingTaxes: undefined; debitInterest: undefined; effectiveInterest: undefined; ... 4 more ...; pricingId: undefined; }' but required in type 'PricingDetail'.
+    const globalLeasePricings: PricingDetail[] = [
+      { termInMonths: 24, monthFee: 300, pricingId: '123456' } as PricingDetail
+    ];
+    const globalLoanPricings: PricingDetail[] = [
+      { termInMonths: 36, monthFee: 250, pricingId: '456789' } as PricingDetail
+    ];
+    const globalSalePrices: SalePriceDetail[] = [
+      { pricingId: '321654', price: 15000 } as SalePriceDetail
+    ];
 
-36     const price: PricingDetail={
-             ~~~~~
+    //Act
+    service.setAllMarketplacePrices(
+      campaignMarketplacesDetails,
+      globalLeasePricings,
+      globalSalePrices,
+      globalLoanPricings
+    );
 
-  src/app/campaign-modification/campaign-detail.ts:258:3
-    258   type: PricingType | undefined
-          ~~~~
-    'type' is declared here.
+    const result = service.getMarkeplacePrices('LDA');
 
+    //Assert
+    expect(result?.pricings).toEqual([]);
+    expect(result?.loanPrices).toEqual([]);
+    expect(result?.salePrices).toEqual([]);
+  });
 
-Error: src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:51:68 - error TS2554: Expected 4 arguments, but got 5.
+  it('should return no prices if availableFinanceModes has values but there are no customized pricings (leaseGlobalInfoChecked, loanGlobalInfoChecked and saleGlobalInfoChecked checked)', () => {
+    //Arrange
+    const campaignMarketplacesDetails: CampaignMarketplaceDetail[] = [
+      {
+        marketplaceId: 'LDA',
+        availableFinanceModes: ['lease', 'loan', 'sale'],
+        // We let these arrays empty to force to calculate "Global Info Checked = true" in setAllMarketplacePrices method
+        pricings: [],
+        loanPrices: [],
+        salePrices: [],
+        status: 'active',
+        publicationDate: null,
+        cancelDate: null,
+        errorDetail: '',
+        externalId: ''
+      }
+    ];
 
-51     const result = component.compareItem(price, 'km', 1000, 15000, 36);
-                                                                      ~~
+    const globalLeasePricings: PricingDetail[] = [
+      { termInMonths: 24, monthFee: 300, pricingId: '123456' } as PricingDetail
+    ];
+    const globalLoanPricings: PricingDetail[] = [
+      { termInMonths: 36, monthFee: 250, pricingId: '456789' } as PricingDetail
+    ];
+    const globalSalePrices: SalePriceDetail[] = [
+      { pricingId: '456123', price: 15000 } as SalePriceDetail
+    ];
 
+    //Act
+    service.setAllMarketplacePrices(
+      campaignMarketplacesDetails,
+      globalLeasePricings,
+      globalSalePrices,
+      globalLoanPricings
+    );
 
-Error: src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:56:11 - error TS2741: Property 'type' is missing in type '{ downPayment: number; yearKms: number; termInMonths: number; annualMileageUnit: 
-string; monthFee: undefined; monthFeeExcludingTaxes: undefined; debitInterest: undefined; effectiveInterest: undefined; ... 4 more ...; pricingId: undefined; }' but required in type 'PricingDetail'.
+    const result = service.getMarkeplacePrices('LDA');
 
-56     const price: PricingDetail={
-             ~~~~~
+    //Assert
+    expect(result?.pricings).toEqual([]);
+    expect(result?.loanPrices).toEqual([]);
+    expect(result?.salePrices).toEqual([]);
+  });
 
-  src/app/campaign-modification/campaign-detail.ts:258:3
-    258   type: PricingType | undefined
-          ~~~~
-    'type' is declared here.
+  it('should return customized pricings when they exist (pricings and salePrices)', () => {
+    //Assert
 
+    //In order to have: 
+    // leaseGlobalInfoChecked=false we need pricings not to be empty
+    // loanGlobalInfoChecked=false we need loanPrices not to be empty
+    // saleGlobalInfoChecked=false we need salePrices not to be empty
+    const campaignMarketplacesDetails: CampaignMarketplaceDetail[] = [
+      {
+        marketplaceId: 'LDA',
+        availableFinanceModes: ['lease', 'loan', 'sale'],
+        pricings: [
+          { termInMonths: 24, monthFee: 300, pricingId: '321321' } as PricingDetail
+        ],
+        loanPrices: undefined,
+        salePrices: [
+          { pricingId: '654654', price: 15000 } as SalePriceDetail
+        ],
+        status: 'active',
+        publicationDate: null,
+        cancelDate: null,
+        errorDetail: '',
+        externalId: ''
+      }
+    ];
 
-Error: src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:71:68 - error TS2554: Expected 4 arguments, but got 5.
+    const globalLeasePricings: PricingDetail[] = [
+      { termInMonths: 48, monthFee: 350, pricingId: '123456' } as PricingDetail
+    ];
+    const globalLoanPricings: PricingDetail[] = [
+      { termInMonths: 60, monthFee: 200, pricingId: '456789' } as PricingDetail
+    ];
+    const globalSalePrices: SalePriceDetail[] = [
+      { pricingId: '123789', price: 20000 } as SalePriceDetail
+    ];
 
-71     const result = component.compareItem(price, 'km', 1000, 15000, 36);
-                                                                      ~~
+    //Act
+    service.setAllMarketplacePrices(
+      campaignMarketplacesDetails,
+      globalLeasePricings,
+      globalSalePrices,
+      globalLoanPricings
+    );
 
+    const result = service.getMarkeplacePrices('LDA');
 
-Error: src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:75:11 - error TS2741: Property 'type' is missing in type '{ downPayment: number; yearKms: number; termInMonths: number; annualMileageUnit: 
-string; monthFee: undefined; monthFeeExcludingTaxes: undefined; debitInterest: undefined; effectiveInterest: undefined; ... 4 more ...; pricingId: undefined; }' but required in type 'PricingDetail'.
-
-75     const price: PricingDetail={
-             ~~~~~
-
-  src/app/campaign-modification/campaign-detail.ts:258:3
-    258   type: PricingType | undefined
-          ~~~~
-    'type' is declared here.
-
-
-Error: src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:90:68 - error TS2554: Expected 4 arguments, but got 5.
-
-90     const result = component.compareItem(price, 'km', 1000, 15000, 36);
-                                                                      ~~
-
-
-Error: src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:94:11 - error TS2741: Property 'type' is missing in type '{ downPayment: number; yearKms: number; termInMonths: number; annualMileageUnit: 
-string; monthFee: undefined; monthFeeExcludingTaxes: undefined; debitInterest: undefined; effectiveInterest: undefined; ... 4 more ...; pricingId: undefined; }' but required in type 'PricingDetail'.
-
-94     const price: PricingDetail={
-             ~~~~~
-
-  src/app/campaign-modification/campaign-detail.ts:258:3
-    258   type: PricingType | undefined
-          ~~~~
-    'type' is declared here.
-
-
-Error: src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:109:68 - error TS2554: Expected 4 arguments, but got 5.
-
-109     const result = component.compareItem(price, 'km', 1000, 15000, 36);
-                                                                       ~~
-
-
-Error: src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:113:11 - error TS2741: Property 'type' is missing in type '{ downPayment: number; yearKms: number; termInMonths: number; annualMileageUnit: string; monthFee: undefined; monthFeeExcludingTaxes: undefined; debitInterest: undefined; effectiveInterest: undefined; ... 4 more ...; pricingId: undefined; }' but required in type 'PricingDetail'.
-
-113     const price: PricingDetail={
-              ~~~~~
-
-  src/app/campaign-modification/campaign-detail.ts:258:3
-    258   type: PricingType | undefined
-          ~~~~
-    'type' is declared here.
-
-
-Error: src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:128:68 - error TS2554: Expected 4 arguments, but got 5.
-
-128     const result = component.compareItem(price, 'km', 1000, 15000, 36);
-                                                                       ~~
-
-
-Error: src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:132:11 - error TS2741: Property 'type' is missing in type '{ downPayment: undefined; yearKms: undefined; termInMonths: undefined; annualMileageUnit: undefined; monthFee: undefined; monthFeeExcludingTaxes: undefined; debitInterest: undefined; effectiveInterest: undefined; ... 4 more ...; pricingId: undefined; }' but required in type 'PricingDetail'.
-
-132     const price: PricingDetail={
-              ~~~~~
-
-  src/app/campaign-modification/campaign-detail.ts:258:3
-    258   type: PricingType | undefined
-          ~~~~
-    'type' is declared here.
-
-
-Error: src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:147:68 - error TS2554: Expected 4 arguments, but got 5.
-
-147     const result = component.compareItem(price, 'km', 1000, 15000, 36);
-                                                                       ~~
-
-
-Error: src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:151:11 - error TS2741: Property 'type' is missing in type '{ downPayment: number; yearKms: number; termInMonths: number; annualMileageUnit: string; monthFee: undefined; monthFeeExcludingTaxes: undefined; debitInterest: undefined; effectiveInterest: undefined; ... 4 more ...; pricingId: undefined; }' but required in type 'PricingDetail'.
-
-151     const price: PricingDetail={
-              ~~~~~
-
-  src/app/campaign-modification/campaign-detail.ts:258:3
-    258   type: PricingType | undefined
-          ~~~~
-    'type' is declared here.
-
-
-Error: src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:166:82 - error TS2554: Expected 4 arguments, but got 5.
-
-166     const result = component.compareItem(price, undefined, undefined, undefined, undefined);
+    expect(result?.pricings).toEqual([
+      jasmine.objectContaining({ termInMonths: 24, monthFee: 300, pricingId: '321321' })
+    ]);
+    expect(result?.loanPrices).toEqual([]);
+    expect(result?.salePrices).toEqual([
+      jasmine.objectContaining({ pricingId: '654654', price: 15000 })
+    ]);
+  });
+});
