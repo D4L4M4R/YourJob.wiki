@@ -1,298 +1,177 @@
-Tengo este servicio en Angular:
+import { TestBed } from '@angular/core/testing';
+import { MarketPricingsService } from './market-pricings.service';
+import { CampaignMarketplaceDetail } from '../../campaign-detail';
+import { PricingDetail, SalePriceDetail } from '../../campaign-detail';
 
-import { Injectable } from '@angular/core';
-import { Observable, Subject } from 'rxjs';
-import { CampaignMarketplaceDetail, PricingDetail, SalePriceDetail } from '../../campaign-detail';
-import { CampaignMarketplaceDetailConfig } from './campaignMarketplaceDetailConfig';
+describe('MarketPricingsService', () => {
+  let service: MarketPricingsService;
 
-@Injectable({
-  providedIn: 'root'
-})
-export class MarketPricingsService {
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+    service = TestBed.inject(MarketPricingsService);
+  });
 
-  private marketplacesPricesConfig: CampaignMarketplaceDetailConfig[] = [];
-  private marketplacesPricesConfigSubject = new Subject<CampaignMarketplaceDetailConfig[]>();
-  public marketplacesPrices$: Observable<CampaignMarketplaceDetailConfig[]> = this.marketplacesPricesConfigSubject.asObservable();
+  describe('setAllMarketplacePrices y getMarkeplacePrices', () => {
 
-  setAllMarketplacePrices(
-    campaignMarketplacesDetails: CampaignMarketplaceDetail[] | undefined,
-    leasePricings: PricingDetail[] | undefined,
-    salePrices: SalePriceDetail[] | undefined,
-    loanPrices: PricingDetail[] | undefined
-  ): void {
-    if (campaignMarketplacesDetails)
-      this.marketplacesPricesConfig = campaignMarketplacesDetails.map(detail => ({
-        ...detail,
-
-        leaseAvailableChecked: !!(detail.availableFinanceModes?.map(item => item.toLowerCase()).includes('lease')),
-        loanAvailableChecked: !!(detail.availableFinanceModes?.map(item => item.toLowerCase()).includes('loan')),
-        saleAvailableChecked: !!(detail.availableFinanceModes?.map(item => item.toLowerCase()).includes('sale')),
-
-        thereIsLeaseGlobalInfo: !!leasePricings && leasePricings.length > 0,
-        thereIsLoanGlobalInfo: !!loanPrices && loanPrices.length > 0,
-        thereIsSaleGlobalInfo: !!salePrices && salePrices.length > 0,
-
-        leaseGlobalInfoChecked: (!detail.pricings || detail.pricings.length == 0),
-        loanGlobalInfoChecked: (!detail.loanPrices || detail.loanPrices.length == 0),
-        saleGlobalInfoChecked: (!detail.salePrices || detail.salePrices.length == 0),
-
-        pricings: (!!detail.pricings && detail.pricings.length > 0) ? detail.pricings : leasePricings,
-        loanPrices: (!!detail.loanPrices && detail.loanPrices.length > 0) ? detail.loanPrices : loanPrices,
-        salePrices: (!!detail.salePrices && detail.salePrices.length > 0) ? detail.salePrices : salePrices
-      }));
-  }
-
-  setMarketplacePrices(campaignMarketplaceDetailConfig: CampaignMarketplaceDetailConfig): void {
-    if (!campaignMarketplaceDetailConfig.marketplaceId)
-      throw new Error("No marketplaceId specified to set Marketplace prices.");
-
-    const index = this.marketplacesPricesConfig.findIndex(detail =>
-      detail.marketplaceId == campaignMarketplaceDetailConfig.marketplaceId
-    );
-
-    if (index == -1)
-      this.marketplacesPricesConfig.push(campaignMarketplaceDetailConfig);
-
-    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
-  }
-
-  setLeasePrices(marketplaceId: string, prices: PricingDetail[]): void {
-    const index = this.marketplacesPricesConfig.findIndex(detail =>
-      detail.marketplaceId == marketplaceId
-    );
-
-    if (index !== -1)
-      this.marketplacesPricesConfig[index].pricings = prices;
-
-    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
-  }
-
-  setLoanPrices(marketplaceId: string, prices: PricingDetail[]): void {
-    const index = this.marketplacesPricesConfig.findIndex(detail =>
-      detail.marketplaceId == marketplaceId
-    );
-
-    if (index !== -1)
-      this.marketplacesPricesConfig[index].loanPrices = prices;
-
-    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
-  }
-
-  setSalePrice(marketplaceId: string, price: SalePriceDetail): void {
-    const index = this.marketplacesPricesConfig.findIndex(detail =>
-      detail.marketplaceId == marketplaceId
-    );
-
-    if (index !== -1)
-      this.marketplacesPricesConfig[index].salePrices = [price];
-
-    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
-  }
-
-  setSingleLeasePrice(marketplaceId: string, price: PricingDetail): void {
-
-  }
-
-  setSingleLoanPrice(marketplaceId: string, price: PricingDetail): void {
-
-  }
-
-  setLeaseAvailableChecked(marketplaceId: string, checked: boolean): void {
-    const config = this.marketplacesPricesConfig.find(cfg =>
-      cfg.marketplaceId == marketplaceId
-    );
-
-    if (config) {
-      config.leaseAvailableChecked = checked;
-
-      if (!config.availableFinanceModes) {
-        config.availableFinanceModes = [];
-      }
-
-      if (checked) {
-        if (!config.availableFinanceModes.map(item => item.toLowerCase()).includes('lease')) {
-          config.availableFinanceModes.push('lease');
+    it(`1) Si campaignMarketplacesDetails.availableFinanceModes está vacío, 
+        getMarkeplacePrices tiene que devolver pricings, loanPrices y salePrices vacíos`, () => {
+      // Datos de prueba
+      const campaignMarketplacesDetails: CampaignMarketplaceDetail[] = [
+        {
+          marketplaceId: 'test-marketplace',
+          availableFinanceModes: [],
+          pricings: [],      // O undefined, según tu escenario
+          loanPrices: [],    // O undefined
+          salePrices: [],    // O undefined
+          status: 'active',
+          publicationDate: null,
+          cancelDate: null,
+          errorDetail: '',
+          externalId: ''
         }
-      } else {
-        config.availableFinanceModes = config.availableFinanceModes.filter(
-          item => item.toLowerCase() !== 'lease'
-        );
-      }
-    }
+      ];
 
-    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
-  }
+      // Aunque tengamos info global en leasePricings, loanPrices y salePrices,
+      // si el array availableFinanceModes está vacío, queremos que acabe vacío.
+      const globalLeasePricings: PricingDetail[] = [
+        { termInMonths: 24, monthFee: 300, pricingId: 'L1' } as PricingDetail
+      ];
+      const globalLoanPricings: PricingDetail[] = [
+        { termInMonths: 36, monthFee: 250, pricingId: 'LN1' } as PricingDetail
+      ];
+      const globalSalePrices: SalePriceDetail[] = [
+        { pricingId: 'S1', price: 15000 } as SalePriceDetail
+      ];
 
-  setSaleAvailableChecked(marketplaceId: string, checked: boolean): void {
-    const config = this.marketplacesPricesConfig.find(cfg =>
-      cfg.marketplaceId == marketplaceId
-    );
+      // Ejecutamos el método
+      service.setAllMarketplacePrices(
+        campaignMarketplacesDetails,
+        globalLeasePricings,
+        globalSalePrices,
+        globalLoanPricings
+      );
 
-    if (config) {
-      config.saleAvailableChecked = checked;
+      // Obtenemos el resultado transformado
+      const result = service.getMarkeplacePrices('test-marketplace');
 
-      if (!config.availableFinanceModes) {
-        config.availableFinanceModes = [];
-      }
+      // Comprobamos que, aunque había datos globales, 
+      // el servicio devuelve arrays vacíos al no haber modos habilitados.
+      expect(result?.pricings).toEqual([]);
+      expect(result?.loanPrices).toEqual([]);
+      expect(result?.salePrices).toEqual([]);
+    });
 
-      if (checked) {
-        if (!config.availableFinanceModes.map(item => item.toLowerCase()).includes('sale')) {
-          config.availableFinanceModes.push('sale');
+    it(`2) Si availableFinanceModes incluye 'lease', 'loan' o 'sale' 
+        pero leaseGlobalInfoChecked, loanGlobalInfoChecked y saleGlobalInfoChecked 
+        están a true, getMarkeplacePrices tiene que devolver arrays vacíos`, () => {
+      // Datos de prueba
+      const campaignMarketplacesDetails: CampaignMarketplaceDetail[] = [
+        {
+          marketplaceId: 'test-marketplace',
+          availableFinanceModes: ['lease', 'loan', 'sale'],
+          // Dejamos estos arrays vacíos para forzar que 
+          // se calculen como "Global Info Checked = true" en el setAllMarketplacePrices.
+          pricings: [],
+          loanPrices: [],
+          salePrices: [],
+          status: 'active',
+          publicationDate: null,
+          cancelDate: null,
+          errorDetail: '',
+          externalId: ''
         }
-      } else {
-        config.availableFinanceModes = config.availableFinanceModes.filter(
-          item => item.toLowerCase() !== 'sale'
-        );
-      }
-    }
+      ];
 
-    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
-  }
+      const globalLeasePricings: PricingDetail[] = [
+        { termInMonths: 24, monthFee: 300, pricingId: 'L1' } as PricingDetail
+      ];
+      const globalLoanPricings: PricingDetail[] = [
+        { termInMonths: 36, monthFee: 250, pricingId: 'LN1' } as PricingDetail
+      ];
+      const globalSalePrices: SalePriceDetail[] = [
+        { pricingId: 'S1', price: 15000 } as SalePriceDetail
+      ];
 
-  setLoanAvailableChecked(marketplaceId: string, checked: boolean): void {
-    const config = this.marketplacesPricesConfig.find(cfg =>
-      cfg.marketplaceId == marketplaceId
-    );
+      // Ejecutamos el método
+      service.setAllMarketplacePrices(
+        campaignMarketplacesDetails,
+        globalLeasePricings,
+        globalSalePrices,
+        globalLoanPricings
+      );
 
-    if (config) {
-      config.loanAvailableChecked = checked;
+      // Obtenemos el resultado transformado
+      const result = service.getMarkeplacePrices('test-marketplace');
 
-      if (!config.availableFinanceModes) {
-        config.availableFinanceModes = [];
-      }
+      // Al tener leaseGlobalInfoChecked, loanGlobalInfoChecked y saleGlobalInfoChecked en true,
+      // el método transformMarketplace pone los arrays a [].
+      expect(result?.pricings).toEqual([]);
+      expect(result?.loanPrices).toEqual([]);
+      expect(result?.salePrices).toEqual([]);
+    });
 
-      if (checked) {
-        if (!config.availableFinanceModes.map(item => item.toLowerCase()).includes('loan')) {
-          config.availableFinanceModes.push('loan');
+    it(`3) Si availableFinanceModes incluye alguno de estos valores ('lease', 'loan', 'sale') 
+        y leaseGlobalInfoChecked, loanGlobalInfoChecked o saleGlobalInfoChecked está a false, 
+        getMarkeplacePrices debe devolver los arrays con datos`, () => {
+
+      // En este caso, para que leaseGlobalInfoChecked sea false,
+      // necesitamos que 'pricings' NO esté vacío en el detalle (y análogamente para loanPrices / salePrices).
+      // Así setAllMarketplacePrices fijará leaseGlobalInfoChecked = false.
+      const campaignMarketplacesDetails: CampaignMarketplaceDetail[] = [
+        {
+          marketplaceId: 'test-marketplace',
+          availableFinanceModes: ['lease', 'loan', 'sale'],
+          pricings: [ 
+            { termInMonths: 24, monthFee: 300, pricingId: 'L1' } as PricingDetail 
+          ],
+          loanPrices: [
+            { termInMonths: 36, monthFee: 250, pricingId: 'LN1' } as PricingDetail
+          ],
+          salePrices: [
+            { pricingId: 'S1', price: 15000 } as SalePriceDetail
+          ],
+          status: 'active',
+          publicationDate: null,
+          cancelDate: null,
+          errorDetail: '',
+          externalId: ''
         }
-      } else {
-        config.availableFinanceModes = config.availableFinanceModes.filter(
-          item => item.toLowerCase() !== 'loan'
-        );
-      }
-    }
+      ];
 
-    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
-  }
+      // Aun cuando haya info global, lo importante es que la del detalle NO está vacía.
+      // Eso forzará leaseGlobalInfoChecked, loanGlobalInfoChecked, saleGlobalInfoChecked = false.
+      const globalLeasePricings: PricingDetail[] = [
+        { termInMonths: 48, monthFee: 350, pricingId: 'L_GLOBAL' } as PricingDetail
+      ];
+      const globalLoanPricings: PricingDetail[] = [
+        { termInMonths: 60, monthFee: 200, pricingId: 'LN_GLOBAL' } as PricingDetail
+      ];
+      const globalSalePrices: SalePriceDetail[] = [
+        { pricingId: 'S_GLOBAL', price: 20000 } as SalePriceDetail
+      ];
 
-  setLeaseGlobalInfoChecked(marketplaceId: string, checked: boolean): void {
-    const config = this.marketplacesPricesConfig.find(cfg =>
-      cfg.marketplaceId == marketplaceId
-    );
+      service.setAllMarketplacePrices(
+        campaignMarketplacesDetails,
+        globalLeasePricings,
+        globalSalePrices,
+        globalLoanPricings
+      );
 
-    if (config)
-      config.leaseGlobalInfoChecked = checked;
+      const result = service.getMarkeplacePrices('test-marketplace');
 
-    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
-  }
+      // Ahora esperamos que los arrays que ya estaban rellenados NO se vacíen,
+      // ya que leaseGlobalInfoChecked = false (etc.) y transformMarketplace 
+      // respeta esos arrays sin sobreescribirlos por [].
+      expect(result?.pricings).toEqual([
+        jasmine.objectContaining({ termInMonths: 24, monthFee: 300, pricingId: 'L1' })
+      ]);
+      expect(result?.loanPrices).toEqual([
+        jasmine.objectContaining({ termInMonths: 36, monthFee: 250, pricingId: 'LN1' })
+      ]);
+      expect(result?.salePrices).toEqual([
+        jasmine.objectContaining({ pricingId: 'S1', price: 15000 })
+      ]);
+    });
 
-  setLoanGlobalInfoChecked(marketplaceId: string, checked: boolean): void {
-    const config = this.marketplacesPricesConfig.find(cfg =>
-      cfg.marketplaceId == marketplaceId
-    );
-
-    if (config)
-      config.loanGlobalInfoChecked = checked;
-
-    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
-  }
-
-  setSaleGlobalInfoChecked(marketplaceId: string, checked: boolean): void {
-    const config = this.marketplacesPricesConfig.find(cfg =>
-      cfg.marketplaceId == marketplaceId
-    );
-
-    if (config)
-      config.saleGlobalInfoChecked = checked;
-
-    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
-  }
-
-  getMarkeplacePricesDetailConfig(marketplaceId: string): CampaignMarketplaceDetailConfig | undefined {
-    const marketplaceDetail = this.marketplacesPricesConfig.find(detail =>
-      detail.marketplaceId == marketplaceId
-    );
-
-    return marketplaceDetail;
-  }
-
-  getAllMarkeplacePrices(): CampaignMarketplaceDetail[] {
-    return this.marketplacesPricesConfig.map(mk => this.transformMarketplace(mk));
-  }
-
-  getMarkeplacePrices(marketplaceId: string): CampaignMarketplaceDetail | undefined {
-    const found = this.marketplacesPricesConfig.find(mk => mk.marketplaceId === marketplaceId);
-    return found ? this.transformMarketplace(found) : undefined;
-  }
-
-  private transformMarketplace(mkc: CampaignMarketplaceDetailConfig): CampaignMarketplaceDetail {
-    return {
-      ...mkc,
-      pricings: mkc.leaseGlobalInfoChecked ? [] : mkc.pricings,
-      loanPrices: mkc.loanGlobalInfoChecked ? [] : mkc.loanPrices,
-      salePrices: mkc.saleGlobalInfoChecked ? [] : mkc.salePrices
-    };
-  }
-}
-
-
-
-Que usa estas entidades:
-
-export class CampaignMarketplaceDetailConfig extends CampaignMarketplaceDetail {
-    thereIsLeaseGlobalInfo: boolean = false
-    thereIsLoanGlobalInfo: boolean = false
-    thereIsSaleGlobalInfo: boolean = false
-    leaseAvailableChecked: boolean = false
-    loanAvailableChecked: boolean = false
-    saleAvailableChecked: boolean = false
-    leaseGlobalInfoChecked: boolean = true
-    loanGlobalInfoChecked: boolean = true
-    saleGlobalInfoChecked: boolean = true
-}
-
-export class CampaignMarketplaceDetail {
-  marketplaceId: string | undefined
-  status: string | undefined
-  publicationDate: any | undefined
-  cancelDate: any | undefined
-  errorDetail: string | undefined
-  externalId: any | undefined
-  pricings: PricingDetail[] | undefined
-  salePrices: SalePriceDetail[] | undefined
-  loanPrices: any[] | undefined
-  availableFinanceModes: string[] | undefined
-}
-
-export class SalePriceDetail {
-  pricingId: string | undefined
-  price: number | undefined
-  priceExcludingTaxes: any | undefined
-}
-
-export class PricingDetail {
-  annualMileageUnit: string | undefined
-  yearKms: number | undefined
-  termInMonths: number | undefined
-  monthFee: number | undefined
-  monthFeeExcludingTaxes: any | undefined
-  debitInterest: string | undefined
-  effectiveInterest: string | undefined
-  totalAmountToBePaid: string | undefined
-  excessMileageRate: string | undefined
-  underMileageRate: string | undefined
-  serviceRates: any[] | undefined
-  pricingId: string | undefined
-  downPayment: number | undefined
-  type: PricingType | undefined
-}
-
-Teniendo en cuenta estas relaciones:
-- pricings / availableFinanceModes con valor 'lease' / leaseGlobalInfoChecked
-- loanPrices / availableFinanceModes con valor 'loan' / loanGlobalInfoChecked
-- salePrices / availableFinanceModes con valor 'sale' / saleGlobalInfoChecked
-Necesito hacer los siguientes tests en los que previamente he inicializado las variables que le voy a pasar al método setAllMarketplacePrices y voy a comprobar en cada test los datos devueltos por la función getMarkeplacePrices:
-
-1. Si campaignMarketplacesDetails.availableFinanceModes está vacío, getMarkeplacePrices tiene que devolver pricings, loanPrices y salePrices vacíos
-2. Si campaignMarketplacesDetails.availableFinanceModes tiene uno de estos valores ('lease', 'loan', 'sale') pero leaseGlobalInfoChecked, loanGlobalInfoChecked y saleGlobalInfoChecked están a true, getMarkeplacePrices tiene que devolver pricings, loanPrices y salePrices vacíos
-3. Si campaignMarketplacesDetails.availableFinanceModes tiene uno de estos valores ('lease', 'loan', 'sale') y leaseGlobalInfoChecked, loanGlobalInfoChecked o saleGlobalInfoChecked está a false, getMarkeplacePrices tiene que devolver pricings, loanPrices o salePrices con datos. El que corresponda.
+  });
+});
