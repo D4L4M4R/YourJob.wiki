@@ -1,170 +1,249 @@
-import { TestBed } from '@angular/core/testing';
-import { MarketPricingsService } from './market-pricings.service';
-import { CampaignMarketplaceDetail, PricingDetail, SalePriceDetail } from '../../campaign-detail';
-import { PopupService } from './popup-global-info/popup-service.service';
+import { Injectable } from '@angular/core';
+import { Observable, Subject } from 'rxjs';
+import { CampaignMarketplaceDetail, CampaignMarketplaceModify, PricingDetail, SalePriceDetail } from '../../campaign-detail';
+import { CampaignMarketplaceDetailConfig } from './campaignMarketplaceDetailConfig';
 
-describe('PricingPerMarketService tests', () => {
-  let service: MarketPricingsService;
-  let mockPopupServiceService;
+@Injectable({
+  providedIn: 'root'
+})
+export class MarketPricingsService {
 
-  beforeEach(() => {
-    mockPopupServiceService= jasmine.createSpyObj([]);  
+  private marketplacesPricesConfig: CampaignMarketplaceDetailConfig[] = [];
+  private marketplacesPricesConfigSubject = new Subject<CampaignMarketplaceDetailConfig[]>();
+  public marketplacesPrices$: Observable<CampaignMarketplaceDetailConfig[]> = this.marketplacesPricesConfigSubject.asObservable();
 
-    TestBed.configureTestingModule({
-      declarations: [],
-      imports: [],
-      providers: [
-        { provide: PopupService, useValue: mockPopupServiceService }
-      ]
-    });
-    service = TestBed.inject(MarketPricingsService);
-  });
+  setAllMarketplacePrices(
+    campaignMarketplacesDetails: CampaignMarketplaceDetail[] | undefined,
+    leasePricings: PricingDetail[] | undefined,
+    salePrices: SalePriceDetail[] | undefined,
+    loanPrices: PricingDetail[] | undefined
+  ): CampaignMarketplaceDetailConfig[] {
+    if (campaignMarketplacesDetails) {
+      let withLoanGlobal: boolean = loanPrices!=undefined && loanPrices.length > 0;
+      let withLeaseGlobal: boolean = leasePricings!==undefined && leasePricings.length > 0;
+      let withCashGlobal: boolean = salePrices!==undefined && salePrices.length > 0;
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
+            this.marketplacesPricesConfig = campaignMarketplacesDetails.map(detail => ({       
+        marketplaceId: detail.marketplaceId,
+        availableFinanceModes: detail.availableFinanceModes ? [...detail.availableFinanceModes]: [],
+        leaseAvailableChecked: !!(detail.availableFinanceModes?.map(item => item.toLowerCase()).includes('lease')),
+        loanAvailableChecked: !!(detail.availableFinanceModes?.map(item => item.toLowerCase()).includes('loan')),
+        saleAvailableChecked: !!(detail.availableFinanceModes?.map(item => item.toLowerCase()).includes('sale')),
 
-  it('should return no prices if availableFinanceModes is empty)', () => {
-    //Arrange
-    const campaignMarketplacesDetails: CampaignMarketplaceDetail[] = [
-      {
-        marketplaceId: 'LDA',
-        availableFinanceModes: [],
-        pricings: [],
-        loanPrices: [
-          { termInMonths: 12, monthFee: 150, pricingId: '321321' } as PricingDetail
-        ],
-        salePrices: undefined,
-        status: 'active',
-        publicationDate: null,
-        cancelDate: null,
-        errorDetail: '',
-        externalId: ''
-      }
-    ];
+        thereIsLeaseGlobalInfo: withLeaseGlobal,
+        thereIsLoanGlobalInfo: withLoanGlobal,
+        thereIsSaleGlobalInfo: withCashGlobal,
 
-    const globalLeasePricings: PricingDetail[] = [
-      { termInMonths: 24, monthFee: 300, pricingId: '123456' } as PricingDetail
-    ];
-    const globalLoanPricings: PricingDetail[] = [
-      { termInMonths: 36, monthFee: 250, pricingId: '456789' } as PricingDetail
-    ];
-    const globalSalePrices: SalePriceDetail[] = [
-      { pricingId: '321654', price: 15000 } as SalePriceDetail
-    ];
+        leaseGlobalInfoChecked: withLeaseGlobal 
+        && !(detail.pricings!==null && detail.pricings!==undefined && detail.pricings?.length > 0) 
+        && (detail.availableFinanceModes!=null && detail.availableFinanceModes!==undefined && detail.availableFinanceModes?.map(item => item.toLowerCase()).includes('lease')),
 
-    //Act
-    service.setAllMarketplacePrices(
-      campaignMarketplacesDetails,
-      globalLeasePricings,
-      globalSalePrices,
-      globalLoanPricings
+        loanGlobalInfoChecked: withLoanGlobal 
+        && !(detail.loanPrices!==null && detail.loanPrices!==undefined && detail.loanPrices?.length > 0) 
+        && (detail.availableFinanceModes!=null && detail.availableFinanceModes!==undefined && detail.availableFinanceModes?.map(item => item.toLowerCase()).includes('loan')),
+
+        saleGlobalInfoChecked: withCashGlobal 
+        && !(detail.salePrices!==null && detail.salePrices!==undefined && detail.salePrices?.length > 0) 
+        && (detail.availableFinanceModes!=null && detail.availableFinanceModes!==undefined && detail.availableFinanceModes?.map(item => item.toLowerCase()).includes('sale')),
+
+        pricings: (!!detail.pricings && detail.pricings.length > 0) ? detail.pricings : leasePricings,
+        loanPrices: (!!detail.loanPrices && detail.loanPrices.length > 0) ? detail.loanPrices : loanPrices,
+        salePrices: (!!detail.salePrices && detail.salePrices.length > 0) ? detail.salePrices : salePrices
+      }));
+    }
+
+    return this.marketplacesPricesConfig;
+  }
+
+  setMarketplacePrices(campaignMarketplaceDetailConfig: CampaignMarketplaceDetailConfig): void {
+    if (!campaignMarketplaceDetailConfig.marketplaceId)
+      throw new Error("No marketplaceId specified to set Marketplace prices.");
+
+    const index = this.marketplacesPricesConfig.findIndex(detail =>
+      detail.marketplaceId == campaignMarketplaceDetailConfig.marketplaceId
     );
 
-    const result = service.getMarkeplacePrices('LDA');
+    if (index == -1)
+      this.marketplacesPricesConfig.push(campaignMarketplaceDetailConfig);
 
-    //Assert
-    expect(result?.pricings).toEqual([]);
-    expect(result?.loanPrices).toEqual([]);
-    expect(result?.salePrices).toEqual([]);
-  });
+    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
+  }
 
-  it('should return no prices if availableFinanceModes has values but there are no customized pricings (leaseGlobalInfoChecked, loanGlobalInfoChecked and saleGlobalInfoChecked checked)', () => {
-    //Arrange
-    const campaignMarketplacesDetails: CampaignMarketplaceDetail[] = [
-      {
-        marketplaceId: 'LDA',
-        availableFinanceModes: ['lease', 'loan', 'sale'],
-        // We let these arrays empty to force to calculate "Global Info Checked = true" in setAllMarketplacePrices method
-        pricings: [],
-        loanPrices: [],
-        salePrices: [],
-        status: 'active',
-        publicationDate: null,
-        cancelDate: null,
-        errorDetail: '',
-        externalId: ''
-      }
-    ];
-
-    const globalLeasePricings: PricingDetail[] = [
-      { termInMonths: 24, monthFee: 300, pricingId: '123456' } as PricingDetail
-    ];
-    const globalLoanPricings: PricingDetail[] = [
-      { termInMonths: 36, monthFee: 250, pricingId: '456789' } as PricingDetail
-    ];
-    const globalSalePrices: SalePriceDetail[] = [
-      { pricingId: '456123', price: 15000 } as SalePriceDetail
-    ];
-
-    //Act
-    service.setAllMarketplacePrices(
-      campaignMarketplacesDetails,
-      globalLeasePricings,
-      globalSalePrices,
-      globalLoanPricings
+  setLeasePrices(marketplaceId: string, prices: PricingDetail[]): void {
+    const index = this.marketplacesPricesConfig.findIndex(detail =>
+      detail.marketplaceId == marketplaceId
     );
 
-    const result = service.getMarkeplacePrices('LDA');
+    if (index !== -1)
+      this.marketplacesPricesConfig[index].pricings = prices;
 
-    //Assert
-    expect(result?.pricings).toEqual([]);
-    expect(result?.loanPrices).toEqual([]);
-    expect(result?.salePrices).toEqual([]);
-  });
+    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
+  }
 
-  it('should return customized pricings when they exist (pricings and salePrices)', () => {
-    //Assert
-
-    //In order to have: 
-    // leaseGlobalInfoChecked=false we need pricings not to be empty
-    // loanGlobalInfoChecked=false we need loanPrices not to be empty
-    // saleGlobalInfoChecked=false we need salePrices not to be empty
-    const campaignMarketplacesDetails: CampaignMarketplaceDetail[] = [
-      {
-        marketplaceId: 'LDA',
-        availableFinanceModes: ['lease', 'loan', 'sale'],
-        pricings: [
-          { termInMonths: 24, monthFee: 300, pricingId: '321321' } as PricingDetail
-        ],
-        loanPrices: undefined,
-        salePrices: [
-          { pricingId: '654654', price: 15000 } as SalePriceDetail
-        ],
-        status: 'active',
-        publicationDate: null,
-        cancelDate: null,
-        errorDetail: '',
-        externalId: ''
-      }
-    ];
-
-    const globalLeasePricings: PricingDetail[] = [
-      { termInMonths: 48, monthFee: 350, pricingId: '123456' } as PricingDetail
-    ];
-    const globalLoanPricings: PricingDetail[] = [
-      { termInMonths: 60, monthFee: 200, pricingId: '456789' } as PricingDetail
-    ];
-    const globalSalePrices: SalePriceDetail[] = [
-      { pricingId: '123789', price: 20000 } as SalePriceDetail
-    ];
-
-    //Act
-    service.setAllMarketplacePrices(
-      campaignMarketplacesDetails,
-      globalLeasePricings,
-      globalSalePrices,
-      globalLoanPricings
+  setLoanPrices(marketplaceId: string, prices: PricingDetail[]): void {
+    const index = this.marketplacesPricesConfig.findIndex(detail =>
+      detail.marketplaceId == marketplaceId
     );
 
-    const result = service.getMarkeplacePrices('LDA');
+    if (index !== -1)
+      this.marketplacesPricesConfig[index].loanPrices = prices;
 
-    expect(result?.pricings).toEqual([
-      jasmine.objectContaining({ termInMonths: 24, monthFee: 300, pricingId: '321321' })
-    ]);
-    expect(result?.loanPrices).toEqual([]);
-    expect(result?.salePrices).toEqual([
-      jasmine.objectContaining({ pricingId: '654654', price: 15000 })
-    ]);
-  });
-});
+    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
+  }
+
+  setSalePrice(marketplaceId: string, price: SalePriceDetail): void {
+    const index = this.marketplacesPricesConfig.findIndex(detail =>
+      detail.marketplaceId == marketplaceId
+    );
+
+    if (index !== -1)
+      this.marketplacesPricesConfig[index].salePrices = [price];
+
+    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
+  }
+
+  setSingleLeasePrice(marketplaceId: string, price: PricingDetail): void {
+
+  }
+
+  setSingleLoanPrice(marketplaceId: string, price: PricingDetail): void {
+
+  }
+
+  setLeaseAvailableChecked(marketplaceId: string, checked: boolean): void {
+    const config = this.marketplacesPricesConfig.find(cfg =>
+      cfg.marketplaceId == marketplaceId
+    );
+
+    if (config) {
+      config.leaseAvailableChecked = checked;
+
+      if (!config.availableFinanceModes) {
+        config.availableFinanceModes = [];
+      }
+
+      if (checked) {
+        if (!config.availableFinanceModes.map(item => item.toLowerCase()).includes('lease')) {
+          config.availableFinanceModes.push('lease');
+        }
+      } else {
+        config.availableFinanceModes = config.availableFinanceModes.filter(
+          item => item.toLowerCase() !== 'lease'
+        );
+      }
+    }
+
+    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
+  }
+
+  setSaleAvailableChecked(marketplaceId: string, checked: boolean): void {
+    const config = this.marketplacesPricesConfig.find(cfg =>
+      cfg.marketplaceId == marketplaceId
+    );
+
+    if (config) {
+      config.saleAvailableChecked = checked;
+
+      if (!config.availableFinanceModes) {
+        config.availableFinanceModes = [];
+      }
+
+      if (checked) {
+        if (!config.availableFinanceModes.map(item => item.toLowerCase()).includes('sale')) {
+          config.availableFinanceModes.push('sale');
+        }
+      } else {
+        config.availableFinanceModes = config.availableFinanceModes.filter(
+          item => item.toLowerCase() !== 'sale'
+        );
+      }
+    }
+
+    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
+  }
+
+  setLoanAvailableChecked(marketplaceId: string, checked: boolean): void {
+    const config = this.marketplacesPricesConfig.find(cfg =>
+      cfg.marketplaceId == marketplaceId
+    );
+
+    if (config) {
+      config.loanAvailableChecked = checked;
+
+      if (!config.availableFinanceModes) {
+        config.availableFinanceModes = [];
+      }
+
+      if (checked) {
+        if (!config.availableFinanceModes.map(item => item.toLowerCase()).includes('loan')) {
+          config.availableFinanceModes.push('loan');
+        }
+      } else {
+        config.availableFinanceModes = config.availableFinanceModes.filter(
+          item => item.toLowerCase() !== 'loan'
+        );
+      }
+    }
+
+    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
+  }
+
+  setLeaseGlobalInfoChecked(marketplaceId: string, checked: boolean): void {
+    const config = this.marketplacesPricesConfig.find(cfg =>
+      cfg.marketplaceId == marketplaceId
+    );
+
+    if (config)
+      config.leaseGlobalInfoChecked = checked;
+
+    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
+  }
+
+  setLoanGlobalInfoChecked(marketplaceId: string, checked: boolean): void {
+    const config = this.marketplacesPricesConfig.find(cfg =>
+      cfg.marketplaceId == marketplaceId
+    );
+
+    if (config)
+      config.loanGlobalInfoChecked = checked;
+
+    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
+  }
+
+  setSaleGlobalInfoChecked(marketplaceId: string, checked: boolean): void {
+    const config = this.marketplacesPricesConfig.find(cfg =>
+      cfg.marketplaceId == marketplaceId
+    );
+
+    if (config)
+      config.saleGlobalInfoChecked = checked;
+
+    this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
+  }
+
+  getMarkeplacePricesDetailConfig(marketplaceId: string): CampaignMarketplaceDetailConfig | undefined {
+    const marketplaceDetail = this.marketplacesPricesConfig.find(detail =>
+      detail.marketplaceId == marketplaceId
+    );
+
+    return marketplaceDetail;
+  }
+
+  // getAllMarkeplacePrices(): CampaignMarketplaceDetail[] {
+  //   return this.marketplacesPricesConfig.map(mk => this.transformMarketplace(mk));
+  // }
+
+  getMarkeplacePrices(marketplaceId: string): CampaignMarketplaceModify | undefined {
+    const found = this.marketplacesPricesConfig.find(mk => mk.marketplaceId === marketplaceId);
+    return found ? this.transformMarketplace(found) : undefined;
+  }
+
+  private transformMarketplace(mkc: CampaignMarketplaceDetailConfig): CampaignMarketplaceModify {
+    return {
+      availableFinanceModes : mkc.availableFinanceModes ? [...mkc.availableFinanceModes] : [],
+      pricings: mkc.leaseGlobalInfoChecked || !mkc.pricings ? [] : [...mkc.pricings],
+      loanPrices: mkc.loanGlobalInfoChecked || !mkc.loanPrices ? [] : [...mkc.loanPrices],
+      salePrices: mkc.saleGlobalInfoChecked || !mkc.salePrices ? [] : [...mkc.salePrices]
+    };
+  }
+}
