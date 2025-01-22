@@ -1,277 +1,148 @@
-import { TestBed } from '@angular/core/testing';
-import { MarketPricingsService } from './market-pricings.service';
+campaign-marketplace-detail-config.spec.ts
+
 import { CampaignMarketplaceDetailConfig } from './campaignMarketplaceDetailConfig';
 import { CampaignMarketplaceDetail, PricingDetail, SalePriceDetail } from '../../campaign-detail';
 
-describe('MarketPricingsService', () => {
-  let service: MarketPricingsService;
+describe('CampaignMarketplaceDetailConfig', () => {
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [MarketPricingsService],
-    });
-    service = TestBed.inject(MarketPricingsService);
+  it('debería inicializar correctamente con datos básicos', () => {
+    const detail: CampaignMarketplaceDetail = {
+      marketplaceId: 'mk-1',
+      availableFinanceModes: ['lease', 'loan'],
+      pricings: [{ name: 'p1', amount: 100 }],
+      loanPrices: [{ name: 'loan1', amount: 1000 }],
+      salePrices: []
+    };
+
+    const config = new CampaignMarketplaceDetailConfig(
+      detail,
+      true,  // withLeaseGlobal
+      true,  // withLoanGlobal
+      false  // withCashGlobal
+    );
+
+    expect(config.marketplaceId).toBe('mk-1');
+    expect(config.availableFinanceModes).toEqual(['lease', 'loan']);
+    expect(config.pricings).toEqual(detail.pricings);
+    expect(config.loanPrices).toEqual(detail.loanPrices);
+    expect(config.salePrices).toBeUndefined(); // no hay salePrices en el detail
+
+    // Global info booleans
+    expect(config.thereIsLeaseGlobalInfo).toBeTrue();
+    expect(config.thereIsLoanGlobalInfo).toBeTrue();
+    expect(config.thereIsSaleGlobalInfo).toBeFalse();
   });
 
-  it('debería crearse correctamente', () => {
-    expect(service).toBeTruthy();
+  it('debería marcar leaseAvailableChecked/loanAvailableChecked/saleAvailableChecked según el contenido de availableFinanceModes', () => {
+    const detail: CampaignMarketplaceDetail = {
+      marketplaceId: 'mk-2',
+      availableFinanceModes: ['lease', 'sale'], // No se incluye "loan"
+      pricings: [],
+      loanPrices: [],
+      salePrices: []
+    };
+
+    const config = new CampaignMarketplaceDetailConfig(detail, false, false, true);
+    expect(config.leaseAvailableChecked).toBeTrue();
+    expect(config.saleAvailableChecked).toBeTrue();
+    expect(config.loanAvailableChecked).toBeFalse();
   });
 
-  describe('setAllMarketplacePrices', () => {
-    it('debería setear el array de marketplacesPricesConfig cuando se pasan detalles válidos', () => {
-      const mockDetails: CampaignMarketplaceDetail[] = [
-        {
-          marketplaceId: 'mk-1',
-          availableFinanceModes: ['lease', 'loan'],
-          pricings: [{ name: 'p1', amount: 100 }],
-          loanPrices: [{ name: 'loan1', amount: 5000 }],
-          salePrices: []
-        },
-        {
-          marketplaceId: 'mk-2',
-          availableFinanceModes: ['sale'],
-          pricings: [],
-          loanPrices: [],
-          salePrices: [{ saleName: 'cash1', price: 7000 }]
-        }
-      ];
-      const mockLease: PricingDetail[] = [{ name: 'someGlobalLease', amount: 999 }];
-      const mockLoan: PricingDetail[] = [{ name: 'someGlobalLoan', amount: 1234 }];
-      const mockSale: SalePriceDetail[] = [{ saleName: 'someGlobalSale', price: 20000 }];
+  it('debería setear *GlobalInfoChecked a true solo si hay global info y no hay precios locales', () => {
+    // Caso: conLeaseGlobal = true, pero el detail tiene pricings locales => leaseGlobalInfoChecked debería ser false
+    const detail: CampaignMarketplaceDetail = {
+      marketplaceId: 'mk-3',
+      availableFinanceModes: ['lease'],
+      pricings: [{ name: 'leaseDetail', amount: 200 }],
+      loanPrices: [],
+      salePrices: []
+    };
 
-      service.setAllMarketplacePrices(mockDetails, mockLease, mockSale, mockLoan);
+    const config = new CampaignMarketplaceDetailConfig(detail, true, false, false);
 
-      service.marketplacesPrices$.subscribe(configs => {
-        expect(configs.length).toBe(2);
-        expect(configs[0] instanceof CampaignMarketplaceDetailConfig).toBeTrue();
-        expect(configs[0].marketplaceId).toBe('mk-1');
-        expect(configs[1].marketplaceId).toBe('mk-2');
-      });
-
-      // También podríamos testear flags internos del config
-      const config1 = service.getMarkeplacePricesDetailConfig('mk-1');
-      expect(config1?.thereIsLeaseGlobalInfo).toBe(true);
-      expect(config1?.thereIsLoanGlobalInfo).toBe(true);
-      expect(config1?.thereIsSaleGlobalInfo).toBe(true);
-    });
-
-    it('no hace nada si campaignMarketplacesDetails es undefined', () => {
-      service.setAllMarketplacePrices(undefined, undefined, undefined, undefined);
-      // Esperamos que no haya configs
-      service.marketplacesPrices$.subscribe(configs => {
-        expect(configs.length).toBe(0);
-      });
-    });
+    // Como ya existen pricings locales, el constructor pone .leaseGlobalInfoChecked = false
+    expect(config.leaseGlobalInfoChecked).toBeFalse();
+    // Como no hay loan ni sale, no aplica
   });
 
-  describe('setLeasePrices', () => {
-    beforeEach(() => {
-      // Inicializamos algo de data en el servicio
-      const mockDetails: CampaignMarketplaceDetail[] = [
-        { marketplaceId: 'mk-1', availableFinanceModes: ['lease'], pricings: [], loanPrices: [], salePrices: [] }
-      ];
-      service.setAllMarketplacePrices(mockDetails, [], [], []);
-    });
+  it('debería tener saleGlobalInfoChecked = true cuando withCashGlobal = true y no hay salePrices', () => {
+    const detail: CampaignMarketplaceDetail = {
+      marketplaceId: 'mk-4',
+      availableFinanceModes: ['sale'],
+      pricings: [],
+      loanPrices: [],
+      salePrices: []
+    };
 
-    it('debería setear las lease prices en el config correcto', () => {
-      const newLeasePrices: PricingDetail[] = [{ name: 'newLease', amount: 123 }];
-      service.setLeasePrices('mk-1', newLeasePrices);
-
-      service.marketplacesPrices$.subscribe(configs => {
-        const targetConfig = configs.find(c => c.marketplaceId === 'mk-1');
-        expect(targetConfig?.pricings).toEqual(newLeasePrices);
-      });
-    });
-
-    it('si no encuentra el marketplace no hace nada', () => {
-      const newLeasePrices: PricingDetail[] = [{ name: 'newLease', amount: 123 }];
-      service.setLeasePrices('not-found', newLeasePrices);
-
-      service.marketplacesPrices$.subscribe(configs => {
-        // Comprobamos que no dio error y la data quedó igual
-        expect(configs.length).toBe(1);
-        expect(configs[0].pricings).toEqual([]);
-      });
-    });
+    const config = new CampaignMarketplaceDetailConfig(detail, false, false, true);
+    expect(config.saleGlobalInfoChecked).toBeTrue();
   });
 
-  describe('setLoanPrices', () => {
-    beforeEach(() => {
-      const mockDetails: CampaignMarketplaceDetail[] = [
-        { marketplaceId: 'mk-2', availableFinanceModes: ['loan'], pricings: [], loanPrices: [], salePrices: [] }
-      ];
-      service.setAllMarketplacePrices(mockDetails, [], [], []);
+  describe('Getters customLeasePricings / customSalePricings / customLoanPricings', () => {
+    it('customLeasePricings => retorna los pricings si leaseAvailableChecked es true y no se usa global info', () => {
+      const detail: CampaignMarketplaceDetail = {
+        marketplaceId: 'mk-5',
+        availableFinanceModes: ['lease'],
+        pricings: [{ name: 'p-lease', amount: 400 }],
+        loanPrices: [],
+        salePrices: []
+      };
+      // Con true => hay info global, pero al haber un pricing local, leaseGlobalInfoChecked será false.
+      const config = new CampaignMarketplaceDetailConfig(detail, true, false, false);
+      expect(config.leaseAvailableChecked).toBeTrue();
+
+      // Verificamos la condición en get customLeasePricings
+      // - thereIsLeaseGlobalInfo = true
+      // - leaseGlobalInfoChecked = false
+      // => debería retornar los pricings
+      expect(config.customLeasePricings).toEqual([{ name: 'p-lease', amount: 400 }]);
     });
 
-    it('debería setear las loan prices en el config correcto', () => {
-      const newLoanPrices: PricingDetail[] = [{ name: 'loan1', amount: 5000 }];
-      service.setLoanPrices('mk-2', newLoanPrices);
-
-      service.marketplacesPrices$.subscribe(configs => {
-        const targetConfig = configs.find(c => c.marketplaceId === 'mk-2');
-        expect(targetConfig?.loanPrices).toEqual(newLoanPrices);
-      });
-    });
-  });
-
-  describe('setSalePrice', () => {
-    beforeEach(() => {
-      const mockDetails: CampaignMarketplaceDetail[] = [
-        { marketplaceId: 'mk-3', availableFinanceModes: ['sale'], pricings: [], loanPrices: [], salePrices: [] }
-      ];
-      service.setAllMarketplacePrices(mockDetails, [], [], []);
+    it('customLeasePricings => undefined si leaseAvailableChecked = false', () => {
+      const detail: CampaignMarketplaceDetail = {
+        marketplaceId: 'mk-6',
+        availableFinanceModes: [], // no "lease"
+        pricings: [{ name: 'leaseTest', amount: 999 }],
+        loanPrices: [],
+        salePrices: []
+      };
+      const config = new CampaignMarketplaceDetailConfig(detail, true, false, false);
+      expect(config.leaseAvailableChecked).toBeFalse();
+      expect(config.customLeasePricings).toBeUndefined();
     });
 
-    it('debería setear las sale prices en el config correcto (array de 1)', () => {
-      const newSalePrice: SalePriceDetail = { saleName: 'cash-luxury', price: 99999 };
-      service.setSalePrice('mk-3', newSalePrice);
+    it('customSalePricings => retorna salePrices si saleAvailableChecked = true y saleGlobalInfoChecked = false', () => {
+      const detail: CampaignMarketplaceDetail = {
+        marketplaceId: 'mk-7',
+        availableFinanceModes: ['sale'],
+        pricings: [],
+        loanPrices: [],
+        salePrices: [{ saleName: 'cash-1', price: 5000 }]
+      };
+      // withCashGlobal = true, pero al haber salePrices locales => saleGlobalInfoChecked = false
+      const config = new CampaignMarketplaceDetailConfig(detail, false, false, true);
 
-      service.marketplacesPrices$.subscribe(configs => {
-        const targetConfig = configs.find(c => c.marketplaceId === 'mk-3');
-        expect(targetConfig?.salePrices).toEqual([newSalePrice]);
-      });
-    });
-  });
-
-  describe('setLeaseAvailableChecked, setLoanAvailableChecked y setSaleAvailableChecked', () => {
-    beforeEach(() => {
-      const mockDetails: CampaignMarketplaceDetail[] = [
-        { marketplaceId: 'mk-4', availableFinanceModes: [], pricings: [], loanPrices: [], salePrices: [] }
-      ];
-      service.setAllMarketplacePrices(mockDetails, [], [], []);
+      expect(config.saleAvailableChecked).toBeTrue();
+      expect(config.saleGlobalInfoChecked).toBeFalse();
+      expect(config.customSalePricings).toEqual([{ saleName: 'cash-1', price: 5000 }]);
     });
 
-    it('debería actualizar leaseAvailableChecked y la lista de availableFinanceModes', () => {
-      service.setLeaseAvailableChecked('mk-4', true);
+    it('customLoanPricings => undefined si loanAvailableChecked = true pero loanGlobalInfoChecked = true y thereIsLoanGlobalInfo = true (no hay precios locales)', () => {
+      // Esto simularía el caso donde se usa la info global para "loan"
+      const detail: CampaignMarketplaceDetail = {
+        marketplaceId: 'mk-8',
+        availableFinanceModes: ['loan'],
+        pricings: [],
+        loanPrices: [],
+        salePrices: []
+      };
+      // withLoanGlobal = true, sin loanPrices => constructor debe poner loanGlobalInfoChecked = true
+      const config = new CampaignMarketplaceDetailConfig(detail, false, true, false);
 
-      service.marketplacesPrices$.subscribe(configs => {
-        const config = configs.find(c => c.marketplaceId === 'mk-4');
-        expect(config?.leaseAvailableChecked).toBeTrue();
-        expect(config?.availableFinanceModes).toContain('lease');
-      });
-    });
-
-    it('debería desmarcar leaseAvailableChecked y quitar "lease" de availableFinanceModes', () => {
-      // Primero lo marcamos
-      service.setLeaseAvailableChecked('mk-4', true);
-      // Luego lo desmarcamos
-      service.setLeaseAvailableChecked('mk-4', false);
-
-      service.marketplacesPrices$.subscribe(configs => {
-        const config = configs.find(c => c.marketplaceId === 'mk-4');
-        expect(config?.leaseAvailableChecked).toBeFalse();
-        expect(config?.availableFinanceModes).not.toContain('lease');
-      });
-    });
-
-    it('debería actualizar loanAvailableChecked y la lista de availableFinanceModes', () => {
-      service.setLoanAvailableChecked('mk-4', true);
-
-      service.marketplacesPrices$.subscribe(configs => {
-        const config = configs.find(c => c.marketplaceId === 'mk-4');
-        expect(config?.loanAvailableChecked).toBeTrue();
-        expect(config?.availableFinanceModes).toContain('loan');
-      });
-    });
-
-    it('debería actualizar saleAvailableChecked y la lista de availableFinanceModes', () => {
-      service.setSaleAvailableChecked('mk-4', true);
-
-      service.marketplacesPrices$.subscribe(configs => {
-        const config = configs.find(c => c.marketplaceId === 'mk-4');
-        expect(config?.saleAvailableChecked).toBeTrue();
-        expect(config?.availableFinanceModes).toContain('sale');
-      });
-    });
-  });
-
-  describe('setLeaseGlobalInfoChecked, setLoanGlobalInfoChecked, setSaleGlobalInfoChecked', () => {
-    beforeEach(() => {
-      const mockDetails: CampaignMarketplaceDetail[] = [
-        {
-          marketplaceId: 'mk-5',
-          availableFinanceModes: ['lease', 'loan', 'sale'],
-          pricings: [],
-          loanPrices: [],
-          salePrices: []
-        }
-      ];
-      service.setAllMarketplacePrices(mockDetails, [], [], []);
-    });
-
-    it('debería actualizar leaseGlobalInfoChecked', () => {
-      service.setLeaseGlobalInfoChecked('mk-5', false);
-
-      service.marketplacesPrices$.subscribe(configs => {
-        const config = configs.find(c => c.marketplaceId === 'mk-5');
-        expect(config?.leaseGlobalInfoChecked).toBeFalse();
-      });
-    });
-
-    it('debería actualizar loanGlobalInfoChecked', () => {
-      service.setLoanGlobalInfoChecked('mk-5', false);
-
-      service.marketplacesPrices$.subscribe(configs => {
-        const config = configs.find(c => c.marketplaceId === 'mk-5');
-        expect(config?.loanGlobalInfoChecked).toBeFalse();
-      });
-    });
-
-    it('debería actualizar saleGlobalInfoChecked', () => {
-      service.setSaleGlobalInfoChecked('mk-5', false);
-
-      service.marketplacesPrices$.subscribe(configs => {
-        const config = configs.find(c => c.marketplaceId === 'mk-5');
-        expect(config?.saleGlobalInfoChecked).toBeFalse();
-      });
-    });
-  });
-
-  describe('getMarkeplacePricesDetailConfig', () => {
-    beforeEach(() => {
-      const mockDetails: CampaignMarketplaceDetail[] = [
-        { marketplaceId: 'mk-6', availableFinanceModes: ['lease'], pricings: [], loanPrices: [], salePrices: [] }
-      ];
-      service.setAllMarketplacePrices(mockDetails, [], [], []);
-    });
-
-    it('debería devolver el config correcto dado un marketplaceId existente', () => {
-      const config = service.getMarkeplacePricesDetailConfig('mk-6');
-      expect(config).toBeDefined();
-      expect(config?.marketplaceId).toBe('mk-6');
-    });
-
-    it('debería devolver undefined si el marketplaceId no existe', () => {
-      const config = service.getMarkeplacePricesDetailConfig('inexistente');
-      expect(config).toBeUndefined();
-    });
-  });
-
-  describe('getCampaignMarketplaceModify', () => {
-    beforeEach(() => {
-      const mockDetails: CampaignMarketplaceDetail[] = [
-        {
-          marketplaceId: 'mk-7',
-          availableFinanceModes: ['lease', 'loan'],
-          pricings: [{ name: 'p1', amount: 100 }],
-          loanPrices: [{ name: 'loan1', amount: 500 }],
-          salePrices: []
-        }
-      ];
-      service.setAllMarketplacePrices(mockDetails, [], [], []);
-    });
-
-    it('debería devolver un objeto CampaignMarketplaceModify para el marketplaceId correcto', () => {
-      const modify = service.getCampaignMarketplaceModify('mk-7');
-      expect(modify).toBeDefined();
-      expect(modify?.availableFinanceModes).toEqual(['lease', 'loan']);
-      // Dependiendo de tus datos y flags, customLeasePricings podría coincidir con la data original
-      expect(modify?.pricings).toEqual([{ name: 'p1', amount: 100 }]);
-    });
-
-    it('debería devolver undefined si no existe el marketplaceId', () => {
-      const modify = service.getCampaignMarketplaceModify('inexistente');
-      expect(modify).toBeUndefined();
+      expect(config.loanAvailableChecked).toBeTrue();
+      expect(config.loanGlobalInfoChecked).toBeTrue();
+      // Al ser true, interpretamos que se usan los precios "globales" => no hay custom
+      expect(config.customLoanPricings).toBeUndefined();
     });
   });
 });
