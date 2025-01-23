@@ -65,3 +65,6 @@ describe('Theory lease tests', () => {
             });
         });
     });
+
+
+Argument of type '"lease"' is not assignable to parameter of type 'never'.ts(2345)
