@@ -372,3 +372,151 @@ namespace Ald.Omega.Dispatcher.Application.CampaignPIMImages
         }
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+***************************************
+
+
+
+
+
+
+
+
+using Ald.Omega.Dispatcher.Domain.Enums;
+using FluentValidation;
+using Omega.Business.Base.Enums;
+using System;
+using System.Linq;
+
+namespace Ald.Omega.Dispatcher.Application.Campaigns.CampaignValidation
+{
+    public class ImageCreateCommandValidator : AbstractValidator<ImageCreateCommand>
+    {
+        protected const string otherImages = "I18NItems[0].Car.OtherImages";
+        protected const string images = "I18NItems[0].Car.Images";       
+
+        public ImageCreateCommandValidator()
+        { 
+            //  Check if one Image
+            RuleFor(p => p.Images)
+                    .Must(p => p != null && p.Count().Equals(1))
+                    .WithErrorCode($"{images}")
+                    .WithMessage("Only one image must be included in 'Images'. Use the Other Images array to include more");
+
+            // Validate duplicated images ids                        
+            RuleFor(p => p.AllImagesIds)
+                .ValidateNoDuplicateImageIds();
+
+            // AMAZON RULE : Check if Min 0, Max 20 images, the first eigth will be uploaded in Amz
+            RuleFor(p => p.OtherImages.Count)
+                    .InclusiveBetween(0, 20)
+                    .When(p => (p.OtherImages?.Any() ?? false) && (p.IsAmz))
+                    .WithErrorCode($"{otherImages}")
+                    .WithMessage("The number of images you can add to this field is from 1 to 20.");
+
+            // OTHER MARKETPLACES RULE : Check if Min 0, Max 49 images
+            RuleFor(p => p.OtherImages.Count)
+                    .InclusiveBetween(0, 49)
+                    .When(p => (p.OtherImages?.Any() ?? false) && (!p.IsAmz))
+                    .WithErrorCode($"{otherImages}")
+                    .WithMessage("The number of images you can add to this field is from 1 to 49.");
+
+            // Validate EfficiencyImages
+            RuleFor(p => p.OtherImages)
+                .Must(p => p.Select(p => p.View).Contains(ViewTypeEnum.EnergyEfficiencyImage.ToString()))
+                .When(p => (p.OtherImages?.Any() ?? false) && p.CountrySource == CountryCodeEnum.DE.ToString() && p.IsAmz)
+                .WithErrorCode($"{otherImages}")
+                .WithMessage($"No image with view value '{ViewTypeEnum.EnergyEfficiencyImage}' found.");
+
+            // Validate ProductEfficiencyImage
+            RuleFor(p => p.OtherImages)
+                .Must(p => p.Select(p => p.View)
+                .Contains(ViewTypeEnum.ProductEfficiencyImage.ToString()))
+                .When(p => (p.OtherImages?.Any() ?? false) && p.CountrySource == CountryCodeEnum.DE.ToString() && p.IsAmz)
+                .WithErrorCode($"{otherImages}")
+                .WithMessage($"No image with view value '{ViewTypeEnum.ProductEfficiencyImage}' found.");
+
+            //Validate view type
+            RuleForEach(c => c.OtherImages)
+                .OverrideIndexer((command, images, image, index) => $"[{image.CountryImageId}, {image.View}]")
+                .ChildRules(offers => {
+                    offers.RuleFor(o => o.View)
+                        .Must(o => Enum.IsDefined(typeof(ViewImage), o))
+                        .When(o => !string.IsNullOrWhiteSpace(o.View))
+                        .WithErrorCode($"{otherImages}.ViewType")
+                        .WithMessage("View type is wrong.");
+                });
+
+            //Validate view type
+            RuleForEach(c => c.Images)
+                .OverrideIndexer((command, images, image, index) => $"[{image.CountryImageId}, {image.View}]")
+                .ChildRules(offers => {
+                    offers.RuleFor(o => o.View)
+                        .Must(o => Enum.IsDefined(typeof(ViewImage), o))
+                        .When(o => !string.IsNullOrWhiteSpace(o.View))
+                        .WithErrorCode($"{images}.ViewType")
+                        .WithMessage("View type is wrong.");
+                });
+
+            // Validate one image at least when CountrySource DE and is Amazon            
+            RuleFor(p => p.OtherImages)
+                .Must(p => p?.Any() ?? false)
+                .When(p => p.CountrySource == CountryCodeEnum.DE.ToString() && p.IsAmz)
+                .WithErrorCode($"{otherImages}")
+                .WithMessage(p => "No images found.");
+
+            //** DataAnnotations **            
+
+            //Images.CountryImageId required
+            RuleForEach(c => c.Images)
+                .OverrideIndexer((command, images, image, index) => $"[{image.CountryImageId}, {image.View}]")
+                .ChildRules(offers => {
+                    offers.RuleFor(o => o.CountryImageId)
+                        .NotEmpty()
+                        .WithErrorCode($"{images}.CountryImageId")
+                        .WithMessage("The 'CountryImageId' field is required.");
+                });
+
+            // OtherImages.CountryImageId required
+            RuleForEach(c => c.OtherImages)
+                .OverrideIndexer((command, images, image, index) => $"[{image.CountryImageId}, {image.View}]")
+                .ChildRules(offers => {
+                    offers.RuleFor(o => o.CountryImageId)
+                        .NotEmpty()
+                        .WithErrorCode($"{otherImages}.CountryImageId")
+                        .WithMessage("The 'CountryImageId' field is required.");
+                });
+
+            //Images.UrlCountry required
+            RuleForEach(c => c.Images)
+                .OverrideIndexer((command, images, image, index) => $"[{image.CountryImageId}, {image.View}]")
+                .ChildRules(offers => {
+                    offers.RuleFor(o => o.UrlCountry)
+                        .NotEmpty()
+                        .WithErrorCode($"{images}.UrlCountry")
+                        .WithMessage("The 'UrlCountry' field is required.");
+                });
+
+            //OtherImages.UrlCountry required
+            RuleForEach(c => c.OtherImages)
+                .OverrideIndexer((command, images, image, index) => $"[{image.CountryImageId}, {image.View}]")
+                .ChildRules(offers => {
+                    offers.RuleFor(o => o.UrlCountry)
+                        .NotEmpty()
+                        .WithErrorCode($"{otherImages}.UrlCountry")
+                        .WithMessage("The 'UrlCountry' field is required.");
+                });
+        }
+
+    }
+}
