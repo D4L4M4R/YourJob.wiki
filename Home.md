@@ -1,64 +1,49 @@
-Por qué me da este error en el test
+Ahora en mi test
 
-Moq.MockException: 'ICampaignRepository.AddEvolutionUpdateImagesGroups(1, "Update Marketplace image", "Image for the marketplace  are not being modified", null) invocation failed with mock behavior Strict.
-All invocations on the mock must have a corresponding setup.'
-
-
-Si tengo configurado el método AddEvolutionUpdateImagesGroups?
-
-Mock<IValidator<UpdateMarketplaceImagesCommand>> _validator = null;
-Mock<IValidator<ImageCreateCommand>> _imagesValidator = null;
-//Mock<IValidator<PricingModifyCommand>> _validatorPM = null;
-private Fixture _fixture;
-Mock<IPlasmaLogger> _plasmaLogger;
-Mock<ICampaignRepository> _campaignRepository;
-Mock<IMapper> _mapper;
-protected readonly IOptions<ServiceSettings> _serviceSettings;
-Mock<ICampaignImagesService> _campaignImagesService;
-Mock<ICampaignCosmosDBServices> _campaignCosmosDBServices;
-SimplyCosmosCampaign _campaignCosmos;
-private readonly Dictionary<string, List<int>> operations;
-
-public UpdateMarketplaceImagesCommandHandlerTest_L0()
+[Fact]
+public async Task Handle_WithCorrectData_ShouldReturnSuccess()
 {
-    _serviceSettings = Options.Create<ServiceSettings>(SettingsFactory.GetServiceSettings());
-    operations = new Dictionary<string, List<int>>()
-    {
-        { "key",new List<int>(){1} }
-    };
-    _plasmaLogger = new Mock<IPlasmaLogger>(); ;
-    _mapper = new Mock<IMapper>();
-    _campaignImagesService = new Mock<ICampaignImagesService>(MockBehavior.Strict);
-    _campaignRepository = new Mock<ICampaignRepository>(MockBehavior.Strict);
-    _campaignCosmosDBServices = new Mock<ICampaignCosmosDBServices>(MockBehavior.Strict);
-    
-    _fixture = new Fixture();
-    _fixture.Inject(1);
-    _fixture.Inject<int?>(1);
-    _fixture.Inject<double>(1);
-    _fixture.Inject<decimal>(1);
-    _fixture.Inject<double?>(1);
-    _fixture.Inject<decimal?>(1);
-    _fixture.Inject("-");
-    _fixture.Inject<bool?>(null);
+    // arrange
+    var currentImages = GetImageModelModificationDTO(1, 0).Images;
+    var campaignSQL = _fixture.Create<Domain.SimplyCampaignSQL>();
+    var sut = InitSut();
+    var command = new UpdateMarketplaceImagesCommand(It.IsAny<string>(), _campaignCosmos, campaignSQL, GetImageModelModificationDTO(1, 3), currentImages);
 
-    _campaignCosmos = _fixture.Create<SimplyCosmosCampaign>();
+    sut.Setup(p => p.UpdateInCosmos(It.IsAny<UpdateMarketplaceImagesCommand>()));
 
-    _campaignCosmosDBServices.Setup(p => p.GetCampaignByIdAsync(It.IsAny<string>())).ReturnsAsync(CurrentData("CMS"));
+    // act
+    var result = await sut.Object.Handle(command);
 
-    _campaignCosmosDBServices.Setup(p => p.UpdatePIMCampaign(It.IsAny<Campaign>(), It.IsAny<string>())).ReturnsAsync(CurrentData("CMS"));
+    // assert
+    sut.Verify(p => p.CheckEqual(command), Times.Once);
+    _campaignRepository.Verify(p => p.AddEvolutionUpdateImagesGroups(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int?>()), Times.Never);
 
-    _campaignRepository.Setup(p => p.UpdateMarketplaceImages(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>())).Returns(operations);
-    _campaignRepository.Setup(p => p.AddEvolutionUpdateImagesGroups(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()));
+    sut.Verify(p => p.ProcessImagesPhysically(It.IsAny<ImagesUpdateCommand>()), Times.Once);
+    _campaignRepository.Verify(p => p.UpdateMarketplaceImages(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
 
-    _campaignImagesService.Setup(p=> p.CheckAllImagesEqualToExistingOnes(It.IsAny<List<ImageModelCreationDTO>>(), It.IsAny<List<ImageModelCreationDTO>>())).Returns(true);
+    sut.Verify(p => p.UpdateInCosmos(command), Times.Once);
 
-    _validator = new Mock<IValidator<UpdateMarketplaceImagesCommand>>();
-    _validator.Setup(x => x.Validate(It.IsAny<UpdateMarketplaceImagesCommand>())).Returns(new FluentValidation.Results.ValidationResult());
-
-    _imagesValidator = new Mock<IValidator<ImageCreateCommand>>();
-    _imagesValidator.Setup(x=> x.Validate(It.IsAny<ImageCreateCommand>())).Returns((ImageCreateCommand command) =>
-    {
-        return new ImageCreateCommandValidator().Validate(command);
-    });
+    result.IsSuccessful.Should().BeTrue();
+    result.Result.OperationIds.Should().BeEquivalentTo(operations);
+    result.Errors.Should().HaveCount(0);
 }
+
+obtengo este error:
+
+Message: 
+  Moq.MockException : 
+  Expected invocation on the mock should never have been performed, but was 1 times: p => p.AddEvolutionUpdateImagesGroups(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int?>())
+  
+  Performed invocations:
+  
+     Mock<ICampaignRepository:1> (p):
+  
+        ICampaignRepository.AddEvolutionUpdateImagesGroups(1, "Update Marketplace image", "Image for the marketplace  are not being modified", null)
+  
+
+Stack Trace: 
+  Mock.Verify(Mock mock, LambdaExpression expression, Times times, String failMessage) line 332
+  Mock`1.Verify(Expression`1 expression, Times times) line 727
+  Mock`1.Verify(Expression`1 expression, Func`1 times) line 741
+  UpdateMarketplaceImagesCommandHandlerTest_L0.Handle_WithCorrectData_ShouldReturnSuccess() line 206
+  --- End of stack trace from previous location ---
