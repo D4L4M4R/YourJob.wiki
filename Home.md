@@ -1,58 +1,96 @@
-Tengo este código en el Handler:
+Tengo estos dos validadores:
 
-List<ImageCommand> imagesCommand = null;
-List<ImageCommand> otherImagesCommand = null;
-try
-{
-    imagesCommand = command.Images.Images?.Count > 0 ? _mapper.Map<List<ImageCommand>>(command.Images.Images) : null;
-    otherImagesCommand = command.Images.OtherImages?.Count > 0 ? _mapper.Map<List<ImageCommand>>(command.Images.OtherImages) : null;
-}
-catch (Exception ex)
-{
-    _plasmaLogger.WriteLog(string.Empty, LogCodes.Error, receivedjson: string.Empty, errorDescription: "Generic : Error mapping images " + ex.Message, exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-    throw;
-}
+	public class ImageUpdateCommandValidator : ImageBaseCommandValidator<ImageUpdateCommand>
+    {
+		private readonly IHttpClientFactory httpClientFactory;
+		private readonly IPlasmaLogger plasmaLogger;
+		private readonly IOptions<ServiceSettings> serviceSettings;
+
+		public ImageUpdateCommandValidator(IHttpClientFactory httpClientFactory, IPlasmaLogger plasmaLogger, IOptions<ServiceSettings> serviceSettings)
+		{	
+			this.httpClientFactory = httpClientFactory;
+			this.plasmaLogger = plasmaLogger;
+			this.serviceSettings = serviceSettings;
+			DoValidations();
+		}
+		private void DoValidations()
+		{
+			RuleFor(i => i.Campaign)
+				.NotNull()
+				.WithErrorCode("Campaign")
+				.WithMessage("Campaign doesn't exists");
+
+			RuleFor(i => i.CampaignSQL)
+				.Must(p => p.IsPublished)
+				.When(p => p != null)
+				.WithErrorCode("CampaignSQL")
+				.WithMessage("Campaign must be in a published status");
+
+			RuleFor(i => i.CampaignSQL)
+				.NotNull()
+				.WithErrorCode("CampaignSQL")
+				.WithMessage("Campaign doesn't exists");
 
 
-Y estoy haciendo un test que tiene esto:
+			RuleFor(i => i.Images)
+			   .NotNull()
+			   .WithErrorCode("Images")
+			   .WithMessage("Images must be included");
 
-List<ImageCommand> imagesCommand = new();
-List<ImageCommand> otherImagesCommand = new();
+			RuleForEach(c => c.AllImages).SetValidator(new ImageCommandValidator(httpClientFactory, plasmaLogger, serviceSettings));			
+		}	
+		
+	}
 
-foreach(var img in imageModelModificationDTO.Images)
-{
-    imagesCommand.Add(new ImageCommand { 
-        CountryImageId = img.CountryImageId,
-        Description = img.Description,
-        Tags = img.Tags,
-        UrlCountry = img.UrlCountry,
-        View = img.View
-    });
-}
 
-foreach(var img in imageModelModificationDTO.OtherImages)
-{
-    otherImagesCommand.Add(new ImageCommand { 
-        CountryImageId = img.CountryImageId,
-        Description = img.Description,
-        Tags = img.Tags,
-        UrlCountry = img.UrlCountry,
-        View = img.View
-    });
-}
+	public class ImageCommandValidator : AbstractValidator<ImageCommand>
+	{
+		private readonly IPlasmaLogger _plasmaLogger;
+		private readonly IOptions<ServiceSettings> _serviceSettings;
+		private readonly IHttpClientFactory _httpClientFactory;
 
-Cómo puedo hacer para configurar que cuando llame la primera vez al _mapper (en esta línea):
+		public ImageCommandValidator(IHttpClientFactory httpClientFactory, IPlasmaLogger plasmaLogger, IOptions<ServiceSettings> serviceSettings)
+		{
+			_plasmaLogger = plasmaLogger;
+			_serviceSettings = serviceSettings;
+			_httpClientFactory = httpClientFactory;
 
-imagesCommand = command.Images.Images?.Count > 0 ? _mapper.Map<List<ImageCommand>>(command.Images.Images) : null;
+			RuleFor(p => p.UrlCountry)
+				.MustAsync(async (url, cancellation) => await IsValidUrlAsync(url))
+				.When(p=>!string.IsNullOrWhiteSpace(p.UrlCountry))
+				.WithMessage(i => $"The image '{i.CountryImageId}' has an invalid URL");
+		}
 
-Devuelva esta configuración:
+		private async Task<bool> IsValidUrlAsync(string url)
+		{
+			try
+			{
+				Console.WriteLine($"Validation {url}");
+				if (_serviceSettings.Value.SendServiceBusMessage)
+				{
+					var httpClient = _httpClientFactory.CreateClient(InfrastructureConstants.ReadImagesClient);
+					using HttpResponseMessage response = await httpClient.GetAsync(new Uri(url));
+					return response.IsSuccessStatusCode;
+				}
+				return true;
+			}
+			catch (Exception ex)
+			{
+				_plasmaLogger.WriteLog("", LogCodes.Warning, string.Empty, errorDescription: $"Error processing image {url}.", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+				return false;
+			}
+		}	
+	}
+	
+Y en el Handler tengo esto:
 
-_mapper.Setup(x => x.Map<List<ImageCommand>>(It.IsAny<List<ImageModelCreationDTO>>())).Returns(imagesCommand);
+private readonly IValidator<ImageUpdateCommand> _imagesModifyValidator;
 
-Y la segunda vez (en esta línea):
+Pero cuando llamo al validate:
 
-otherImagesCommand = command.Images.OtherImages?.Count > 0 ? _mapper.Map<List<ImageCommand>>(command.Images.OtherImages) : null;
+var imagesUpdateCommand = new ImageUpdateCommand(imagesCommand, otherImagesCommand, command.CampaignSQL, command.CampaignCosmos);
+resultValidation = _imagesModifyValidator.Validate(imagesUpdateCommand);
 
-Devuelva esta configuración:
+Obtengo el siguiente error:
 
-_mapper.Setup(x => x.Map<List<ImageCommand>>(It.IsAny<List<ImageModelCreationDTO>>())).Returns(otherImagesCommand);
+FluentValidation.AsyncValidatorInvokedSynchronouslyException: 'Validator "ImageUpdateCommandValidator" contains asynchronous rules but was invoked synchronously. Please call ValidateAsync rather than Validate.'
