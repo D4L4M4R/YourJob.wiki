@@ -1,102 +1,65 @@
+Cómo puedo en un test configurar lo siguiente:
+
+sut.Setup(p => p.ProcessImagesPhysically(It.IsAny<UpdateMarketplaceImagesCommand>(), It.IsAny<bool>())).Returns();
+
+que llama a este método:
+
+internal virtual protected async Task<List<Image>> ProcessImagesPhysically(UpdateMarketplaceImagesCommand command, bool updateUrl)
+
+Para que devuelva una lista de objetos Image inicializados por defecto pero con la propiedad StatusImage=ErrorStatus?
+
+public class Image
+{
+	/// <summary>
+	/// Status of the Image
+	/// </summary>
+	[JsonProperty(PropertyName = "statusImage")]
+	[DataMember(Name = "statusImage", EmitDefaultValue = false)]
+	public ImageStatus StatusImage { get; set; }
+
+}
 
 
-	public class ImageUpdateCommandValidator : ImageBaseCommandValidator<ImageUpdateCommand>
-    {
-		private readonly IHttpClientFactory httpClientFactory;
-		private readonly IPlasmaLogger plasmaLogger;
-		private readonly IOptions<ServiceSettings> serviceSettings;
-
-		public ImageUpdateCommandValidator(IHttpClientFactory httpClientFactory, IPlasmaLogger plasmaLogger, IOptions<ServiceSettings> serviceSettings)
-		{	
-			this.httpClientFactory = httpClientFactory;
-			this.plasmaLogger = plasmaLogger;
-			this.serviceSettings = serviceSettings;
-			DoValidations();
-		}
-		private void DoValidations()
-		{
-			RuleFor(i => i.Campaign)
-				.NotNull()
-				.WithErrorCode("Campaign")
-				.WithMessage("Campaign doesn't exists");
-
-			RuleFor(i => i.CampaignSQL)
-				.Must(p => p.IsPublished)
-				.When(p => p != null)
-				.WithErrorCode("CampaignSQL")
-				.WithMessage("Campaign must be in a published status");
-
-			RuleFor(i => i.CampaignSQL)
-				.NotNull()
-				.WithErrorCode("CampaignSQL")
-				.WithMessage("Campaign doesn't exists");
-
-
-			RuleFor(i => i.Images)
-			   .NotNull()
-			   .WithErrorCode("Images")
-			   .WithMessage("Images must be included");
-
-			RuleForEach(c => c.AllImages).SetValidator(new ImageCommandValidator(httpClientFactory, plasmaLogger, serviceSettings));			
-		}	
-		
-	}
-
-	public class ImageCommandValidator : AbstractValidator<ImageCommand>
-	{
-		private readonly IPlasmaLogger _plasmaLogger;
-		private readonly IOptions<ServiceSettings> _serviceSettings;
-		private readonly IHttpClientFactory _httpClientFactory;
-
-		public ImageCommandValidator(IHttpClientFactory httpClientFactory, IPlasmaLogger plasmaLogger, IOptions<ServiceSettings> serviceSettings)
-		{
-			_plasmaLogger = plasmaLogger;
-			_serviceSettings = serviceSettings;
-			_httpClientFactory = httpClientFactory;
-
-			RuleFor(p => p.UrlCountry)
-				.MustAsync(async (url, cancellation) => await IsValidUrlAsync(url))
-				.When(p=>!string.IsNullOrWhiteSpace(p.UrlCountry))
-				.WithMessage(i => $"The image '{i.CountryImageId}' has an invalid URL");
-		}
-
-		private async Task<bool> IsValidUrlAsync(string url)
-		{
-			try
-			{
-				Console.WriteLine($"Validation {url}");
-				if (_serviceSettings.Value.SendServiceBusMessage)
-				{
-					var httpClient = _httpClientFactory.CreateClient(InfrastructureConstants.ReadImagesClient);
-					using HttpResponseMessage response = await httpClient.GetAsync(new Uri(url));
-					return response.IsSuccessStatusCode;
-				}
-				return true;
-			}
-			catch (Exception ex)
-			{
-				_plasmaLogger.WriteLog("", LogCodes.Warning, string.Empty, errorDescription: $"Error processing image {url}.", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-				return false;
-			}
-		}	
-	}
-	
-	
-Pero cuando en el Handler se llama a esto:
-
-	var imagesUpdateCommand = new ImageUpdateCommand(imagesCommand, otherImagesCommand, command.CampaignSQL, command.CampaignCosmos);
-	resultValidation = await _imagesModifyValidator.ValidateAsync(imagesUpdateCommand);
-	if (!resultValidation.IsValid)
-	{
-		return await Task.FromResult(new CommandResult<UpdateMarketplaceImagesResult>(resultValidation.Errors.Select(e => new CommandError(e.ErrorCode, e.PropertyName, e.ErrorMessage))));
-	}
-				
-Me devuelve resultValidation.IsValid a true
-
-imagesCommand es de tipo List<ImageCommand> y tiene una imagen con la propiedad UrlCountry="invalidUrl"
-
-y otherImagesCommand
-
-es de tipo List<ImageCommand> y tiene 3 imagenes con la propiedad UrlCountry="invalidUrl"
-
-por qué no salta la regla de ImageCommandValidator con el mensaje "The image '{i.CountryImageId}' has an invalid URL"?
+public enum ImageStatus
+{
+    /// <summary>
+    /// Created
+    /// </summary>
+    Created = 1,
+    /// <summary>
+    /// PreProcesed
+    /// </summary>
+    PreProcesed = 2,
+    /// <summary>
+    /// SavedBlobStorage
+    /// </summary>
+    SavedBlobStorage = 3,
+    /// <summary>
+    /// Resized
+    /// </summary>
+    Resized = 4,
+    /// <summary>
+    /// Validated
+    /// </summary>
+    Validated = 5,
+    /// <summary>
+    /// PublishingPendingToProcess
+    /// </summary>
+    PublishingPendingToProcess = 6,
+    /// <summary>
+    /// PublishingProcessed
+    /// </summary>
+    PublishingProcessed = 7,
+    /// <summary>
+    /// Published
+    /// </summary>
+    Published = 8,
+    /// <summary>
+    /// PublishingError
+    /// </summary>
+    PublishingError = 9,
+    /// <summary>
+    /// ErrorStatus
+    /// </summary>
+    ErrorStatus = 999
+} 
