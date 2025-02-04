@@ -1,65 +1,28 @@
-Cómo puedo en un test configurar lo siguiente:
+Tengo en el Handler esto:
 
-sut.Setup(p => p.ProcessImagesPhysically(It.IsAny<UpdateMarketplaceImagesCommand>(), It.IsAny<bool>())).Returns();
+		var imagesUpdateCommand = new ImageUpdateCommand(imagesCommand, otherImagesCommand, command.CampaignSQL, command.CampaignCosmos);
+		resultValidation = await _imagesModifyValidator.ValidateAsync(imagesUpdateCommand);
+		if (!resultValidation.IsValid)
+		{
+			return await Task.FromResult(new CommandResult<UpdateMarketplaceImagesResult>(resultValidation.Errors.Select(e => new CommandError(e.ErrorCode, e.PropertyName, e.ErrorMessage))));
+		}
+				
+				
+Que usa este Command:
+				
+		public ImageUpdateCommand(List<ImageCommand> images, List<ImageCommand> otherImages, SimplyCampaignSQL campaignSQL, SimplyCosmosCampaign campaign) : base(images, otherImages, campaign?.CountrySource, campaign?.MarketplaceId, campaign?.SecondaryMarketplaces)
+		{
+			CampaignSQL = campaignSQL;
+			Campaign = campaign;
+		}
+		
+Cuyo validador es ImageUpdateCommandValidator.
 
-que llama a este método:
-
-internal virtual protected async Task<List<Image>> ProcessImagesPhysically(UpdateMarketplaceImagesCommand command, bool updateUrl)
-
-Para que devuelva una lista de objetos Image inicializados por defecto pero con la propiedad StatusImage=ErrorStatus?
-
-public class Image
-{
-	/// <summary>
-	/// Status of the Image
-	/// </summary>
-	[JsonProperty(PropertyName = "statusImage")]
-	[DataMember(Name = "statusImage", EmitDefaultValue = false)]
-	public ImageStatus StatusImage { get; set; }
-
-}
+En el test tengo esto:
+		
+		
+var imagesModifyValidator = new Mock<IValidator<ImageUpdateCommand>>();
+imagesModifyValidator.Setup(x => x.Validate(It.IsAny<ImageUpdateCommand>())).Returns(resultValidation);
 
 
-public enum ImageStatus
-{
-    /// <summary>
-    /// Created
-    /// </summary>
-    Created = 1,
-    /// <summary>
-    /// PreProcesed
-    /// </summary>
-    PreProcesed = 2,
-    /// <summary>
-    /// SavedBlobStorage
-    /// </summary>
-    SavedBlobStorage = 3,
-    /// <summary>
-    /// Resized
-    /// </summary>
-    Resized = 4,
-    /// <summary>
-    /// Validated
-    /// </summary>
-    Validated = 5,
-    /// <summary>
-    /// PublishingPendingToProcess
-    /// </summary>
-    PublishingPendingToProcess = 6,
-    /// <summary>
-    /// PublishingProcessed
-    /// </summary>
-    PublishingProcessed = 7,
-    /// <summary>
-    /// Published
-    /// </summary>
-    Published = 8,
-    /// <summary>
-    /// PublishingError
-    /// </summary>
-    PublishingError = 9,
-    /// <summary>
-    /// ErrorStatus
-    /// </summary>
-    ErrorStatus = 999
-} 
+y quiero que cuando en el Handler haga resultValidation.IsValid, me devuelva true. Cómo lo configuro?
