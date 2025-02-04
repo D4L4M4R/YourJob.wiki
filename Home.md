@@ -1,26 +1,58 @@
-        private Mock<UpdateMarketplaceImagesCommandHandler> InitSut(
-            Mock<ICampaignCosmosDBServices> _campaignCosmosDBServicesParam = null,
-            Mock<IValidator<UpdateMarketplaceImagesCommand>> _genericValidatorParam = null,
-            Mock<IValidator<ImageCreateCommand>> _imagesCreateValidatorParam = null,
-            Mock<ICampaignImagesService> _campaignImagesServiceParam = null,
-            Mock<IValidator<ImageUpdateCommand>> _imagesModifyValidatorParam = null,
-            Mock<IImageHelper> _imageHelperParam = null,
-            Mock<IOptions<AzureStorageConfig>> _azureStorageConfigParam = null)
-        {
-            var sut = new Mock<UpdateMarketplaceImagesCommandHandler>(
-                (_genericValidatorParam != null ? _genericValidatorParam.Object : _genericValidator.Object),
-                (_imagesCreateValidatorParam != null ? _imagesCreateValidatorParam.Object : _imagesCreateValidator.Object),
-                (_imagesModifyValidatorParam != null ? _imagesModifyValidatorParam.Object : _imagesModifyValidator.Object),
-                _campaignRepository.Object,
-                (_campaignCosmosDBServicesParam != null ? _campaignCosmosDBServicesParam.Object : _campaignCosmosDBServices.Object),
-                _plasmaLogger.Object,
-                _mapper.Object,
-                (_campaignImagesServiceParam != null ? _campaignImagesServiceParam.Object : _campaignImagesService.Object),
-                (_imageHelperParam != null ? _imageHelperParam.Object : _imageHelper.Object),
-                (_azureStorageConfigParam != null ? _azureStorageConfigParam.Object : _azureStorageConfig.Object))
-            {
-                CallBase = true
-            };
+Tengo este código en el Handler:
 
-            return sut;
-        }
+List<ImageCommand> imagesCommand = null;
+List<ImageCommand> otherImagesCommand = null;
+try
+{
+    imagesCommand = command.Images.Images?.Count > 0 ? _mapper.Map<List<ImageCommand>>(command.Images.Images) : null;
+    otherImagesCommand = command.Images.OtherImages?.Count > 0 ? _mapper.Map<List<ImageCommand>>(command.Images.OtherImages) : null;
+}
+catch (Exception ex)
+{
+    _plasmaLogger.WriteLog(string.Empty, LogCodes.Error, receivedjson: string.Empty, errorDescription: "Generic : Error mapping images " + ex.Message, exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+    throw;
+}
+
+
+Y estoy haciendo un test que tiene esto:
+
+List<ImageCommand> imagesCommand = new();
+List<ImageCommand> otherImagesCommand = new();
+
+foreach(var img in imageModelModificationDTO.Images)
+{
+    imagesCommand.Add(new ImageCommand { 
+        CountryImageId = img.CountryImageId,
+        Description = img.Description,
+        Tags = img.Tags,
+        UrlCountry = img.UrlCountry,
+        View = img.View
+    });
+}
+
+foreach(var img in imageModelModificationDTO.OtherImages)
+{
+    otherImagesCommand.Add(new ImageCommand { 
+        CountryImageId = img.CountryImageId,
+        Description = img.Description,
+        Tags = img.Tags,
+        UrlCountry = img.UrlCountry,
+        View = img.View
+    });
+}
+
+Cómo puedo hacer para configurar que cuando llame la primera vez al _mapper (en esta línea):
+
+imagesCommand = command.Images.Images?.Count > 0 ? _mapper.Map<List<ImageCommand>>(command.Images.Images) : null;
+
+Devuelva esta configuración:
+
+_mapper.Setup(x => x.Map<List<ImageCommand>>(It.IsAny<List<ImageModelCreationDTO>>())).Returns(imagesCommand);
+
+Y la segunda vez (en esta línea):
+
+otherImagesCommand = command.Images.OtherImages?.Count > 0 ? _mapper.Map<List<ImageCommand>>(command.Images.OtherImages) : null;
+
+Devuelva esta configuración:
+
+_mapper.Setup(x => x.Map<List<ImageCommand>>(It.IsAny<List<ImageModelCreationDTO>>())).Returns(otherImagesCommand);
