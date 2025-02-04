@@ -21,6 +21,7 @@ Cuyo validador es ImageUpdateCommandValidator.
 En el test tengo esto:
 		
 		
+var resultValidation = new FluentValidation.Results.ValidationResult();
 var imagesModifyValidator = new Mock<IValidator<ImageUpdateCommand>>();
 imagesModifyValidator.Setup(x => x.Validate(It.IsAny<ImageUpdateCommand>())).Returns(resultValidation);
 
