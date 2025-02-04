@@ -13,3 +13,7 @@ await Assert.ThrowsAsync<ImagesWithErrorException>(async () =>
     sut.Verify(p => p.UpdateInCosmos(It.IsAny<List<Image>>(), It.IsAny<UpdateMarketplaceImagesCommand>()), Times.Never);
     _campaignRepository.Verify(p => p.UpdateMarketplaceImages(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
 });
+
+
+
+Error updating image in the marketplace
