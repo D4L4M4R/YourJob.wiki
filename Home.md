@@ -1,29 +1,15 @@
-Tengo en el Handler esto:
+var command = new UpdateMarketplaceImagesCommand(It.IsAny<string>(), _campaignCosmos, campaignSQL, imageModelModificationDTO, currentImagesList);
 
-		var imagesUpdateCommand = new ImageUpdateCommand(imagesCommand, otherImagesCommand, command.CampaignSQL, command.CampaignCosmos);
-		resultValidation = await _imagesModifyValidator.ValidateAsync(imagesUpdateCommand);
-		if (!resultValidation.IsValid)
-		{
-			return await Task.FromResult(new CommandResult<UpdateMarketplaceImagesResult>(resultValidation.Errors.Select(e => new CommandError(e.ErrorCode, e.PropertyName, e.ErrorMessage))));
-		}
-				
-				
-Que usa este Command:
-				
-		public ImageUpdateCommand(List<ImageCommand> images, List<ImageCommand> otherImages, SimplyCampaignSQL campaignSQL, SimplyCosmosCampaign campaign) : base(images, otherImages, campaign?.CountrySource, campaign?.MarketplaceId, campaign?.SecondaryMarketplaces)
-		{
-			CampaignSQL = campaignSQL;
-			Campaign = campaign;
-		}
-		
-Cuyo validador es ImageUpdateCommandValidator.
+// act
+await Assert.ThrowsAsync<ImagesWithErrorException>(async () =>
+{
+    await sut.Object.Handle(command);
 
-En el test tengo esto:
-		
-		
-var resultValidation = new FluentValidation.Results.ValidationResult();
-var imagesModifyValidator = new Mock<IValidator<ImageUpdateCommand>>();
-imagesModifyValidator.Setup(x => x.Validate(It.IsAny<ImageUpdateCommand>())).Returns(resultValidation);
+    // assert
+    sut.Verify(p => p.CheckEqual(command), Times.Once);
 
-
-y quiero que cuando en el Handler haga resultValidation.IsValid, me devuelva true. Cómo lo configuro?
+    _campaignRepository.Verify(p => p.AddEvolutionUpdateImagesGroups(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int?>()), Times.Never);
+    sut.Verify(p => p.ProcessImagesPhysically(command, It.IsAny<bool>()), Times.Once);
+    sut.Verify(p => p.UpdateInCosmos(It.IsAny<List<Image>>(), It.IsAny<UpdateMarketplaceImagesCommand>()), Times.Never);
+    _campaignRepository.Verify(p => p.UpdateMarketplaceImages(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+});
