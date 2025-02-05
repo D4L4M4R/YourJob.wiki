@@ -1,11 +1,32 @@
-        [Theory]
-        [MemberData(GetImageModelModificationDTO(1,3),"",false, _fixture.Create<SimplyCampaignSQL>()), _fixture.Create<string>(), Guid.NewGuid().ToString()]
-        public async Task ProcessImages(List<ImageModelCreationDTO> images, string fileNameParam, bool updateUrl, SimplyCampaignSQL campaignSQL, string campaignCosmosId, string marketplaceId)
-        {
-            //Arrange
-            
-            //Act
+public static IEnumerable<object[]> GetTestData()
+{
+    var fixture = new Fixture(); // AutoFixture para crear datos de prueba
 
-            //Assert
+    yield return new object[]
+    {
+        GetImageModelModificationDTO(1,3),  // Lista de imágenes
+        "",                                  // fileNameParam
+        false,                               // updateUrl
+        fixture.Create<SimplyCampaignSQL>(), // campaignSQL
+        fixture.Create<string>(),            // campaignCosmosId
+        Guid.NewGuid().ToString()            // marketplaceId
+    };
+}
 
-        }
+
+[Theory]
+[MemberData(nameof(GetTestData))]
+public async Task ProcessImages(
+    List<ImageModelCreationDTO> images,
+    string fileNameParam,
+    bool updateUrl,
+    SimplyCampaignSQL campaignSQL,
+    string campaignCosmosId,
+    string marketplaceId)
+{
+    // Arrange
+
+    // Act
+
+    // Assert
+}
