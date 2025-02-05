@@ -1,1 +1,5 @@
-The proxy tunnel request to proxy 'http://10.134.196.153:8080/' failed with status code '407'."
+> apm@0.0.0 start
+> ng serve -o --configuration=development
+
+Error: Schema validation failed with the following errors: 
+  Data path "" must have required property 'browserTarget'.
