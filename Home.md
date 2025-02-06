@@ -1,3 +1,5 @@
+Tengo este componente de Angular:
+
 import { Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
@@ -669,3 +671,194 @@ export class MarketplacePricingsComponent extends ComponentBase implements OnIni
   }
 
 }
+
+
+
+Con este html:
+
+<ng-container *ngIf="campaignMarketplaceDetailConfig">
+    <mat-card class="mat-mdc-card-campaign-modification2">
+        <mat-card-content>
+            <mat-radio-group [required]=true>
+                <div class="mb-1">
+                    <div class="containerColumns">
+                        <div class="column">
+                            <mat-radio-group class="radio-button-list">
+                                <mat-radio-button [checked]="samePricesAsGlobals"
+                                                  class="radio-button"
+                                                  (change)="onRadioButtonChange($event)"
+                                                  labelPosition="after"
+                                                  value="globals">
+                                    <mat-icon>balance</mat-icon>
+                                    <span class="text"> Same prices as the global ones</span>
+                                    <!-- <i class="bi bi-info-circle"
+                               title="This marketplace uses the same prices as the campaign global ones"></i> -->
+                                </mat-radio-button>
+                                <mat-radio-button [checked]="!samePricesAsGlobals"
+                                                  class="radio-button"
+                                                  (change)="onRadioButtonChange($event)"
+                                                  labelPosition="after"
+                                                  value="customized">
+                                    <mat-icon>checklist</mat-icon>
+                                    <span class="text">Different prices for this marketplace</span>
+
+                                    <!-- <i class="bi bi-info-circle"
+                               title="Customize the prices for this marketplace"></i> -->
+                                </mat-radio-button>
+                            </mat-radio-group>
+                        </div>
+                    </div>
+                </div>
+            </mat-radio-group>
+
+            <div class="containerColumns"
+                 *ngIf="!samePricesAsGlobals">
+                <div class="column">
+                    <ng-container>
+                        <mat-slide-toggle [checked]="campaignMarketplaceDetailConfig.leaseAvailableChecked"
+                                          (change)="onLeaseAvailableChange($event)">Lease is
+                            available</mat-slide-toggle>
+                        <mat-checkbox [checked]="campaignMarketplaceDetailConfig.leaseGlobalInfoChecked"
+                                      *ngIf="campaignMarketplaceDetailConfig.thereIsLeaseGlobalInfo && campaignMarketplaceDetailConfig.leaseAvailableChecked"
+                                      (change)="onShowLeaseGlobalInfoChange($event)">Use Global Info</mat-checkbox>
+                        <mat-label *ngIf="!campaignMarketplaceDetailConfig.thereIsLeaseGlobalInfo && campaignMarketplaceDetailConfig.leaseAvailableChecked">NO GLOBAL INFO</mat-label>
+                    </ng-container>
+                </div>
+                <div class="column">
+                    <ng-container>
+                        <mat-slide-toggle [checked]="campaignMarketplaceDetailConfig.saleAvailableChecked"
+                                          (change)="onSaleAvailableChange($event)">Sale is available</mat-slide-toggle>
+
+                        <mat-checkbox [checked]="campaignMarketplaceDetailConfig.saleGlobalInfoChecked"
+                                      *ngIf="campaignMarketplaceDetailConfig.thereIsSaleGlobalInfo && campaignMarketplaceDetailConfig.saleAvailableChecked"
+                                      (change)="onShowSaleGlobalInfoChange($event)">Use Global Info</mat-checkbox>
+                        <mat-label *ngIf="!campaignMarketplaceDetailConfig.thereIsSaleGlobalInfo && campaignMarketplaceDetailConfig.saleAvailableChecked">NO GLOBAL INFO</mat-label>
+                    </ng-container>
+
+                </div>
+                <div class="column">
+                    <ng-container>
+                        <mat-slide-toggle [checked]="campaignMarketplaceDetailConfig.loanAvailableChecked"
+                                          (change)="onLoanAvailableChange($event)">Loan is available</mat-slide-toggle>
+                        <mat-checkbox [checked]="campaignMarketplaceDetailConfig.loanGlobalInfoChecked"
+                                      *ngIf="campaignMarketplaceDetailConfig.thereIsLoanGlobalInfo && campaignMarketplaceDetailConfig.loanAvailableChecked"
+                                      (change)="onShowLoanGlobalInfoChange($event)">Use Global Info</mat-checkbox>
+                        <mat-label *ngIf="!campaignMarketplaceDetailConfig.thereIsLoanGlobalInfo && campaignMarketplaceDetailConfig.loanAvailableChecked">NO GLOBAL INFO</mat-label>
+                    </ng-container>
+                </div>
+            </div>
+
+            <div [formGroup]="mainForm"
+                 *ngIf="!samePricesAsGlobals">
+                <div class="row"
+                     *ngIf="campaignMarketplaceDetailConfig.leaseAvailableChecked">
+                    <mat-accordion>
+                        <mat-expansion-panel (opened)="panelLeasePrices = true"
+                                             [expanded]="panelLeasePrices"
+                                             (closed)="panelLeasePrices = false">
+                            <mat-expansion-panel-header>
+                                <mat-panel-title>
+                                    <h3>Lease Prices</h3>
+                                </mat-panel-title>
+                            </mat-expansion-panel-header>
+                            <button *ngIf="campaignMarketplaceDetailConfig.thereIsLeaseGlobalInfo && !campaignMarketplaceDetailConfig.leaseGlobalInfoChecked"
+                                    class="text-left btn btn-link"
+                                    (click)="openModal($event, PricingType.lease)">
+                                View Global Info Lease pricings
+                                <i class="bi bi-arrow-up-right-square"></i>
+                            </button>
+                            <div class="content-pricing-modification">
+                                <div class="row">
+                                    <div class="col-12">
+                                        <div class="row">
+                                            <div class="col-md-12">
+                                                <pm-pricing-orchestrator [pricingType]="PricingType.lease"
+                                                                         [form]="mainForm"
+                                                                         [mileageUnits]="mileageUnits"
+                                                                         [currency]="currency"
+                                                                         [vat]="vat"
+                                                                         [disabled]="campaignMarketplaceDetailConfig.leaseDisabled"></pm-pricing-orchestrator>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </mat-expansion-panel>
+                    </mat-accordion>
+                </div>
+                <div class="row"
+                     *ngIf="campaignMarketplaceDetailConfig.loanAvailableChecked">
+                    <mat-accordion>
+                        <mat-expansion-panel (opened)="panelLoanPrices = true"
+                                             [expanded]="panelLoanPrices"
+                                             (closed)="panelLoanPrices = false">
+                            <mat-expansion-panel-header>
+                                <mat-panel-title>
+                                    <h3>Loan Prices</h3>
+                                </mat-panel-title>
+                            </mat-expansion-panel-header>
+                            <button *ngIf="campaignMarketplaceDetailConfig.thereIsLoanGlobalInfo && !campaignMarketplaceDetailConfig.loanGlobalInfoChecked"
+                                    class="text-left btn btn-link"
+                                    (click)="openModal($event, PricingType.loan)">
+                                View Global Info Loan pricings
+                                <i class="bi bi-arrow-up-right-square"></i>
+                            </button>
+                            <div class="content-pricing-modification">
+                                <div class="row">
+                                    <div class="col-12">
+                                        <div class="row">
+                                            <div class="col-md-12">
+                                                <pm-pricing-orchestrator [pricingType]="PricingType.loan"
+                                                                         [form]="mainForm"
+                                                                         [mileageUnits]="mileageUnits"
+                                                                         [currency]="currency"
+                                                                         [vat]="vat"
+                                                                         [disabled]="campaignMarketplaceDetailConfig.loanDisabled"></pm-pricing-orchestrator>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </mat-expansion-panel>
+                    </mat-accordion>
+                </div>
+
+                <div class="row"
+                     *ngIf="campaignMarketplaceDetailConfig.saleAvailableChecked">
+                    <mat-accordion>
+                        <mat-expansion-panel (opened)="panelSalePrice = true"
+                                             [expanded]="panelSalePrice"
+                                             (closed)="panelSalePrice = false">
+                            <mat-expansion-panel-header>
+                                <mat-panel-title>
+                                    <h3>Sale Price</h3>
+                                </mat-panel-title>
+                            </mat-expansion-panel-header>
+                            <button *ngIf="!campaignMarketplaceDetailConfig.saleGlobalInfoChecked"
+                                    class="text-left btn btn-link"
+                                    (click)="openModal($event, PricingType.sale)">
+                                View Global Info Sale pricing
+                                <i class="bi bi-arrow-up-right-square"></i>
+                            </button>
+                            <div class="content-pricing-modification">
+                                <div class="col-md-12">
+                                    <pm-sale-price [parentForm]="this.saleForm"
+                                                   [disabled]="campaignMarketplaceDetailConfig.saleDisabled"></pm-sale-price>
+                                </div>
+                            </div>
+                        </mat-expansion-panel>
+                    </mat-accordion>
+                </div>
+            </div>
+
+            <div class="nav-buttons"
+                 *ngIf="marketplaceId">
+                <a (click)="onSubmit()"
+                   title="Persist"
+                   class="btn btn-info btn-sm float-right report-button"><i
+                       class="float-left bi bi-send"></i>&nbsp;<span
+                          class="float-left d-none d-lg-block d-xl-block">&nbsp;Send Changes</span></a>
+            </div>
+        </mat-card-content>
+    </mat-card>
+</ng-container>
