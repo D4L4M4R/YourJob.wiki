@@ -1,21 +1,15 @@
-// Parsear la respuesta JSON
-let response = pm.response.json();
+// Convertir la URL de la petición a string
+const url = pm.request.url.toString();
 
-// Se asume que el marketplace que nos interesa es el primero
-let imagesResponse = response.campaignMarketplaces[0].images;
+// Usamos una expresión regular para capturar el valor que se encuentra entre "/Marketplaces/" y "/Images"
+const regex = /\/Marketplaces\/([^/]+)\/Images/;
+const match = url.match(regex);
 
-// Recuperar la lista de imágenes que se envió en la petición PUT Images
-let imagesSent = JSON.parse(pm.environment.get("imagesSent"));
-
-// Test: Comprobar que el número de imágenes es el mismo
-pm.test("El número de imágenes coincide", function() {
-    pm.expect(imagesResponse.length).to.eql(imagesSent.length);
-});
-
-// Test: Comprobar que cada imagen enviada está en la respuesta (comparando 'countryImageId')
-imagesSent.forEach(imageSent => {
-    pm.test("La imagen con countryImageId " + imageSent.countryImageId + " está en la respuesta", function() {
-        let found = imagesResponse.some(imageResp => imageResp.countryImageId === imageSent.countryImageId);
-        pm.expect(found).to.be.true;
-    });
-});
+if (match && match.length > 1) {
+    const marketplaceIdValue = match[1];
+    // Guardamos el valor en una variable de entorno
+    pm.environment.set("marketplaceId", marketplaceIdValue);
+    console.log("MarketplaceId extraído y guardado:", marketplaceIdValue);
+} else {
+    console.error("No se pudo extraer marketplaceId de la URL.");
+}
