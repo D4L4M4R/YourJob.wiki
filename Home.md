@@ -1,13 +1,21 @@
-// Obtener el body de la petición (se asume que se envía en formato JSON)
-let payload = JSON.parse(request.data);
+// Parsear la respuesta JSON
+let response = pm.response.json();
 
-// Combinar las imágenes de ambos arrays
-let imagesSent = payload.images.concat(payload.otherImages);
+// Se asume que el marketplace que nos interesa es el primero
+let imagesResponse = response.campaignMarketplaces[0].images;
 
-// Guardar la lista en una variable de entorno (o global)
-pm.environment.set("imagesSent", JSON.stringify(imagesSent));
+// Recuperar la lista de imágenes que se envió en la petición PUT Images
+let imagesSent = JSON.parse(pm.environment.get("imagesSent"));
 
-// Opcional: test para confirmar que se ha guardado correctamente
-pm.test("Se han guardado las imágenes enviadas", function() {
-    pm.expect(imagesSent.length).to.be.above(0);
+// Test: Comprobar que el número de imágenes es el mismo
+pm.test("El número de imágenes coincide", function() {
+    pm.expect(imagesResponse.length).to.eql(imagesSent.length);
+});
+
+// Test: Comprobar que cada imagen enviada está en la respuesta (comparando 'countryImageId')
+imagesSent.forEach(imageSent => {
+    pm.test("La imagen con countryImageId " + imageSent.countryImageId + " está en la respuesta", function() {
+        let found = imagesResponse.some(imageResp => imageResp.countryImageId === imageSent.countryImageId);
+        pm.expect(found).to.be.true;
+    });
 });
