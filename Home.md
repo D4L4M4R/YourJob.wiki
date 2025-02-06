@@ -1,15 +1,13 @@
-// Convertir la URL de la petición a string
-const url = pm.request.url.toString();
+// Recuperar el marketplaceId almacenado previamente
+const marketplaceIdVar = pm.environment.get("marketplaceId");
 
-// Usamos una expresión regular para capturar el valor que se encuentra entre "/Marketplaces/" y "/Images"
-const regex = /\/Marketplaces\/([^/]+)\/Images/;
-const match = url.match(regex);
+// Buscar el marketplace cuyo marketplaceId coincida
+const marketplaceFound = response.campaignMarketplaces.find(mp => mp.marketplaceId === marketplaceIdVar);
 
-if (match && match.length > 1) {
-    const marketplaceIdValue = match[1];
-    // Guardamos el valor en una variable de entorno
-    pm.environment.set("marketplaceId", marketplaceIdValue);
-    console.log("MarketplaceId extraído y guardado:", marketplaceIdValue);
+if (marketplaceFound) {
+    let imagesResponse = marketplaceFound.images;
+    // Ahora puedes trabajar con imagesResponse
+    console.log("Imágenes encontradas:", imagesResponse);
 } else {
-    console.error("No se pudo extraer marketplaceId de la URL.");
+    console.error("No se encontró marketplace con marketplaceId:", marketplaceIdVar);
 }
