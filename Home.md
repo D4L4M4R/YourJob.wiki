@@ -95,3 +95,175 @@ Run the API:
 ```
 dotnet run
 ```
+
+## 2. Creating the BFF with YARP
+
+Now, we will set up a BFF using .NET Core and YARP to act as a reverse proxy.
+
+### 2.1 Create a BFF Project
+
+Run the following command:
+```
+dotnet new web -n BffServer
+cd BffServer
+```
+
+### 2.2 Install YARP
+
+Add YARP to the project:
+
+```
+dotnet add package Yarp.ReverseProxy
+```
+
+## 2.3 Configure YARP in Program.cs
+
+Modify Program.cs to configure YARP:
+
+```
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddReverseProxy()
+    .LoadFromMemory(new[]
+    {
+        new Yarp.ReverseProxy.Configuration.RouteConfig
+        {
+            RouteId = "api-route",
+            ClusterId = "backend",
+            Match = new Yarp.ReverseProxy.Configuration.RouteMatch { Path = "/api/{**catch-all}" }
+        }
+    },
+    new[]
+    {
+        new Yarp.ReverseProxy.Configuration.ClusterConfig
+        {
+            ClusterId = "backend",
+            Destinations = new Dictionary<string, Yarp.ReverseProxy.Configuration.DestinationConfig>
+            {
+                { "backend", new Yarp.ReverseProxy.Configuration.DestinationConfig { Address = "http://localhost:5000" } }
+            }
+        }
+    });
+
+var app = builder.Build();
+
+app.UseRouting();
+app.UseEndpoints(endpoints =>
+{
+    endpoints.MapReverseProxy();
+});
+
+app.Run();
+
+```
+
+Run the BFF:
+
+```
+dotnet run
+```
+
+Now, requests made to http://localhost:5001/api/hello will be proxied to http://localhost:5000/api/hello.
+
+## 3. Calling the API from Angular
+
+Now, let's create a simple Angular service to call our BFF instead of directly calling the backend.
+
+### 3.1 Generate an Angular Service
+
+Run the following command inside your Angular project:
+
+```
+ng generate service api
+```
+
+## 3.2 Modify api.service.ts
+
+Edit src/app/api.service.ts:
+
+```
+import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class ApiService {
+  private apiUrl = 'http://localhost:5001/api/hello'; // Call the BFF, not the backend directly
+
+  constructor(private http: HttpClient) {}
+
+  getMessage(): Observable<any> {
+    return this.http.get<any>(this.apiUrl);
+  }
+}
+
+```
+
+## 3.3 Call the Service in a Component
+
+Edit src/app/app.component.ts:
+
+```
+import { Component, OnInit } from '@angular/core';
+import { ApiService } from './api.service';
+
+@Component({
+  selector: 'app-root',
+  template: '<h1>{{ message }}</h1>',
+  styleUrls: ['./app.component.css']
+})
+export class AppComponent implements OnInit {
+  message = '';
+
+  constructor(private apiService: ApiService) {}
+
+  ngOnInit(): void {
+    this.apiService.getMessage().subscribe(data => {
+      this.message = data.message;
+    });
+  }
+}
+
+```
+
+## 4. Running the Full Setup
+
+Now, let's make sure everything runs properly.
+
+### Start the API:
+
+```
+cd SimpleApi
+dotnet run
+```
+
+### Start the BFF:
+
+```
+cd BffServer
+dotnet run
+```
+
+### Start Angular:
+
+```
+ng serve
+```
+
+When you open http://localhost:4200, your Angular app should display:
+
+```
+Hello from the protected API!
+```
+
+## 5. How This Works
+
+Angular sends requests to the BFF (http://localhost:5001) instead of calling the backend directly.
+The BFF (ASP.NET Core + YARP) proxies the request to the API (http://localhost:5000).
+The API processes the request and sends a response.
+The BFF forwards the response back to Angular.
+
+This approach hides sensitive API endpoints from the frontend, improves security, and allows authentication to be managed at the BFF layer.
+
