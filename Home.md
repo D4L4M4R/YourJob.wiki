@@ -71,6 +71,9 @@ app.MapControllers();
 
 app.Run();
 ```
+
+### 1.3 Create a Simple Controller
+
 Create a new file Controllers/HelloController.cs:
 
 ```
