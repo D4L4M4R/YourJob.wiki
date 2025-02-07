@@ -8,6 +8,7 @@ import { ActivatedRoute } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatRadioModule } from '@angular/material/radio';
+import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
@@ -17,22 +18,22 @@ import { RouterTestingModule } from '@angular/router/testing';
 describe('MarketplacePricingsComponent', () => {
   let component: MarketplacePricingsComponent;
   let fixture: ComponentFixture<MarketplacePricingsComponent>;
-  let mockCampaignModificationService: any;
   let fakeCampaignMarketplaceDetailConfig: any;
 
   beforeEach(async () => {
-    // Creamos un fake para campaignMarketplaceDetailConfig que se espera en el template.
+    // Creamos un objeto fake para campaignMarketplaceDetailConfig.
+    // Para que samePricesAsGlobals inicie en true, definimos las propiedades de "available" en false.
     fakeCampaignMarketplaceDetailConfig = {
-      leaseAvailableChecked: true,
-      loanAvailableChecked: true,
-      saleAvailableChecked: true,
+      leaseAvailableChecked: false,
+      loanAvailableChecked: false,
+      saleAvailableChecked: false,
       leaseGlobalInfoChecked: false,
       saleGlobalInfoChecked: false,
       loanGlobalInfoChecked: false,
       thereIsLeaseGlobalInfo: true,
       thereIsSaleGlobalInfo: true,
       thereIsLoanGlobalInfo: true,
-      // Métodos dummy para la configuración
+      // Métodos dummy (puedes usar spies para verificar llamadas)
       SetSalePrices: jasmine.createSpy('SetSalePrices'),
       CleanSalePrices: jasmine.createSpy('CleanSalePrices'),
       SetLeasePrices: jasmine.createSpy('SetLeasePrices'),
@@ -41,21 +42,18 @@ describe('MarketplacePricingsComponent', () => {
       CleanLoanPrices: jasmine.createSpy('CleanLoanPrices')
     };
 
-    // Stub para MarketPricingsService
+    // Stub para MarketPricingsService que devuelva nuestro objeto fake
     const mockMarketPricingsService = {
-      getMarkeplacePricesDetailConfig: (id: string) => {
-        return fakeCampaignMarketplaceDetailConfig;
-      },
-      // Otros métodos que use el componente pueden agregarse si es necesario
-      setLeaseAvailableChecked: () => {},
-      setLoanAvailableChecked: () => {},
-      setSaleAvailableChecked: () => {},
-      setLeaseGlobalInfoChecked: () => {},
-      setLoanGlobalInfoChecked: () => {},
-      setSaleGlobalInfoChecked: () => {}
+      getMarkeplacePricesDetailConfig: (id: string) => fakeCampaignMarketplaceDetailConfig,
+      setLeaseAvailableChecked: jasmine.createSpy('setLeaseAvailableChecked'),
+      setLoanAvailableChecked: jasmine.createSpy('setLoanAvailableChecked'),
+      setSaleAvailableChecked: jasmine.createSpy('setSaleAvailableChecked'),
+      setLeaseGlobalInfoChecked: jasmine.createSpy('setLeaseGlobalInfoChecked'),
+      setLoanGlobalInfoChecked: jasmine.createSpy('setLoanGlobalInfoChecked'),
+      setSaleGlobalInfoChecked: jasmine.createSpy('setSaleGlobalInfoChecked')
     };
 
-    // Stub para ActivatedRoute con la estructura necesaria.
+    // Stub para ActivatedRoute con la estructura que usa el componente
     const activatedRouteStub = {
       paramMap: of(new Map<string, string>([['marketplaceId', '123']])),
       parent: {
@@ -67,13 +65,11 @@ describe('MarketplacePricingsComponent', () => {
                   id: 1,
                   vat: 21,
                   currency: 'EUR',
-                  pricings: [],       // Podrías poner datos dummy si los necesitas
+                  pricings: [],
                   loanPrices: [],
                   salePrices: []
                 },
-                masterData: {
-                  Metadata: []      // O incluir datos dummy según tu lógica
-                }
+                masterData: { Metadata: [] }
               }
             })
           }
@@ -81,8 +77,9 @@ describe('MarketplacePricingsComponent', () => {
       }
     };
 
-    mockCampaignModificationService = jasmine.createSpyObj([
-      'updatePricings', 
+    // Stub para CampaignModificationService (si lo requiere el componente)
+    const mockCampaignModificationService = jasmine.createSpyObj([
+      'updatePricings',
       'deletePricings'
     ]);
 
@@ -92,12 +89,13 @@ describe('MarketplacePricingsComponent', () => {
         MatDialogModule,
         MatRadioModule,
         ReactiveFormsModule,
-        RouterTestingModule
+        RouterTestingModule,
+        BrowserAnimationsModule
       ],
       providers: [
-        { provide: CampaignModificationService, useValue: mockCampaignModificationService },
         { provide: MarketPricingsService, useValue: mockMarketPricingsService },
         { provide: ActivatedRoute, useValue: activatedRouteStub },
+        { provide: CampaignModificationService, useValue: mockCampaignModificationService },
         MsalService,
         {
           provide: MSAL_INSTANCE,
@@ -119,48 +117,53 @@ describe('MarketplacePricingsComponent', () => {
 
     fixture = TestBed.createComponent(MarketplacePricingsComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges(); // Se ejecuta el ciclo de detección de cambios
-
-    // Llamamos a ngOnInit para inicializar el componente
+    // Ejecutamos el ciclo de detección de cambios y ngOnInit para que se asigne campaignMarketplaceDetailConfig
+    fixture.detectChanges();
     component.ngOnInit();
     fixture.detectChanges();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
+    expect(component.campaignMarketplaceDetailConfig).toBeTruthy();
   });
 
-  it('should show the options (div with class "containerColumns") when click on radio button "customized"', () => {
-    // Por defecto, después de initializeMarketplaceDetail(), la propiedad samePricesAsGlobals se calcula
-    // Según nuestro stub: como fakeCampaignMarketplaceDetailConfig.leaseAvailableChecked, etc. son true,
-    // then samePricesAsGlobals = !true && !true && !true = false?  
-    // Si deseas iniciar en modo globals, puedes modificar fakeCampaignMarketplaceDetailConfig.
-    // Para este test, forzamos el estado inicial:
-    component.samePricesAsGlobals = true;
-    fixture.detectChanges();
-    
-    // Con samePricesAsGlobals true, el ng-container no se renderiza
-    expect(fixture.nativeElement.innerHTML).not.toContain('Lease Prices');
-
-    // Buscamos los radio buttons
+  it('should show the options (div with class "containerColumns") when clicking on radio button "customized"', fakeAsync(() => {
+    // Con el stub, en ngOnInit se calcula:
+    // samePricesAsGlobals = !false && !false && !false  => true
+    expect(component.samePricesAsGlobals).toBeTrue();
+    // Dado que samePricesAsGlobals es true, el contenido dependiente (por ejemplo, paneles de precios)
+    // no se renderiza, pero los radio buttons sí aparecen (porque están dentro del *ngIf del campaignMarketplaceDetailConfig).
     const radioButtons = fixture.debugElement.queryAll(By.css('mat-radio-button'));
-    // Verificamos que se encontró el radio button con value "customized"
-    const customizedRadio = radioButtons.find(rb =>
+    expect(radioButtons.length).toBeGreaterThan(0);
+
+    // A veces Angular Material asigna el valor a través de "ng-reflect-value".
+    // Intentamos obtener el radio button "customized" usando ambos métodos.
+    let customizedRadio = radioButtons.find(rb =>
       rb.nativeElement.getAttribute('value') === 'customized'
     );
-    expect(customizedRadio).toBeTruthy();
+    if (!customizedRadio) {
+      customizedRadio = radioButtons.find(rb =>
+        rb.attributes['ng-reflect-value'] === 'customized'
+      );
+    }
+    expect(customizedRadio).toBeTruthy(); // Ahora debería existir
 
-    // Simulamos el cambio: clic en "customized"
+    // Simulamos el cambio: clic en el radio button "customized"
     customizedRadio.triggerEventHandler('change', { value: 'customized', source: { checked: false } });
+    tick();
     fixture.detectChanges();
 
-    // Ahora se espera que samePricesAsGlobals sea false
+    // Luego de hacer click, se espera que samePricesAsGlobals pase a false
     expect(component.samePricesAsGlobals).toBeFalse();
 
-    // Y dado que campaignMarketplaceDetailConfig existe (viene de nuestro stub de MarketPricingsService),
-    // el *ngIf del template se cumplirá y se renderizará el contenedor (por ejemplo, se muestra el panel de Lease Prices)
-    const leasePanel: HTMLElement = fixture.nativeElement.querySelector('h3');
+    // Ahora se debe renderizar el contenedor (por ejemplo, un div con la clase "containerColumns")
+    const containerColumns = fixture.debugElement.query(By.css('.containerColumns'));
+    expect(containerColumns).toBeTruthy();
+
+    // Como ejemplo, se verifica que dentro se renderice el panel de Lease Prices (un h3 que lo contenga)
+    const leasePanel: HTMLElement = containerColumns.nativeElement.querySelector('h3');
     expect(leasePanel).toBeTruthy();
     expect(leasePanel.textContent).toContain('Lease Prices');
-  });
+  }));
 });
