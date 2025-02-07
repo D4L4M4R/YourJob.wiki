@@ -24,13 +24,8 @@ Below is a simplified diagram showing the interaction between components:
 
 <div align="center">
 ```
-+----------------------------------------------------------------------------------+ | 📌 [User] <--> 🖥️ [Angular (Client)] <--> 🔄 [BFF (ASP.NET Core + YARP)] <--> 🔐 [Protected API] | +----------------------------------------------------------------------------------+
+📌 [User] <--> 🖥️ [Angular (Client)] <--> 🔄 [BFF (ASP.NET Core + YARP)] <--> 🔐 [Protected API] 
 ```
-
-bash
-Copiar
-Editar
-
 </div>
 
 1. The user interacts with the Angular application.
