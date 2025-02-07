@@ -47,6 +47,7 @@ Run the following command to create a new API project:
 ```bash
 dotnet new webapi -n SimpleApi
 cd SimpleApi
+```
 
 Open Program.cs and ensure it includes basic API configurations:
 
