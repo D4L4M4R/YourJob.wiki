@@ -49,6 +49,8 @@ dotnet new webapi -n SimpleApi
 cd SimpleApi
 ```
 
+### 1.2 Modify Program.cs
+
 Open Program.cs and ensure it includes basic API configurations:
 
 ```
