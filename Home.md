@@ -49,11 +49,11 @@ dotnet new webapi -n SimpleApi
 cd SimpleApi
 ```
 
-### 1.2 Modify Program.cs
+### 1.2 Modify `Program.cs`
 
-Open Program.cs and ensure it includes basic API configurations:
+Open `Program.cs` and ensure it includes basic API configurations:
 
-```
+```csharp
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
@@ -74,9 +74,9 @@ app.Run();
 
 ### 1.3 Create a Simple Controller
 
-Create a new file Controllers/HelloController.cs:
+Create a new file `Controllers/HelloController.cs`:
 
-```
+```csharp
 using Microsoft.AspNetCore.Mvc;
 
 [Route("api/hello")]
@@ -92,18 +92,22 @@ public class HelloController : ControllerBase
 ```
 
 Run the API:
-```
+
+```bash
 dotnet run
 ```
 
+---
+
 ## 2. Creating the BFF with YARP
 
-Now, we will set up a BFF using .NET Core and YARP to act as a reverse proxy.
+Now, we will set up a **BFF using .NET Core and YARP** to act as a reverse proxy.
 
 ### 2.1 Create a BFF Project
 
 Run the following command:
-```
+
+```bash
 dotnet new web -n BffServer
 cd BffServer
 ```
@@ -112,15 +116,15 @@ cd BffServer
 
 Add YARP to the project:
 
-```
+```bash
 dotnet add package Yarp.ReverseProxy
 ```
 
-## 2.3 Configure YARP in Program.cs
+### 2.3 Configure YARP in `Program.cs`
 
-Modify Program.cs to configure YARP:
+Modify `Program.cs` to configure **YARP**:
 
-```
+```csharp
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddReverseProxy()
@@ -154,34 +158,35 @@ app.UseEndpoints(endpoints =>
 });
 
 app.Run();
-
 ```
 
 Run the BFF:
 
-```
+```bash
 dotnet run
 ```
 
-Now, requests made to http://localhost:5001/api/hello will be proxied to http://localhost:5000/api/hello.
+Now, requests made to `http://localhost:5001/api/hello` will be proxied to `http://localhost:5000/api/hello`.
+
+---
 
 ## 3. Calling the API from Angular
 
-Now, let's create a simple Angular service to call our BFF instead of directly calling the backend.
+Now, let's create a simple **Angular** service to call our **BFF** instead of directly calling the backend.
 
 ### 3.1 Generate an Angular Service
 
 Run the following command inside your Angular project:
 
-```
+```bash
 ng generate service api
 ```
 
-## 3.2 Modify api.service.ts
+### 3.2 Modify `api.service.ts`
 
-Edit src/app/api.service.ts:
+Edit `src/app/api.service.ts`:
 
-```
+```typescript
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -198,14 +203,13 @@ export class ApiService {
     return this.http.get<any>(this.apiUrl);
   }
 }
-
 ```
 
-## 3.3 Call the Service in a Component
+### 3.3 Call the Service in a Component
 
-Edit src/app/app.component.ts:
+Edit `src/app/app.component.ts`:
 
-```
+```typescript
 import { Component, OnInit } from '@angular/core';
 import { ApiService } from './api.service';
 
@@ -225,45 +229,44 @@ export class AppComponent implements OnInit {
     });
   }
 }
-
 ```
+
+---
 
 ## 4. Running the Full Setup
 
 Now, let's make sure everything runs properly.
 
-### Start the API:
+1. Start the **API**:
+   ```bash
+   cd SimpleApi
+   dotnet run
+   ```
 
-```
-cd SimpleApi
-dotnet run
-```
+2. Start the **BFF**:
+   ```bash
+   cd BffServer
+   dotnet run
+   ```
 
-### Start the BFF:
+3. Start **Angular**:
+   ```bash
+   ng serve
+   ```
 
-```
-cd BffServer
-dotnet run
-```
-
-### Start Angular:
-
-```
-ng serve
-```
-
-When you open http://localhost:4200, your Angular app should display:
+When you open `http://localhost:4200`, your Angular app should display:
 
 ```
 Hello from the protected API!
 ```
 
+---
+
 ## 5. How This Works
 
-Angular sends requests to the BFF (http://localhost:5001) instead of calling the backend directly.
-The BFF (ASP.NET Core + YARP) proxies the request to the API (http://localhost:5000).
-The API processes the request and sends a response.
-The BFF forwards the response back to Angular.
+- **Angular** sends requests to the **BFF (`http://localhost:5001`)** instead of calling the backend directly.
+- **The BFF (ASP.NET Core + YARP)** proxies the request to the **API (`http://localhost:5000`)**.
+- **The API** processes the request and sends a response.
+- **The BFF** forwards the response back to **Angular**.
 
-This approach hides sensitive API endpoints from the frontend, improves security, and allows authentication to be managed at the BFF layer.
-
+This approach **hides sensitive API endpoints** from the frontend, improves security, and allows authentication to be managed at the **BFF layer**.
