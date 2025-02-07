@@ -31,3 +31,19 @@ Below is a simplified diagram showing the interaction between components:
 4. The protected API responds to the BFF, which in turn sends the response back to Angular.
 
 This flow ensures that sensitive tokens are not exposed on the client, improving application security.
+
+# Implementing a Simple BFF Pattern with Angular and .NET Core
+
+This guide provides a step-by-step approach to implementing a **Backend for Frontend (BFF)** pattern using **Angular, .NET Core, and YARP**. The BFF will act as an intermediary between the Angular frontend and a protected API.
+
+## 1. Setting Up the .NET Core API
+
+First, let's create a simple **.NET Core Web API** that will serve as our backend.
+
+### 1.1 Create the API Project
+
+Run the following command to create a new API project:
+
+```bash
+dotnet new webapi -n SimpleApi
+cd SimpleApi
