@@ -24,7 +24,7 @@ Below is a simplified diagram showing the interaction between components:
 
 <div align="center">
 ```
-| 📌 [User] <--> 🖥️ [Angular (Client)] <--> 🔄 [BFF (ASP.NET Core + YARP)] <--> 🔐 [Protected API] |
++----------------------------------------------------------------------------------+ | 📌 [User] <--> 🖥️ [Angular (Client)] <--> 🔄 [BFF (ASP.NET Core + YARP)] <--> 🔐 [Protected API] | +----------------------------------------------------------------------------------+
 ```
 
 bash
