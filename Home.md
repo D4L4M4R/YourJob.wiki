@@ -51,6 +51,7 @@ cd SimpleApi
 
 Open Program.cs and ensure it includes basic API configurations:
 
+```
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
@@ -67,3 +68,4 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+```
