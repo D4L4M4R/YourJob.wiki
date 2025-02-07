@@ -69,3 +69,19 @@ app.MapControllers();
 
 app.Run();
 ```
+Create a new file Controllers/HelloController.cs:
+
+```
+using Microsoft.AspNetCore.Mvc;
+
+[Route("api/hello")]
+[ApiController]
+public class HelloController : ControllerBase
+{
+    [HttpGet]
+    public IActionResult GetMessage()
+    {
+        return Ok(new { message = "Hello from the protected API!" });
+    }
+}
+```
