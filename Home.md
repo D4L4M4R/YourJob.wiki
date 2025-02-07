@@ -85,3 +85,8 @@ public class HelloController : ControllerBase
     }
 }
 ```
+
+Run the API:
+```
+dotnet run
+```
