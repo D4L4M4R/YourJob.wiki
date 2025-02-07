@@ -22,7 +22,7 @@ By using the BFF pattern, sensitive tokens are not stored directly on the client
 
 Below is a simplified diagram showing the interaction between components:
 
-<div style="border: 2px solid black; padding: 10px; display: inline-block; text-align: center;">
+<div align="center">
 📌 [User] <--> 🖥️ [Angular (Client)] <--> 🔄 [BFF (ASP.NET Core + YARP)] <--> 🔐 [Protected API]
 </div>
 
