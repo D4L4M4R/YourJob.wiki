@@ -1,274 +1,235 @@
-# What is the BFF Pattern?
-
-The BFF (Backend for Frontend) pattern introduces an intermediary layer between the frontend and the main backend, specifically adapting to the client's needs. This layer provides a more specialized and optimized API interface for the frontend, reducing complexity and improving communication performance.
-
-## Implementation with Angular and ASP.NET Core
-
-In the described implementation, **Angular** acts as the client application, while **ASP.NET Core**, along with **YARP (Yet Another Reverse Proxy)**, functions as the BFF. Authentication and authorization are handled as follows:
-
-### Authentication in the BFF
-
-The user authenticates in Angular, and the BFF sets a secure cookie containing an **encrypted JSON Web Token (JWT)**. This cookie is sent with every request to the BFF.
-
-### Communication with the Protected API
-
-When receiving an authenticated request, the BFF extracts the JWT from the cookie and includes it as a **Bearer token** in the request to the protected backend API.
-
-## Importance of this Approach
-
-By using the BFF pattern, sensitive tokens are not stored directly on the client, mitigating risks associated with attacks such as **Cross-Site Scripting (XSS)** and **phishing**. Instead of relying on the browser's local storage, **secure cookies** are used for authentication, increasing the application's security.
-
-## Illustrative Diagram
-
-Below is a simplified diagram showing the interaction between components:
-
-<div align="center">
-📌 [User] <--> 🖥️ [Angular (Client)] <--> 🔄 [BFF (ASP.NET Core + YARP)] <--> 🔐 [Protected API]
-</div>
-  
-  
-1. The user interacts with the Angular application.
-2. Angular sends requests to the BFF.
-3. The BFF handles authentication through secure cookies and acts as a proxy, forwarding requests to the protected API with the appropriate token.
-4. The protected API responds to the BFF, which in turn sends the response back to Angular.
-
-This flow ensures that sensitive tokens are not exposed on the client, improving application security.
-
-# Implementing a Simple BFF Pattern with Angular and .NET Core
-
-This guide provides a step-by-step approach to implementing a **Backend for Frontend (BFF)** pattern using **Angular, .NET Core, and YARP**. The BFF will act as an intermediary between the Angular frontend and a protected API.
-
-## 1. Setting Up the .NET Core API
-
-First, let's create a simple **.NET Core Web API** that will serve as our backend.
-
-### 1.1 Create the API Project
-
-Run the following command to create a new API project:
-
-```bash
-dotnet new webapi -n SimpleApi
-cd SimpleApi
-```
-
-### 1.2 Modify `Program.cs`
-
-Open `Program.cs` and ensure it includes basic API configurations:
-
-```csharp
-var builder = WebApplication.CreateBuilder(args);
-
-builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-
-var app = builder.Build();
-
-app.UseSwagger();
-app.UseSwaggerUI();
-
-app.UseAuthorization();
-
-app.MapControllers();
-
-app.Run();
-```
-
-### 1.3 Create a Simple Controller
-
-Create a new file `Controllers/HelloController.cs`:
-
-```csharp
-using Microsoft.AspNetCore.Mvc;
-
-[Route("api/hello")]
-[ApiController]
-public class HelloController : ControllerBase
-{
-    [HttpGet]
-    public IActionResult GetMessage()
-    {
-        return Ok(new { message = "Hello from the protected API!" });
-    }
+export enum EnumOrderStatus {
+	"",
+   "preprocessed",
+   "reading-customized-info",
+   "processed",
+   "validated",
+   "open",
+   "creditrisk-initiated",
+   "in-analysis",
+   "waiting-for-customer",
+   "accepted",
+   "denied",
+   "pending-signature",
+   "signed",
+   "approved-by-country",
+   "confirmed-to-customer",
+   "delivery-date-confirmed",
+   "delivered",
+   "cancelled-after-dispatched",
+   "return-requested",
+   "return-request-informed",
+   "collected",
+   "refunded",
+   "returned",
+   "rejected-by-marketplace",
+   "rejected-by-customer",
+   "rejected-by-time",
+   "rejected-by-ald",
+   "rejected-by-no-stock",
+   "rejected-by-requested",
+   "warning-time-is-over",
+   "error"
 }
-```
 
-Run the API:
+export class OrderStatus
+{  
+	public GetIsCanceled():boolean{
+		return this.IsCanceled;
+	}
+	constructor(
+		public Description: string='',
+		public PreviousStatus: string[] = [],      
+		public IsSigned: boolean = false,
+		public AllowedToCancel: boolean = true,
+		public IsCanceled: boolean = false) { }
 
-```bash
-dotnet run
-```
+		public static ReadingCustomizedInfo: OrderStatus = new OrderStatus("reading-customized-info");
+		public static PreProcessed: OrderStatus = new OrderStatus("preprocessed");
+		public static Processed: OrderStatus = new OrderStatus("processed");
+		public static Validated: OrderStatus = new OrderStatus("validated", ["processed"]);
+		public static Open: OrderStatus = new OrderStatus("open", ["validated"] );
+		public static CreditRiskInitiated: OrderStatus = new OrderStatus("creditrisk-initiated", ["open"]);
+		public static InAnalysisCRA: OrderStatus = new OrderStatus("in-analysis", ["creditrisk-initiated","waiting-for-customer"]);
+		public static WaitingForCustomer: OrderStatus= new OrderStatus("waiting-for-customer", ["in-analysis"]);
+		public static AcceptedCRA: OrderStatus = new OrderStatus("accepted",["creditrisk-initiated", "in-analysis", "waiting-for-customer"]);
+		public static DeniedCRA: OrderStatus = new OrderStatus("denied", ["creditrisk-initiated", "in-analysis", "waiting-for-customer"] , false, false, true);
+		public static PendingSignature: OrderStatus = new OrderStatus("pending-signature",["accepted"]);
+		public static Signed: OrderStatus = new OrderStatus("signed", ["pending-signature"] , true);
+		public static ApprovedByCountry: OrderStatus = new OrderStatus("approved-by-country", ["signed"] , true);
+		public static ConfirmedToCustomer: OrderStatus = new OrderStatus("confirmed-to-customer", ["approved-by-country"], true, false);
+		public static DeliveryDateConfirmed: OrderStatus = new OrderStatus("delivery-date-confirmed", ["confirmed-to-customer"], true, false);
+		public static Delivered: OrderStatus = new OrderStatus("delivered", ["delivery-date-confirmed"], true, false);
 
----
+		public static CancelledAfterDispatched: OrderStatus = new OrderStatus("cancelled-after-dispatched", ["confirmed-to-customer", "delivery-date-confirmed", "delivered"], true,false,true);
 
-## 2. Creating the BFF with YARP
+		public static ReturnRequested: OrderStatus = new OrderStatus("return-requested", ["delivered", "return-request-informed"], true, false,true);
+		public static ReturnRequestInformed: OrderStatus = new OrderStatus("return-request-informed", ["return-requested"], true, false, true);
+		public static ReturnedCarCollected: OrderStatus = new OrderStatus("collected", ["return-request-informed"], true, false, true);
+		public static Refunded: OrderStatus = new OrderStatus("refunded", ["collected", "cancelled-after-dispatched"], true,false,true);
 
-Now, we will set up a **BFF using .NET Core and YARP** to act as a reverse proxy.
+		public static WarningTimeIsOver: OrderStatus = new OrderStatus("warning-time-is-over",[], true,false,true);
+		public static Error: OrderStatus = new OrderStatus("error");
+		public static RejectedbyMarketplace: OrderStatus = new OrderStatus("rejected-by-marketplace", [], false, false, true);
+		public static RejectedbyCustomer: OrderStatus = new OrderStatus("rejected-by-customer",[], false, false, true);
+		public static RejectedbyTime: OrderStatus = new OrderStatus("rejected-by-time",[], false, false, true);
+		public static RejectedbyALD: OrderStatus = new OrderStatus("rejected-by-ald",[], false, false, true);
+		public static RejectedByNoStock: OrderStatus = new OrderStatus("rejected-by-no-stock",[], false, false, true);
+		// To request a order cancelation
+		public static CancellationRequested: OrderStatus = new OrderStatus("cancellation-requested");
+		// The car has beed returned to ALD
+		public static Returned: OrderStatus = new OrderStatus("returned", ["delivered"], true);
 
-### 2.1 Create a BFF Project
+	public static New(code:string =''): OrderStatus | null
+	{
+		switch (code)
+		{
+			case "ReadingCustomizedInfo":
+			case "reading-customized-info":
+				return OrderStatus.ReadingCustomizedInfo;
+			case "preprocessed":
+			case "PreProcessed":
+				return OrderStatus.PreProcessed;
+			case "processed":
+			case "Processed":
+				return OrderStatus.Processed;
+			case "Validated":
+			case "validated":
+				return OrderStatus.Validated;
+			case "open":
+			case "Open":
+				return OrderStatus.Open;
+			case "CreditRiskInitiated":
+			case "creditrisk-initiated":
+				return OrderStatus.CreditRiskInitiated;
+			case "in-analysis":
+			case "InAnalysisCRA":
+				return OrderStatus.InAnalysisCRA;
+			case "waiting-for-customer":
+			case "WaitingForCustomer":
+				return OrderStatus.WaitingForCustomer;
+			case "accepted":
+			case "AcceptedCRA":
+				return OrderStatus.AcceptedCRA;
+			case "denied":
+			case "DeniedCRA":
+				return OrderStatus.DeniedCRA;
+			case "pending-signature":
+			case "PendingSignature":
+				return OrderStatus.PendingSignature;
+			case "signed":
+			case "Signed":
+				return OrderStatus.Signed;
+			case "ApprovedByCountry":
+			case "approved-by-country":
+				return OrderStatus.ApprovedByCountry;
+			case "ConfirmedToCustomer":
+			case "confirmed-to-customer":
+				return OrderStatus.ConfirmedToCustomer;
+			case "DeliveryDateConfirmed":
+			case "delivery-date-confirmed":
+				return OrderStatus.DeliveryDateConfirmed;
+			case "delivered":
+			case "Delivered":
+				return OrderStatus.Delivered;
+			case "CancelledAfterDelivery":
+			case "CancelledAfterDispatched":
+			case "cancelled-after-dispatched":
+				return OrderStatus.CancelledAfterDispatched;
+			case "ReturnRequested":
+			case "return-requested":
+				return OrderStatus.ReturnRequested;
+			case "ReturnRequestInformed":
+			case "return-request-informed":
+				return OrderStatus.ReturnRequestInformed;
+			case "ReturnedCarCollected":
+			case "collected":
+				return OrderStatus.ReturnedCarCollected;
+			case "Refunded":
+			case "refunded":
+				return OrderStatus.Refunded;
+			case "rejected-by-marketplace":
+			case "RejectedbyMarketplace":
+				return OrderStatus.RejectedbyMarketplace;
+			case "rejected-by-customer":
+			case "RejectedbyCustomer":
+				return OrderStatus.RejectedbyCustomer;
+			case "rejected-by-time":
+			case "RejectedbyTime":
+				return OrderStatus.RejectedbyTime;
+			case "rejected-by-ald":
+			case "RejectedbyALD":
+				return OrderStatus.RejectedbyALD;
+			case "rejected-by-no-stock":
+			case "RejectedByNoStock":
+				return OrderStatus.RejectedByNoStock;
+			case "cancellation-requested":
+			case "CancellationRequested":
+				return OrderStatus.CancellationRequested;
+			case "warning-time-is-over":
+			case "WarningTimeIsOver":
+				return OrderStatus.WarningTimeIsOver;
+			case "returned":
+				return OrderStatus.Returned;								
+			case "Error":
+			case "error":
+				return OrderStatus.Error;
+			default:
+				return null;
+		}
+	}
 
-Run the following command:
+	public static CurrentOrderStatusValues() : OrderStatus[]
+	{
+		var result: OrderStatus[] = [];
 
-```bash
-dotnet new web -n BffServer
-cd BffServer
-```
+		result.push(OrderStatus.ReadingCustomizedInfo);
+		result.push(OrderStatus.PreProcessed);
+		result.push(OrderStatus.Processed);
+		result.push(OrderStatus.Validated);
+		result.push(OrderStatus.Open);
+		result.push(OrderStatus.CreditRiskInitiated);
+		result.push(OrderStatus.InAnalysisCRA);
+		result.push(OrderStatus.WaitingForCustomer);
+		result.push(OrderStatus.AcceptedCRA);
+		result.push(OrderStatus.DeniedCRA);
+		result.push(OrderStatus.PendingSignature);
+		result.push(OrderStatus.Signed);
+		result.push(OrderStatus.ApprovedByCountry);
+		result.push(OrderStatus.ConfirmedToCustomer);
+		result.push(OrderStatus.DeliveryDateConfirmed);
+		result.push(OrderStatus.Delivered);
+		result.push(OrderStatus.CancelledAfterDispatched);
+		result.push(OrderStatus.ReturnRequested);
+		result.push(OrderStatus.ReturnRequestInformed);
+		result.push(OrderStatus.ReturnedCarCollected);
+		result.push(OrderStatus.Refunded);
+		result.push(OrderStatus.RejectedbyMarketplace);
+		result.push(OrderStatus.RejectedbyCustomer);
+		result.push(OrderStatus.RejectedbyTime);
+		result.push(OrderStatus.RejectedbyALD);
+		result.push(OrderStatus.RejectedByNoStock);
+		result.push(OrderStatus.CancellationRequested);
+		result.push(OrderStatus.WarningTimeIsOver);
+		result.push(OrderStatus.Returned);						
+		result.push(OrderStatus.Error);
 
-### 2.2 Install YARP
-
-Add YARP to the project:
-
-```bash
-dotnet add package Yarp.ReverseProxy
-```
-
-### 2.3 Configure YARP in `Program.cs`
-
-Modify `Program.cs` to configure **YARP**:
-
-```csharp
-var builder = WebApplication.CreateBuilder(args);
-
-builder.Services.AddReverseProxy()
-    .LoadFromMemory(new[]
-    {
-        new Yarp.ReverseProxy.Configuration.RouteConfig
-        {
-            RouteId = "api-route",
-            ClusterId = "backend",
-            Match = new Yarp.ReverseProxy.Configuration.RouteMatch { Path = "/api/{**catch-all}" }
-        }
-    },
-    new[]
-    {
-        new Yarp.ReverseProxy.Configuration.ClusterConfig
-        {
-            ClusterId = "backend",
-            Destinations = new Dictionary<string, Yarp.ReverseProxy.Configuration.DestinationConfig>
-            {
-                { "backend", new Yarp.ReverseProxy.Configuration.DestinationConfig { Address = "http://localhost:5000" } }
-            }
-        }
-    });
-
-var app = builder.Build();
-
-app.UseRouting();
-app.UseEndpoints(endpoints =>
-{
-    endpoints.MapReverseProxy();
-});
-
-app.Run();
-```
-
-Run the BFF:
-
-```bash
-dotnet run
-```
-
-Now, requests made to `http://localhost:5001/api/hello` will be proxied to `http://localhost:5000/api/hello`.
-
----
-
-## 3. Calling the API from Angular
-
-Now, let's create a simple **Angular** service to call our **BFF** instead of directly calling the backend.
-
-### 3.1 Generate an Angular Service
-
-Run the following command inside your Angular project:
-
-```bash
-ng generate service api
-```
-
-### 3.2 Modify `api.service.ts`
-
-Edit `src/app/api.service.ts`:
-
-```typescript
-import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-
-@Injectable({
-  providedIn: 'root'
-})
-export class ApiService {
-  private apiUrl = 'http://localhost:5001/api/hello'; // Call the BFF, not the backend directly
-
-  constructor(private http: HttpClient) {}
-
-  getMessage(): Observable<any> {
-    return this.http.get<any>(this.apiUrl);
-  }
+		return result;
+	}
+	
+	public static CurrentValuesByPrevious(previous: string) : string[]
+	{
+		var result: string[] = [];
+		this.CurrentOrderStatusValues().forEach(value=> {
+			if(value.PreviousStatus.length>0 && value.PreviousStatus.includes(previous)){
+				result.push(value.Description);
+			}
+		});
+		if(OrderStatus.New(previous)?.AllowedToCancel){
+			result.push(OrderStatus.RejectedbyCustomer.Description);
+			result.push(OrderStatus.RejectedByNoStock.Description);
+			result.push(OrderStatus.RejectedbyTime.Description);
+		}
+		return result;
+	}
 }
-```
-
-### 3.3 Call the Service in a Component
-
-Edit `src/app/app.component.ts`:
-
-```typescript
-import { Component, OnInit } from '@angular/core';
-import { ApiService } from './api.service';
-
-@Component({
-  selector: 'app-root',
-  template: '<h1>{{ message }}</h1>',
-  styleUrls: ['./app.component.css']
-})
-export class AppComponent implements OnInit {
-  message = '';
-
-  constructor(private apiService: ApiService) {}
-
-  ngOnInit(): void {
-    this.apiService.getMessage().subscribe(data => {
-      this.message = data.message;
-    });
-  }
-}
-```
-
----
-
-## 4. Running the Full Setup
-
-Now, let's make sure everything runs properly.
-
-1. Start the **API**:
-   ```bash
-   cd SimpleApi
-   dotnet run
-   ```
-
-2. Start the **BFF**:
-   ```bash
-   cd BffServer
-   dotnet run
-   ```
-
-3. Start **Angular**:
-   ```bash
-   ng serve
-   ```
-
-When you open `http://localhost:4200`, your Angular app should display:
-
-```
-Hello from the protected API!
-```
-
----
-
-## 5. How This Works
-
-- **Angular** sends requests to the **BFF (`http://localhost:5001`)** instead of calling the backend directly.
-- **The BFF (ASP.NET Core + YARP)** proxies the request to the **API (`http://localhost:5000`)**.
-- **The API** processes the request and sends a response.
-- **The BFF** forwards the response back to **Angular**.
-
-This approach **hides sensitive API endpoints** from the frontend, improves security, and allows authentication to be managed at the **BFF layer**.
