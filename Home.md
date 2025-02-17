@@ -1,81 +1,15 @@
-export enum EnumMainData {
-   Description = "description",
-   Title = "title",
-   Currency = "currency",
-   Vat = "vat",
-   Location = "location",
-   Brand = "brand",
-   Year = "year",
-   ModelName = "modelName",
-   BodyStyle = "bodyStyle",
-   DriveSystem = "driveSystem",
-   EngineDisplacementUnit = "engineDisplacementUnit",
-   EngineDisplacementValue = "engineDisplacementValue",
-   FuelType = "fuelType",
-   MaximumHorsepowerUnit = "maximumHorsepowerUnit",
-   MaximumHorsepowerValue = "maximumHorsepowerValue",
-   MaximumOutputPower = "maximumOutputPower",
-   ModelYearRange = "modelYearRange",
-   TransmissionType = "transmissionType",
-   Model = "model",
-   Configuration = "configuration",
-   ColorMap = "colorMap",
-   InteriorColor = "interiorColor",
-   ColorName = "colorName",
-   InteriorColorName = "interiorColorName",
-   EngineType = "engineType",
-   CO2EmissionUnit = "cO2EmissionUnit",
-   CO2EmissionValue = "cO2EmissionValue",
-   MaximumSpeedUnit = "maximumSpeedUnit",
-   MaximumSpeedValue = "maximumSpeedValue",
-   EnvironmentalDescription = "environmentalDescription",
-   EU_EnergyLabelEfficiencyClass = "euEnergyLabelEfficiencyClass",
-   FuelCapacityUnit = "fuelCapacityUnit",
-   FuelCapacityValue = "fuelCapacityValue",
-   FuelEconomyCityUnit = "fuelEconomyCityUnit",
-   FuelEconomyCityValue = "fuelEconomyCityValue",
-   FuelEconomyHighwayUnit = "fuelEconomyHighwayUnit",
-   FuelEconomyHighwayValue = "fuelEconomyHighwayValue",
-   FuelEconomyCombinedUnit = "fuelEconomyCombinedUnit",
-   FuelEconomyCombinedValue = "fuelEconomyCombinedValue",
-   ItemDimensions = "itemDimensions",
-   ItemHeight = "itemHeight",
-   ItemLength = "itemLength",
-   ItemWidth = "itemWidth",
-   ItemWeightUnit = "itemWeightUnit",
-   ItemWeightValue = "itemWeightValue",
-   InsuranceGroup = "insuranceGroup",
-   MaximumCompatibleNumberSeats = "maximumCompatibleNumberSeats",
-   NumberOfDoors = "numberOfDoors",
-   SeatMaterial = "seatMaterial",
-   AccelerationUnit = "accelerationUnit",
-   AccelerationValue = "accelerationValue",
-}
-
-export class MainDataMetadata {
-   constructor(
-      public description: string,
-      public type: 'string' | 'number' | 'date' | 'textarea',
-      public validators: { required?: boolean; min?: number; max?: number; pattern?: RegExp } = {}
-   ) {}
-
-   public static Metadata: Record<EnumMainData, MainDataMetadata> = {
-      [EnumMainData.Description]: new MainDataMetadata("Description", "textarea", { required: true }),
-      [EnumMainData.Title]: new MainDataMetadata("Title", "string", { required: true }),
-      [EnumMainData.Currency]: new MainDataMetadata("Currency", "string", { required: true }),
-      [EnumMainData.Vat]: new MainDataMetadata("VAT", "number", { min: 0, max: 100 }),
-      [EnumMainData.Year]: new MainDataMetadata("Year", "number", { min: 1900, max: new Date().getFullYear() }),
-      [EnumMainData.EngineDisplacementValue]: new MainDataMetadata("Engine Displacement", "number", { min: 500, max: 8000 }),
-      [EnumMainData.MaximumHorsepowerValue]: new MainDataMetadata("Max Horsepower", "number", { min: 50, max: 2000 }),
-      [EnumMainData.MaximumSpeedValue]: new MainDataMetadata("Max Speed", "number", { min: 50, max: 400 }),
-      [EnumMainData.AccelerationValue]: new MainDataMetadata("Acceleration", "number", { min: 0, max: 20 }),
-      [EnumMainData.FuelType]: new MainDataMetadata("Fuel Type", "string", { required: true }),
-      [EnumMainData.Model]: new MainDataMetadata("Model", "string", { required: true }),
-      [EnumMainData.SeatMaterial]: new MainDataMetadata("Seat Material", "string"),
-      [EnumMainData.NumberOfDoors]: new MainDataMetadata("Number of Doors", "number", { min: 2, max: 5 }),
-   };
-
-   public static GetMetadata(field: EnumMainData): MainDataMetadata | null {
-      return this.Metadata[field] || null;
-   }
-}
+<mat-autocomplete #auto="matAutocomplete">
+                                    <mat-option value="Opcion 1"
+                                                class="autocomplete-option">
+                                        Opcion 1
+                                    </mat-option>
+                                    <mat-option value="Opcion 2"
+                                                class="autocomplete-option">
+                                        Opcion 2
+                                    </mat-option>
+                                    <!-- <mat-option *ngFor="let option of elementsFiltered | async"
+                                        [value]="option.value"
+                                        class="autocomplete-option">
+                                {{option.value}}
+                            </mat-option> -->
+                                </mat-autocomplete>
