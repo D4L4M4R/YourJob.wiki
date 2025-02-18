@@ -1,7 +1,10 @@
-getMetadata(attribute: string): MainDataMetadata | null {
-    const formattedKey = Object.keys(MainDataMetadata).find(
-        key => key.toLowerCase() === attribute.toLowerCase()
-    );
+public static getMetadata(attribute: string): MainDataMetadata | null {
+    // Convertimos los valores de EnumMainData a las claves en MainDataMetadata
+    const keyFromEnum = Object.entries(EnumMainData).find(
+        ([enumKey, enumValue]) => enumValue.toLowerCase() === attribute.toLowerCase()
+    )?.[0];
 
-    return formattedKey ? (MainDataMetadata as any)[formattedKey] : null;
+    if (!keyFromEnum) return null;
+
+    return (MainDataMetadata as any)[keyFromEnum] || null;
 }
