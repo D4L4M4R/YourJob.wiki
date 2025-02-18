@@ -1,30 +1,6 @@
-public static getMetadata(field: EnumMainData): MainDataMetadata | null {
-        return (this as any)[field] || null;
-    }
-
-
-
-
-
-loadInitialData(): void {
-    this.initialData = {
-        Title: "Sample Title",
-        Year: "2023",
-        Currency: "USD"
-    };
-    
-    Object.entries(this.initialData).forEach(([key, value]) => {
-        const metadata = MainDataMetadata.getMetadata(key as EnumMainData); // Usamos el método estático
-        const validators = [];
-        
-        if (metadata?.validators.required) validators.push(Validators.required);
-        if (metadata?.validators.min !== undefined) validators.push(Validators.min(metadata.validators.min));
-        if (metadata?.validators.max !== undefined) validators.push(Validators.max(metadata.validators.max));
-        if (metadata?.validators.pattern) validators.push(Validators.pattern(metadata.validators.pattern));
-        
-        this.customAttributes.push(this.fb.group({
-            attribute: [key],
-            value: [value, validators]
-        }));
-    });
-}
+    <div *ngIf="control.get('value')?.invalid && control.get('value')?.touched" class="text-danger">
+        <small *ngIf="control.get('value')?.errors?.['required']">This field is required.</small>
+        <small *ngIf="control.get('value')?.errors?.['min']">Minimum value: {{ getMetadata(control.get('attribute')?.value)?.validators.min }}</small>
+        <small *ngIf="control.get('value')?.errors?.['max']">Maximum value: {{ getMetadata(control.get('attribute')?.value)?.validators.max }}</small>
+        <small *ngIf="control.get('value')?.errors?.['pattern']">Invalid format.</small>
+    </div>
