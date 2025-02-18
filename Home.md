@@ -1,28 +1,25 @@
-<tr *ngFor="let control of customAttributes.controls; let i = index" [formGroup]="control" 
-    *ngIf="getMetadata(control.get('attribute')?.value) as metadata">
-    <td>
-        <label>{{ control.get('attribute')?.value }}</label>
-    </td>
-    <td>
-        <ng-container [ngSwitch]="metadata.type">
-            <input *ngSwitchCase="'text'" type="text" class="form-control" formControlName="value">
-            <input *ngSwitchCase="'number'" type="number" class="form-control" formControlName="value">
-            <input *ngSwitchCase="'date'" type="date" class="form-control" formControlName="value">
-            <textarea *ngSwitchCase="'textarea'" class="form-control" formControlName="value"></textarea>
-            <input *ngSwitchDefault type="text" class="form-control" formControlName="value">
-        </ng-container>
-        
-        <!-- Mensajes de error -->
-        <div *ngIf="control.get('value')?.invalid && control.get('value')?.touched" class="text-danger">
-            <small *ngIf="control.get('value')?.errors?.['required']">This field is required.</small>
-            <small *ngIf="control.get('value')?.errors?.['min']">Minimum value: {{ metadata.validators?.min }}</small>
-            <small *ngIf="control.get('value')?.errors?.['max']">Maximum value: {{ metadata.validators?.max }}</small>
-            <small *ngIf="control.get('value')?.errors?.['pattern']">Invalid format.</small>
-        </div>
-    </td>
-    <td>
-        <button type="button" class="btn btn-toolbar text-danger" (click)="removeAttribute(i)">
-            <span class="bi bi-x-square"></span>
-        </button>
-    </td>
-</tr>
+Error: src/app/campaign-modification/per-channel/marketplace-metadata/marketplace-metadata.component.html:46:49 - error NG5002: Can't have multiple template bindings on one element. Use only one attribute prefixed with *
+
+46                                                 *ngIf="getMetadata(control.get('attribute')?.value) as metadata">
+                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+  src/app/campaign-modification/per-channel/marketplace-metadata/marketplace-metadata.component.ts:12:16
+    12   templateUrl: './marketplace-metadata.component.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component MarketplaceMetadataComponent.
+
+
+Error: src/app/campaign-modification/per-channel/marketplace-metadata/marketplace-metadata.component.html:46:68 - error TS2339: Property 'control' does not exist on type 'MarketplaceMetadataComponent'.
+
+46                                                 *ngIf="getMetadata(control.get('attribute')?.value) as metadata">
+                                                                      ~~~~~~~
+
+  src/app/campaign-modification/per-channel/marketplace-metadata/marketplace-metadata.component.ts:12:16
+    12   templateUrl: './marketplace-metadata.component.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component MarketplaceMetadataComponent.
+
+
+
+
+× Failed to compile.
