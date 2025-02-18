@@ -4,3 +4,8 @@
         <small *ngIf="control.get('value')?.errors?.['max']">Maximum value: {{ getMetadata(control.get('attribute')?.value)?.validators.max }}</small>
         <small *ngIf="control.get('value')?.errors?.['pattern']">Invalid format.</small>
     </div>
+
+
+getMetadata(attribute: string): MainDataMetadata | null {
+    return MainDataMetadata.getMetadata(attribute as EnumMainData);
+}
