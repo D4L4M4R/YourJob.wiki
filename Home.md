@@ -74,7 +74,17 @@ export class MarketplaceMetadataComponent {
         };
         
         Object.entries(this.initialData).forEach(([key, value]) => {
-            this.customAttributes.push(this.fb.group({ attribute: [key], value: [value] }));
+            const metadata = MainDataMetadata[key as EnumMainData];
+            const validators = [];
+            if (metadata?.validators.required) validators.push(Validators.required);
+            if (metadata?.validators.min !== undefined) validators.push(Validators.min(metadata.validators.min));
+            if (metadata?.validators.max !== undefined) validators.push(Validators.max(metadata.validators.max));
+            if (metadata?.validators.pattern) validators.push(Validators.pattern(metadata.validators.pattern));
+            
+            this.customAttributes.push(this.fb.group({
+                attribute: [key],
+                value: [value, validators]
+            }));
         });
     }
 
@@ -85,7 +95,14 @@ export class MarketplaceMetadataComponent {
                 this.duplicateMessage = 'This attribute is already in the list.';
             } else {
                 this.duplicateMessage = '';
-                this.customAttributes.push(this.fb.group({ attribute: [this.selectedValue], value: [''] }));
+                const metadata = MainDataMetadata[this.selectedValue as EnumMainData];
+                const validators = [];
+                if (metadata?.validators.required) validators.push(Validators.required);
+                if (metadata?.validators.min !== undefined) validators.push(Validators.min(metadata.validators.min));
+                if (metadata?.validators.max !== undefined) validators.push(Validators.max(metadata.validators.max));
+                if (metadata?.validators.pattern) validators.push(Validators.pattern(metadata.validators.pattern));
+                
+                this.customAttributes.push(this.fb.group({ attribute: [this.selectedValue], value: ['', validators] }));
                 this.selectedValue = '';
             }
         }
