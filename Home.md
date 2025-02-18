@@ -1,122 +1,32 @@
-export enum EnumMainData {
-   Description = "description",
-   Title = "title",
-   Currency = "currency",
-   Vat = "vat",
-   Location = "location",
-   Brand = "brand",
-   Year = "year",
-   ModelName = "modelName",
-   BodyStyle = "bodyStyle",
-   DriveSystem = "driveSystem",
-   EngineDisplacementUnit = "engineDisplacementUnit",
-   EngineDisplacementValue = "engineDisplacementValue",
-   FuelType = "fuelType",
-   MaximumHorsepowerUnit = "maximumHorsepowerUnit",
-   MaximumHorsepowerValue = "maximumHorsepowerValue",
-   MaximumOutputPower = "maximumOutputPower",
-   ModelYearRange = "modelYearRange",
-   TransmissionType = "transmissionType",
-   Model = "model",
-   Configuration = "configuration",
-   ColorMap = "colorMap",
-   InteriorColor = "interiorColor",
-   ColorName = "colorName",
-   InteriorColorName = "interiorColorName",
-   EngineType = "engineType",
-   CO2EmissionUnit = "cO2EmissionUnit",
-   CO2EmissionValue = "cO2EmissionValue",
-   MaximumSpeedUnit = "maximumSpeedUnit",
-   MaximumSpeedValue = "maximumSpeedValue",
-   EnvironmentalDescription = "environmentalDescription",
-   EU_EnergyLabelEfficiencyClass = "euEnergyLabelEfficiencyClass",
-   FuelCapacityUnit = "fuelCapacityUnit",
-   FuelCapacityValue = "fuelCapacityValue",
-   FuelEconomyCityUnit = "fuelEconomyCityUnit",
-   FuelEconomyCityValue = "fuelEconomyCityValue",
-   FuelEconomyHighwayUnit = "fuelEconomyHighwayUnit",
-   FuelEconomyHighwayValue = "fuelEconomyHighwayValue",
-   FuelEconomyCombinedUnit = "fuelEconomyCombinedUnit",
-   FuelEconomyCombinedValue = "fuelEconomyCombinedValue",
-   ItemDimensions = "itemDimensions",
-   ItemHeight = "itemHeight",
-   ItemLength = "itemLength",
-   ItemWidth = "itemWidth",
-   ItemWeightUnit = "itemWeightUnit",
-   ItemWeightValue = "itemWeightValue",
-   InsuranceGroup = "insuranceGroup",
-   MaximumCompatibleNumberSeats = "maximumCompatibleNumberSeats",
-   NumberOfDoors = "numberOfDoors",
-   SeatMaterial = "seatMaterial",
-   AccelerationUnit = "accelerationUnit",
-   AccelerationValue = "accelerationValue"
-}
+<table class="table table-borderless">
+    <tbody>
+        <tr *ngFor="let control of customAttributes.controls; let i = index" [formGroup]="control">
+            <td>
+                <label>{{ control.get('attribute')?.value }}</label>
+            </td>
+            <td>
+                <ng-container [ngSwitch]="getFieldType(control.get('attribute')?.value)">
+                    <input *ngSwitchCase="'text'" type="text" class="form-control" formControlName="value">
+                    <input *ngSwitchCase="'number'" type="number" class="form-control" formControlName="value">
+                    <input *ngSwitchCase="'date'" type="date" class="form-control" formControlName="value">
+                    <textarea *ngSwitchCase="'textarea'" class="form-control" formControlName="value"></textarea>
+                    <input *ngSwitchDefault type="text" class="form-control" formControlName="value">
+                </ng-container>
+            </td>
+            <td>
+                <button type="button" class="btn btn-toolbar text-danger" (click)="removeAttribute(i)">
+                    <span class="bi bi-x-square"></span>
+                </button>
+            </td>
+        </tr>
+    </tbody>
+</table>
 
-export class MarketplaceMetadataComponent {
-    @Input() initialData: Record<string, string> = {};
-    selectedValue: string = '';
-    enumOptions = Object.values(EnumMainData).sort((a, b) => a.localeCompare(b));
-    customAttributes = this.fb.array([]);
-    duplicateMessage: string = '';
 
-    constructor(private fb: FormBuilder) {}
 
-    ngOnInit(): void {
-        this.loadInitialData();
-    }
 
-    loadInitialData(): void {
-        // Datos de prueba
-        this.initialData = {
-            Title: "Sample Title",
-            Year: "2023",
-            Currency: "USD"
-        };
-        
-        Object.entries(this.initialData).forEach(([key, value]) => {
-            const metadata = MainDataMetadata[key as EnumMainData];
-            const validators = [];
-            if (metadata?.validators.required) validators.push(Validators.required);
-            if (metadata?.validators.min !== undefined) validators.push(Validators.min(metadata.validators.min));
-            if (metadata?.validators.max !== undefined) validators.push(Validators.max(metadata.validators.max));
-            if (metadata?.validators.pattern) validators.push(Validators.pattern(metadata.validators.pattern));
-            
-            this.customAttributes.push(this.fb.group({
-                attribute: [key],
-                value: [value, validators]
-            }));
-        });
-    }
 
-    addValueToList(): void {
-        if (this.selectedValue) {
-            const exists = this.customAttributes.controls.some(control => control.get('attribute')?.value === this.selectedValue);
-            if (exists) {
-                this.duplicateMessage = 'This attribute is already in the list.';
-            } else {
-                this.duplicateMessage = '';
-                const metadata = MainDataMetadata[this.selectedValue as EnumMainData];
-                const validators = [];
-                if (metadata?.validators.required) validators.push(Validators.required);
-                if (metadata?.validators.min !== undefined) validators.push(Validators.min(metadata.validators.min));
-                if (metadata?.validators.max !== undefined) validators.push(Validators.max(metadata.validators.max));
-                if (metadata?.validators.pattern) validators.push(Validators.pattern(metadata.validators.pattern));
-                
-                this.customAttributes.push(this.fb.group({ attribute: [this.selectedValue], value: ['', validators] }));
-                this.selectedValue = '';
-            }
-        }
-    }
-
-    removeAttribute(index: number): void {
-        this.customAttributes.removeAt(index);
-    }
-
-    sendToApi(): void {
-        const dictionary: Record<string, string> = {};
-        this.customAttributes.controls.forEach(control => {
-            dictionary[control.get('attribute')?.value] = control.get('value')?.value;
-        });
-        console.log('Sending to API:', dictionary);
-    }
+getFieldType(attribute: string): string {
+    const metadata = MainDataMetadata[attribute as EnumMainData];
+    return metadata?.type || 'text'; // Si no hay tipo definido, usa 'text' por defecto
 }
