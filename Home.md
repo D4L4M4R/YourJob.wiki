@@ -1,15 +1,31 @@
-public static getMetadata(field: string): MainDataMetadata | null {
-    // Buscar en EnumMainData la clave correspondiente al valor dado
-    const keyFromEnum = Object.entries(EnumMainData).find(
-        ([enumKey, enumValue]) => enumValue.toLowerCase() === field.toLowerCase()
-    )?.[0];
+searchControl = new FormControl('');
 
-    if (!keyFromEnum) return null;
+ngOnInit(): void {
+    this.enumOptions = Object.values(EnumMainData).sort((a, b) => a.localeCompare(b));
+    this.filteredOptions = [...this.enumOptions];
 
-    // Devolver la metadata correspondiente a la clave obtenida
-    return (this as any)[keyFromEnum] || null;
+    this.searchControl.valueChanges.subscribe(value => {
+        this.filterOptions(value);
+    });
+}
+
+filterOptions(value: string): void {
+    this.filteredOptions = value
+        ? this.enumOptions.filter(option => option.toLowerCase().includes(value.toLowerCase()))
+        : [...this.enumOptions];
 }
 
 
-const metadata = MainDataMetadata.getMetadata(this.selectedValue);
-if (!metadata) return; // ✅ Ahora siempre buscará correctamente
+<input type="text"
+       class="form-control autocomplete-input"
+       matInput
+       [formControl]="searchControl"
+       [matAutocomplete]="auto">
+
+<mat-autocomplete #auto="matAutocomplete">
+    <mat-option *ngFor="let option of filteredOptions"
+                [value]="option"
+                class="autocomplete-option">
+        {{ option }}
+    </mat-option>
+</mat-autocomplete>
