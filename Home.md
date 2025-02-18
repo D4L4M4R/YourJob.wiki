@@ -1,4 +1,3 @@
-Sigue sin actualizarse el html cuando llamo a addValueToList.
 Te paso el html y el código typescript:
 
 import { ChangeDetectorRef, Component, Input, OnDestroy, OnInit } from '@angular/core';
@@ -45,9 +44,9 @@ export class MarketplaceMetadataComponent extends ComponentBase implements OnIni
 
   loadInitialData(): void {
     this.initialData = {
-      Title: "Sample Title",
-      Year: "2023-06-22",
-      Currency: "USD"
+      "Title": "Sample Title",
+      "Year": "2023-06-22",
+      "Currency": "USD"
     };
 
     Object.entries(this.initialData).forEach(([key, value]) => {
@@ -266,3 +265,9 @@ export class MarketplaceMetadataComponent extends ComponentBase implements OnIni
         Send
     </button>
 </div>
+
+
+cuando llamo a addValueToList, en la línea
+const metadata = MainDataMetadata.getMetadata(key);
+
+metadata siempre es null, sin embargo en loadInitialData encuentra todos los elementos y los crea y pinta bien y con sus validaciones
