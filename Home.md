@@ -66,6 +66,13 @@ export class MarketplaceMetadataComponent {
     }
 
     loadInitialData(): void {
+        // Datos de prueba
+        this.initialData = {
+            Title: "Sample Title",
+            Year: "2023",
+            Currency: "USD"
+        };
+        
         Object.entries(this.initialData).forEach(([key, value]) => {
             this.customAttributes.push(this.fb.group({ attribute: [key], value: [value] }));
         });
@@ -96,53 +103,3 @@ export class MarketplaceMetadataComponent {
         console.log('Sending to API:', dictionary);
     }
 }
-
-<mat-autocomplete #auto="matAutocomplete">
-    <mat-option *ngFor="let option of enumOptions" [value]="option" class="autocomplete-option">
-        {{ option }}
-    </mat-option>
-</mat-autocomplete>
-
-<div class="col">
-    <div class="d-inline-block p-2">
-        <label>Search for an attribute to customize its value</label>
-        <input type="text"
-               class="form-control autocomplete-input"
-               matInput
-               [(ngModel)]="selectedValue"
-               [matAutocomplete]="auto">
-    </div>
-    <div class="d-inline-block p-2">
-        <button class="btn btn-outline-primary" type="button" (click)="addValueToList()">
-            Add
-        </button>
-    </div>
-</div>
-
-<div *ngIf="duplicateMessage" class="text-danger">
-    {{ duplicateMessage }}
-</div>
-
-<table class="table table-borderless">
-    <tbody>
-        <tr *ngFor="let control of customAttributes.controls; let i = index" [formGroup]="control">
-            <td>
-                <label>{{ control.get('attribute')?.value }}</label>
-            </td>
-            <td>
-                <input type="text" class="form-control" formControlName="value">
-            </td>
-            <td>
-                <button type="button" class="btn btn-toolbar text-danger" (click)="removeAttribute(i)">
-                    <span class="bi bi-x-square"></span>
-                </button>
-            </td>
-        </tr>
-    </tbody>
-</table>
-
-<div class="p-2">
-    <button class="btn btn-primary" type="button" (click)="sendToApi()">
-        Send
-    </button>
-</div>
