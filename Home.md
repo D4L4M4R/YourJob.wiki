@@ -1,11 +1,9 @@
-    <div *ngIf="control.get('value')?.invalid && control.get('value')?.touched" class="text-danger">
-        <small *ngIf="control.get('value')?.errors?.['required']">This field is required.</small>
-        <small *ngIf="control.get('value')?.errors?.['min']">Minimum value: {{ getMetadata(control.get('attribute')?.value)?.validators.min }}</small>
-        <small *ngIf="control.get('value')?.errors?.['max']">Maximum value: {{ getMetadata(control.get('attribute')?.value)?.validators.max }}</small>
-        <small *ngIf="control.get('value')?.errors?.['pattern']">Invalid format.</small>
-    </div>
+src/app/campaign-modification/per-channel/marketplace-metadata/marketplace-metadata.component.html:59:185 - error TS2532: Object is possibly 'undefined'.
 
+59                                                         <small *ngIf="control.get('value')?.errors?.['min']">Minimum value: {{ getMetadata(control.get('attribute')?.value)?.validators.min }}</small>
+                                                                                                                                                                                           ~~~
 
-getMetadata(attribute: string): MainDataMetadata | null {
-    return MainDataMetadata.getMetadata(attribute as EnumMainData);
-}
+  src/app/campaign-modification/per-channel/marketplace-metadata/marketplace-metadata.component.ts:12:16
+    12   templateUrl: './marketplace-metadata.component.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component MarketplaceMetadataComponent.
