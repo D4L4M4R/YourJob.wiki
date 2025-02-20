@@ -1,86 +1,41 @@
+Tengo esto que me lo ha creado por defecto al crear el componente:
+
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ReactiveFormsModule, FormsModule } from '@angular/forms';
-import { MatDialogModule } from '@angular/material/dialog';
 import { MarketplaceMetadataComponent } from './marketplace-metadata.component';
-import { MainDataMetadata, EnumMetadata } from 'src/app/enums/enumMetadata';
 
-describe('MarketplaceMetadataComponent', () => {
-    let component: MarketplaceMetadataComponent;
-    let fixture: ComponentFixture<MarketplaceMetadataComponent>;
+fdescribe('MarketplaceMetadataComponentComponent', () => {
+  let component: MarketplaceMetadataComponent;
+  let fixture: ComponentFixture<MarketplaceMetadataComponent>;
 
-    beforeEach(async () => {
-        await TestBed.configureTestingModule({
-            declarations: [MarketplaceMetadataComponent],
-            imports: [ReactiveFormsModule, FormsModule, MatDialogModule]
-        }).compileComponents();
-    });
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [MarketplaceMetadataComponent]
+    })
+    .compileComponents();
 
-    beforeEach(() => {
-        fixture = TestBed.createComponent(MarketplaceMetadataComponent);
-        component = fixture.componentInstance;
-        fixture.detectChanges();
-    });
+    fixture = TestBed.createComponent(MarketplaceMetadataComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
 
-    it('should create the component', () => {
-        expect(component).toBeTruthy();
-    });
-
-    it('should initialize enumOptions correctly', () => {
-        expect(component.enumOptions).toContain('Title');
-        expect(component.enumOptions).toContain('Description');
-    });
-
-    it('should add a valid value to the list', () => {
-        component.searchControl.setValue('Title');
-        component.addValueToList();
-        expect(component.customAttributes.length).toBe(1);
-        expect(component.customAttributes.at(0).get('attribute')?.value).toBe('Title');
-    });
-
-    it('should not add a duplicate value', () => {
-        component.searchControl.setValue('Title');
-        component.addValueToList();
-        component.searchControl.setValue('Title');
-        component.addValueToList();
-        expect(component.customAttributes.length).toBe(1);
-    });
-
-    it('should validate required fields correctly', () => {
-        component.addElementToEditList('Title', '');
-        const control = component.customAttributes.at(0).get('value');
-        control?.markAsTouched();
-        fixture.detectChanges();
-        expect(control?.errors?.['required']).toBeTruthy();
-    });
-
-    it('should validate max length correctly', () => {
-        component.addElementToEditList('Title', 'A'.repeat(201));
-        const control = component.customAttributes.at(0).get('value');
-        control?.markAsTouched();
-        fixture.detectChanges();
-        expect(control?.errors?.['maxlength']).toBeTruthy();
-    });
-
-    it('should retrieve metadata correctly', () => {
-        const metadata = component.getMetadata('Title');
-        expect(metadata).toEqual(MainDataMetadata.Title);
-    });
-
-    it('should not add a value if metadata is not found', () => {
-        component.addElementToEditList('NonExistentKey', '');
-        expect(component.customAttributes.length).toBe(0);
-    });
-
-    it('should call API PUT method if there are attributes', () => {
-        spyOn(console, 'log');
-        component.addElementToEditList('Title', 'Sample Title');
-        component.sendToApi();
-        expect(console.log).toHaveBeenCalledWith('Call API PUT method.');
-    });
-
-    it('should call API DELETE method if there are no attributes', () => {
-        spyOn(console, 'log');
-        component.sendToApi();
-        expect(console.log).toHaveBeenCalledWith('Call API DELETE method.');
-    });
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
 });
+
+
+Pero al lanzar los test me devuelve esto:
+
+[MarketplaceMetadataComponentComponent](http://localhost:9876/context.html?spec=MarketplaceMetadataComponentComponent) > [should create](http://localhost:9876/context.html?spec=MarketplaceMetadataComponentComponent%20should%20create)
+Error: Unexpected directive 'MarketplaceMetadataComponent' imported by the module 'DynamicTestModule'. Please add an @NgModule annotation.
+
+ at verifySemanticsOfNgModuleImport (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:30215:19)
+    at forEach (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:30109:9)
+    at Array.forEach (<anonymous>)
+    at verifySemanticsOfNgModuleDef (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:30108:10)
+    at DynamicTestModule.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:30056:30)
+    at TestBedCompiler.applyProviderOverridesInScope (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1213:33)
+    at TestBedCompiler.compileTestModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1536:14)
+    at TestBedCompiler.finalize (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1038:14)
+    at TestBedImpl.testModuleRef (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2071:49)
+    at TestBedImpl.inject (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1973:29)
