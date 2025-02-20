@@ -1,3 +1,23 @@
+if (metadata.validators.maxLength !== undefined) validators.push(Validators.maxLength(metadata.validators.maxLength));
+
+
+    constructor(
+        public description: string,
+        public type: 'string' | 'number' | 'date' | 'textarea',
+        public validators: { 
+            required?: boolean; 
+            min?: number; 
+            max?: number; 
+            minLength?: number; 
+            maxLength?: number; 
+            pattern?: RegExp 
+        } = { required: true }
+    ) { }
+
+    public static Title: MainDataMetadata = new MainDataMetadata("Title", "string", { maxLength: 200 });
+    public static Description: MainDataMetadata = new MainDataMetadata("Description", "textarea", { maxLength: 2000 });
+
+
                                                         <div *ngIf="control.get('value')?.invalid && control.get('value')?.touched"
                                                              class="text-danger">
                                                              EL CAMPO TIENE UN ERROR
