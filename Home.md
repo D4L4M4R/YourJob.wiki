@@ -1,12 +1,5 @@
-[MarketplaceMetadataComponentComponent](http://localhost:9876/context.html?spec=MarketplaceMetadataComponentComponent) > [should create](http://localhost:9876/context.html?spec=MarketplaceMetadataComponentComponent%20should%20create)
-TypeError: Cannot read properties of undefined (reading 'pipe')
-    at MarketplaceMetadataComponent.loadInitialData (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/per-channel/marketplace-metadata/marketplace-metadata.component.ts:67:25)
-    at MarketplaceMetadataComponent.call [as ngOnInit] (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/per-channel/marketplace-metadata/marketplace-metadata.component.ts:46:10)
-    at callHookInternal (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5154:14)
-    at callHook (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5181:13)
-    at callHooks (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5135:17)
-    at executeInitAndCheckHooks (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5085:9)
-    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13792:21)
-    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
-    at detectChangesInViewWhileDirty (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13688:9)
-    at detectChangesInternal (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13667:9)
+const data = this.route.parent?.parent?.parent?.data ? 
+                 this.route.parent.parent.parent.data : 
+                 of({ resolvedData: { campaignDetail: {}, error: null } });
+
+    this.route.paramMap.pipe(combineLatestWith(data))
