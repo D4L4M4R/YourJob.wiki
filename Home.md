@@ -1,22 +1,36 @@
-NG8002: Can't bind to 'cloneType' since it isn't a known property of 'pm-pricing-orchestrator'.
-1. If 'pm-pricing-orchestrator' is an Angular component and it has 'cloneType' input, then verify that it is part of this module.
-2. If 'pm-pricing-orchestrator' is a Web Component then add 'CUSTOM_ELEMENTS_SCHEMA' to the '@NgModule.schemas' of this component to suppress this message.
-3. To allow any property add 'NO_ERRORS_SCHEMA' to the '@NgModule.schemas' of this component.
+Tengo en un componente esto:
 
-83                                                 <pm-pricing-orchestrator [cloneType]="cloneType.lease as unknown as PricingType"
-                                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+mainForm!: FormGroup;
+customAttributes!: FormArray;
 
-  src/app/campaign-modification/pricing-modification/per-channel/marketplace-pricings/marketplace-pricings.component.ts:29:16
-    29   templateUrl: './marketplace-pricings.component.html',
-                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    Error occurs in the template of component MarketplacePricingsComponent.
-ERROR
-src/app/campaign-modification/pricing-modification/per-channel/marketplace-pricings/marketplace-pricings.component.html:83:87 - error NG5002: Parser Error: Unexpected token 'as' at column 17 in [cloneType.lease as unknown as PricingType] in C:\Projects\Omega-Console-Ang\src\app\campaign-modification\pricing-modification\per-channel\marketplace-pricings\marketplace-pricings.component.html@82:86
+En el constructor tengo esto:
 
-83                                                 <pm-pricing-orchestrator [cloneType]="cloneType.lease as unknown as PricingType"
-                                                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+this.customAttributes = this.fb.array([]);
 
-  src/app/campaign-modification/pricing-modification/per-channel/marketplace-pricings/marketplace-pricings.component.ts:29:16
-    29   templateUrl: './marketplace-pricings.component.html',
-                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    Error occurs in the template of component MarketplacePricingsComponent.
+    this.mainForm = this.fb.group({
+      customAttributes: this.fb.array([])
+    });
+
+Y luego tengo este método:
+
+  private fillCustomAttributes(): void {
+    if (this.initialData && this.initialData.length > 0) {
+      this.customAttributes.clear();
+      Object.entries(this.initialData).forEach(([pos, attribute]) => {
+        this.addElementToEditList(attribute.key as string, attribute.value);
+      });
+
+      //AQUI
+
+      this.sameMetadataAsGlobals = false;
+      
+      console.log("this.customAttributes:")
+      console.log(this.customAttributes);
+
+      console.log("mainForm:");
+      console.log(this.mainForm);
+    }
+  }
+  
+  
+  cómo puedo establecer en el método, en la línea del comentario donde pone AQUI, el valor de this.customAttributes a customAttributes de this.mainForm?
