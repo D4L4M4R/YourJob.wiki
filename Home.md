@@ -1,14 +1,13 @@
-campaignMarketplacesDetails.forEach(detail => {
-            // Comprobar si ya existe una configuración para este marketplace
-            const existingConfig = this.marketplacesPricesConfig.find(cfg => cfg.marketplaceId === detail.marketplaceId);
-            
-            if (!existingConfig) {
-                // Sólo crear una nueva configuración si no existe
-                this.marketplacesPricesConfig.push(
-                    new CampaignMarketplaceDetailConfig(detail, withLeaseGlobal, withLoanGlobal, withCashGlobal)
-                );
-            }
-        });
+Tengo esto en un componente:
 
-        // Emitir los cambios sólo si se ha añadido una nueva configuración
-        this.marketplacesPricesConfigSubject.next(this.marketplacesPricesConfig);
+mainForm!: FormGroup;
+
+this.mainForm = this.fb.group({
+      items: [[]]
+    });
+
+get items(): ImageDetailItem[] {
+    return this.mainForm.get("items")?.value as ImageDetailItem[];
+  }
+
+cómo puedo vaciar los items de mainForm?
