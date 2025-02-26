@@ -1,7 +1,16 @@
-PS C:\Projects\Omega-Console-Ang> git merge --abort
-fatal: There is no merge to abort (MERGE_HEAD missing).
-PS C:\Projects\Omega-Console-Ang> git switch 000048/feature_campaign_customization
-src/app/campaign-modification/per-channel/marketplace-metadata/marketplace-metadata.component.ts: needs merge
-src/app/campaign-modification/pricing-modification/per-channel/marketplace-pricings/marketplace-pricings.component.ts: needs merge
-src/app/images-modification/per-channel/marketplace-images/marketplace-images.component.ts: needs merge
-error: you need to resolve your current index first
+tengo esta clase:
+
+export class CustomAttributeDetail {
+  key: string | undefined
+  value: string | undefined
+}
+
+y estos dos objetos:
+
+initialData: CustomAttributeDetail[] | undefined;
+
+y este:
+
+let dataToSend: CustomAttributeDetail[] = this.getCustomAttributeDetailArrayFromControls();
+
+cómo compruebo si ambos objetos tienen los mismos key con los mismos value? (aunque estén en orden diferente)
