@@ -1,1 +1,4 @@
-if (data instanceof CallAPIResult)
+export class CallAPIResult {
+  status: EnumStatusApiCall | undefined;
+  message: string | undefined;
+}
