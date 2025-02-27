@@ -1,17 +1,59 @@
-export function areCustomAttributeDetailsEqual(
-  array1: CustomAttributeDetail[] | undefined, 
-  array2: CustomAttributeDetail[] | undefined
-): boolean {
-    if (!array1 || !array2) return false;
-    if (array1.length !== array2.length) return false;
+MarketplaceImagesComponent:
 
-    // Ordenar ambos arrays por la propiedad 'key'
-    const sortedArray1 = [...array1].sort((a, b) => (a.key ?? '').localeCompare(b.key ?? ''));
-    const sortedArray2 = [...array2].sort((a, b) => (a.key ?? '').localeCompare(b.key ?? ''));
+              if (data) {
+                if (CallAPIResult.isCallAPIResult(data)) {
+                  if (data.message) {
+                    this.openDialog(data.message);
+                  } else {
+                    this.openDialog(`Error calling to update images: ${data.status}`);
+                  }
+                } else if (typeof data === 'string') {
+                  this.openDialog('Information sent correctly. ' + data);
+                  this.mainForm.markAsPristine();
+                  reload = true;
+                }
+              } else {
+                this.openDialog('Information sent correctly. With no changes');
+                this.mainForm.markAsPristine();
+                reload = true;
+              }
+			  
+			  
+MarketplaceMetadataComponent:
 
-    // Comparar cada elemento del array
-    return sortedArray1.every((item, index) => 
-        item.key === sortedArray2[index].key &&
-        item.value === sortedArray2[index].value
-    );
-}
+          if (data) {
+            if (CallAPIResult.isCallAPIResult(data)) {
+              if (data.message) {
+                this.openDialog(data.message);
+              } else {
+                this.openDialog(`Error calling to update metadata ${data.status}`);
+              }
+            } else if (typeof data === 'string') {
+              this.openDialog('Information sent correctly. ' + data);
+              this.mainForm.markAsPristine();
+              reload = true;
+            }
+          } else {
+            this.openDialog('Information sent correctly. With no changes');
+            this.mainForm.markAsPristine();
+            reload = true;
+          }  
+		  
+
+MarketplacePricingsComponent:
+
+            if (data) {
+              if (CallAPIResult.isCallAPIResult(data)) {
+                if (data.message) {
+                  this.openDialog(data.message);
+                } else {
+                  this.openDialog(`Error calling to update pricing ${data.status}`);
+                }
+              } else if (typeof data === 'string') {
+                this.openDialog('Information sent correctly. ' + data);
+                this.mainForm.markAsPristine();
+              }
+            } else {
+              this.openDialog('Information sent correctly. With no changes');
+              this.mainForm.markAsPristine();
+            }
