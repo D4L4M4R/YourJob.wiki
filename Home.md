@@ -1,1 +1,1 @@
-https://app.pluralsight.com/ilx/video-courses/81f362fc-a7c5-42f4-bd06-dfb2a9c6d2d9/12a3371d-e92d-41c4-8511-6ecd99611000/summary
+https://github.com/RolandGuijt/ps-angularauth
