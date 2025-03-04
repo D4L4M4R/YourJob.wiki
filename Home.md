@@ -1,105 +1,226 @@
-Application bundle generation failed. [0.959 seconds]
+Tengo esto copiado de otro proyecto que funciona:
 
-X [ERROR] Could not resolve "../shared/simple-dialog/simple-dialog.component"
+import { CommonModule } from "@angular/common";
+import { NgModule } from "@angular/core";
+import { FormsModule, ReactiveFormsModule } from "@angular/forms";
+import { OwnersModule } from "./owners.module";
+import { ParseJsonPipe } from "./parse-json.pipe";
+import { EntityTypeNamePipe } from "./entity-type-name.pipe";
+import { ArrayOrderByPipe } from "./order-by.pipe";
+import { MatSortModule } from "@angular/material/sort";
+import { MatTooltipModule } from "@angular/material/tooltip";
+import { MatListModule } from "@angular/material/list";
+import { MatIconModule } from "@angular/material/icon";
 
-    src/app/core/componentBase.ts:1:38:
-      1 │ ...Component } from "../shared/simple-dialog/simple-dialog.component";
-        ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-
-X [ERROR] TS2307: Cannot find module '../shared/simple-dialog/simple-dialog.component' or its corresponding type declarations. [plugin angular-compiler]
-
-    src/app/core/componentBase.ts:3:38:
-      3 │ ...Component } from "../shared/simple-dialog/simple-dialog.component";
-        ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-
-X [ERROR] TS2307: Cannot find module '../shared/simple-dialog/simple-dialog.component' or its corresponding type declarations. [plugin angular-compiler]
-
-    src/app/owners/owner-detail.component.ts:5:38:
-      5 │ ...Component } from '../shared/simple-dialog/simple-dialog.component';
-        ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-
-X [ERROR] TS2307: Cannot find module 'src/app/core/componentBase' or its corresponding type declarations. [plugin angular-compiler]
-
-    src/app/owners/owner-detail.component.ts:9:30:
-      9 │ import { ComponentBase } from "src/app/core/componentBase";
-        ╵                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-
-X [ERROR] TS2339: Property 'openDialog' does not exist on type 'OwnerDetailComponent'. [plugin angular-compiler]
-
-    src/app/owners/owner-detail.component.ts:40:15:
-      40 │           this.openDialog(ownerResolved.error);
-         ╵                ~~~~~~~~~~
-
-
-X [ERROR] TS2339: Property 'onSaveError' does not exist on type 'OwnerDetailComponent'. [plugin angular-compiler]
-
-    src/app/owners/owner-detail.component.ts:71:56:
-      71 │ ...ror: err => (error: EntityTrackerError) => this.onSaveError(error)
-         ╵                                                    ~~~~~~~~~~~
-
-
-X [ERROR] TS2307: Cannot find module '../shared/simple-dialog/simple-dialog.component' or its corresponding type declarations. [plugin angular-compiler]
-
-    src/app/owners/owner-list.component.ts:5:38:
-      5 │ ...Component } from "../shared/simple-dialog/simple-dialog.component";
-        ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+@NgModule({    
+  imports: [
+    CommonModule,
+    FormsModule,
+    OwnersModule,
+    FormsModule,
+    ReactiveFormsModule,
+    MatSortModule,
+    MatTooltipModule,
+    MatListModule,
+    MatIconModule,
+  ],
+  exports: [
+    CommonModule,
+    FormsModule,
+    OwnersModule,
+    MatSortModule,
+    EntityTypeNamePipe,
+    ParseJsonPipe,
+    ArrayOrderByPipe,
+  ],
+  declarations:[
+    ParseJsonPipe, 
+    EntityTypeNamePipe,
+    ArrayOrderByPipe,
+  ]
+})
+export class SharedModule { }
 
 
-X [ERROR] TS-996008: Component OwnerListComponent is standalone, and cannot be declared in an NgModule. Did you mean to import it instead? [plugin angular-compiler]
+import { CommonModule } from '@angular/common';
+import { OwnersComponent } from '../owners/owners.component';
+import { LoadingSpinnerComponent } from './loading-spinner/loading-spinner.component';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { NgModule } from '@angular/core';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
+import { MatInputModule } from '@angular/material/input';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 
-    src/app/owners/owner.module.ts:32:4:
-      32 │     OwnerListComponent,
-         ╵     ~~~~~~~~~~~~~~~~~~
+@NgModule({
+  declarations: [
+    //OwnersComponent,
+    LoadingSpinnerComponent,
+
+  ],
+  imports: [
+    CommonModule,
+    FormsModule,
+    MatFormFieldModule,
+    MatSelectModule,
+    MatInputModule,
+    MatCheckboxModule,
+    MatAutocompleteModule, 
+    ReactiveFormsModule
+  ],
+  exports: [
+    //OwnersComponent,
+    LoadingSpinnerComponent,
+  ]
+})
+export class OwnersModule { }
 
 
-X [ERROR] TS-996008: Component OwnerDetailComponent is standalone, and cannot be declared in an NgModule. Did you mean to import it instead? [plugin angular-compiler]
 
-    src/app/owners/owner.module.ts:33:4:
-      33 │     OwnerDetailComponent,
-         ╵     ~~~~~~~~~~~~~~~~~~~~
+import {Component, Input} from '@angular/core'
+import { animateChild, query, style, transition, trigger, useAnimation } from '@angular/animations';
+import { transitionAnimationIn, transitionAnimationOut } from '../../owners/animations';
+
+@Component({
+  selector: 'wb-loading-spinner',
+  templateUrl: './loading-spinner.component.html',
+  animations: [
+    trigger('ngIfAnimation', [
+      transition(':enter, :leave', [
+        query('@*', animateChild())
+      ])
+    ]),
+    trigger('easeInOut', [
+      transition('void => *', [
+        useAnimation(transitionAnimationIn, {
+          params: {
+            opacitystart : 0,
+            opacityend : 1
+          }
+        })         
+      ]),
+      transition('* => void', [
+        useAnimation(transitionAnimationOut, {
+          params: {
+            opacitystart : 1,
+            opacityend : 0
+          }
+        })   
+      ])
+    ])
+  ]
+})
+export class LoadingSpinnerComponent {
+  @Input() loading:boolean = false;
+}
 
 
-X [ERROR] TS-996008: Component OwnersComponent is standalone, and cannot be declared in an NgModule. Did you mean to import it instead? [plugin angular-compiler]
 
-    src/app/owners/owner.module.ts:34:4:
-      34 │     OwnersComponent,
-         ╵     ~~~~~~~~~~~~~~~
+import { NgModule } from "@angular/core";
+import { CommonModule } from "@angular/common";
+import { RouterModule } from "@angular/router";
+import { ReactiveFormsModule, FormsModule } from "@angular/forms";
+
+import { MatTableModule } from "@angular/material/table";
+import { MatTabsModule } from "@angular/material/tabs";
+import { MatPaginatorModule } from "@angular/material/paginator";
+import { MatDatepickerModule } from "@angular/material/datepicker";
+import { MatIconModule } from "@angular/material/icon";
+import { MatSortModule } from "@angular/material/sort";
+import { MatExpansionModule } from "@angular/material/expansion";
+import { MatAutocompleteModule } from "@angular/material/autocomplete";
+import { MatChipsModule } from "@angular/material/chips";
+import { MatNativeDateModule } from "@angular/material/core";
+import { MatDialogModule } from "@angular/material/dialog";
+import { MatFormFieldModule } from "@angular/material/form-field";
+import { MatInputModule } from "@angular/material/input";
+import { MatSelectModule } from "@angular/material/select";
+
+import { OwnerDetailComponent } from "./owner-detail.component";
+import { OwnerGuard } from "./owner.guard";
+import { OwnersResolver } from "./owners-resolver.service";
+//import { OwnersComponent } from "./owners.component";
+import { OwnersModule } from "../shared/owners.module";
+import { OwnerListComponent } from "./owner-list.component";
+import { ConvertToSpacesPipe } from "../core/convert-to-spaces.pipe";
+import { SharedModule } from "../shared/shared.module";
+
+@NgModule({
+  declarations: [
+    OwnerListComponent,
+    OwnerDetailComponent,
+    //OwnersComponent,
+    ConvertToSpacesPipe,
+    ],
+  imports: [
+    SharedModule,
+    MatTableModule,
+    MatTabsModule,
+    MatPaginatorModule,
+    MatDatepickerModule,
+    MatIconModule,
+    MatSortModule,
+    MatExpansionModule,
+    CommonModule,  
+    ReactiveFormsModule,
+    MatSelectModule,
+    MatNativeDateModule,
+    FormsModule,
+    MatInputModule,
+    MatAutocompleteModule,
+    MatFormFieldModule,
+    MatDialogModule,
+    MatChipsModule,
+    OwnersModule,
+    RouterModule.forChild([
+      {
+        path: '',
+        component: OwnerListComponent  
+      },       
+      { 
+        path: ':code',
+        canActivate: [OwnerGuard],
+        component: OwnerDetailComponent,
+        resolve: {ownerDataResolver : OwnersResolver},
+        // children: [
+        //   { 
+        //     path: '', 
+        //     redirectTo: 'countryDelegations',
+        //     pathMatch: 'full' 
+        //   },
+        //   { 
+        //     path: 'countryDelegations', 
+        //     component: CountryDelegationComponent 
+        //   },
+        // ]
+      }, 
+    ])    
+  ]
+})
+export class OwnerModule { }
 
 
-X [ERROR] TS-996008: Pipe ConvertToSpacesPipe is standalone, and cannot be declared in an NgModule. Did you mean to import it instead? [plugin angular-compiler]
-
-    src/app/owners/owner.module.ts:35:4:
-      35 │     ConvertToSpacesPipe,
-         ╵     ~~~~~~~~~~~~~~~~~~~
 
 
-X [ERROR] TS-996002: This import contains errors, which may affect components that depend on this NgModule. [plugin angular-compiler]
-
-    src/app/owners/owner.module.ts:38:4:
-      38 │     SharedModule,
-         ╵     ~~~~~~~~~~~~
 
 
-X [ERROR] TS-996002: This import contains errors, which may affect components that depend on this NgModule. [plugin angular-compiler]
 
-    src/app/owners/owner.module.ts:56:4:
-      56 │     OwnersModule,
-         ╵     ~~~~~~~~~~~~
 
+
+Al compilar tengo estos errores:
+
+Application bundle generation failed. [1.904 seconds]
 
 X [ERROR] TS-996007: The Component 'OwnersComponent' is declared by more than one NgModule. [plugin angular-compiler]
 
-    src/app/owners/owners.component.ts:17:13:
-      17 │ export class OwnersComponent extends ComponentBase implements OnIn...
+    src/app/owners/owners.component.ts:18:13:
+      18 │ export class OwnersComponent extends ComponentBase implements OnIn...
          ╵              ~~~~~~~~~~~~~~~
 
   'OwnersComponent' is listed in the declarations of the NgModule 'OwnersModule'.
 
-    src/app/owners/owners.module.ts:14:4:
+    src/app/shared/owners.module.ts:14:4:
       14 │     OwnersComponent,
          ╵     ~~~~~~~~~~~~~~~
 
@@ -110,85 +231,15 @@ X [ERROR] TS-996007: The Component 'OwnersComponent' is declared by more than on
          ╵     ~~~~~~~~~~~~~~~
 
 
-X [ERROR] TS-996008: Component OwnersComponent is standalone, and cannot be declared in an NgModule. Did you mean to import it instead? [plugin angular-compiler]
-
-    src/app/owners/owners.module.ts:14:4:
-      14 │     OwnersComponent,
-         ╵     ~~~~~~~~~~~~~~~
-
-
 X [ERROR] TS-996008: Component LoadingSpinnerComponent is standalone, and cannot be declared in an NgModule. Did you mean to import it instead? [plugin angular-compiler]
 
-    src/app/owners/owners.module.ts:15:4:
+    src/app/shared/owners.module.ts:15:4:
       15 │     LoadingSpinnerComponent,
          ╵     ~~~~~~~~~~~~~~~~~~~~~~~
 
 
 X [ERROR] TS-996004: Can't be exported from this NgModule, as it must be imported first [plugin angular-compiler]
 
-    src/app/owners/owners.module.ts:29:4:
-      29 │     OwnersComponent,
-         ╵     ~~~~~~~~~~~~~~~
-
-
-X [ERROR] TS-996004: Can't be exported from this NgModule, as it must be imported first [plugin angular-compiler]
-
-    src/app/owners/owners.module.ts:30:4:
+    src/app/shared/owners.module.ts:30:4:
       30 │     LoadingSpinnerComponent,
          ╵     ~~~~~~~~~~~~~~~~~~~~~~~
-
-
-X [ERROR] TS-996002: This import contains errors, which may affect components that depend on this NgModule. [plugin angular-compiler]
-
-    src/app/shared/shared.module.ts:17:4:
-      17 │     OwnersModule,
-         ╵     ~~~~~~~~~~~~
-
-
-X [ERROR] TS-996003: This export contains errors, which may affect components that depend on this NgModule. [plugin angular-compiler]
-
-    src/app/shared/shared.module.ts:28:4:
-      28 │     OwnersModule,
-         ╵     ~~~~~~~~~~~~
-
-
-X [ERROR] TS-996004: Can't be exported from this NgModule, as it must be imported first [plugin angular-compiler]
-
-    src/app/shared/shared.module.ts:30:4:
-      30 │     EntityTypeNamePipe,
-         ╵     ~~~~~~~~~~~~~~~~~~
-
-
-X [ERROR] TS-996004: Can't be exported from this NgModule, as it must be imported first [plugin angular-compiler]
-
-    src/app/shared/shared.module.ts:31:4:
-      31 │     ParseJsonPipe,
-         ╵     ~~~~~~~~~~~~~
-
-
-X [ERROR] TS-996004: Can't be exported from this NgModule, as it must be imported first [plugin angular-compiler]
-
-    src/app/shared/shared.module.ts:32:4:
-      32 │     ArrayOrderByPipe,
-         ╵     ~~~~~~~~~~~~~~~~
-
-
-X [ERROR] TS-996008: Pipe ParseJsonPipe is standalone, and cannot be declared in an NgModule. Did you mean to import it instead? [plugin angular-compiler]
-
-    src/app/shared/shared.module.ts:35:4:
-      35 │     ParseJsonPipe,
-         ╵     ~~~~~~~~~~~~~
-
-
-X [ERROR] TS-996008: Pipe EntityTypeNamePipe is standalone, and cannot be declared in an NgModule. Did you mean to import it instead? [plugin angular-compiler]
-
-    src/app/shared/shared.module.ts:36:4:
-      36 │     EntityTypeNamePipe,
-         ╵     ~~~~~~~~~~~~~~~~~~
-
-
-X [ERROR] TS-996008: Pipe ArrayOrderByPipe is standalone, and cannot be declared in an NgModule. Did you mean to import it instead? [plugin angular-compiler]
-
-    src/app/shared/shared.module.ts:37:4:
-      37 │     ArrayOrderByPipe,
-         ╵     ~~~~~~~~~~~~~~~~
