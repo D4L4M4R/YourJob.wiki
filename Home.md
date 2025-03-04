@@ -1,2 +1,2 @@
-Remove-Item -Recurse -Force node_modules
+rimraf node_modules
 Remove-Item -Force package-lock.json
