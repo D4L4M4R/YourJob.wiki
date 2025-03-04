@@ -1,2 +1,1 @@
-rimraf node_modules
-Remove-Item -Force package-lock.json
+npm cache clean --force
