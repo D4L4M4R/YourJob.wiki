@@ -32,4 +32,11 @@ import { RouterModule } from '@angular/router';
     MatCheckboxModule,
     MatAutocompleteModule,
     MatChipsModule, // ✅ Faltaba para `mat-chip-grid` y `mat-chip-row`
-    MatIconModule, // ✅ Faltaba para `<mat-icon
+    MatIconModule, // ✅ Faltaba para `<mat-icon>`
+    MatButtonModule, // ✅ Faltaba para los botones
+  ],
+  exports: [
+    OwnersComponent
+  ]
+})
+export class OwnersModule { }
