@@ -1,2 +1,26 @@
-Severity	Code	Description	Project	File	Line	Suppression State
-Error (active)	CS1061	'AuthenticationBuilder' does not contain a definition for 'AddJwtBearer' and no accessible extension method 'AddJwtBearer' accepting a first argument of type 'AuthenticationBuilder' could be found (are you missing a using directive or an assembly reference?)	BffProject.Api	C:\Projects\BFF\POC - BFF\BffProject.Api\Program.cs	7	
+var builder = WebApplication.CreateBuilder(args);
+
+// Configurar HttpClientFactory para la API de Owners
+builder.Services.AddHttpClient("ownersApi", client =>
+{
+    client.BaseAddress = new Uri("https://api.tuempresa.com/");
+    client.DefaultRequestHeaders.Add("Accept", "application/json");
+});
+
+// Si necesitas autenticación en las llamadas a la API de Owners, usa un DelegatingHandler
+builder.Services.AddHttpClient("ownersApiSecure", client =>
+{
+    client.BaseAddress = new Uri("https://api.tuempresa.com/");
+    client.DefaultRequestHeaders.Add("Accept", "application/json");
+}).AddHttpMessageHandler<AuthenticationDelegatingHandler>();
+
+// Agregar el DelegatingHandler como servicio
+builder.Services.AddTransient<AuthenticationDelegatingHandler>();
+
+var app = builder.Build();
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.MapReverseProxy();
+app.Run();
