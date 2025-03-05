@@ -1,8 +1,6 @@
-public class ISSettings
+public class Token
 {
-    public string Uri { get; set; }
-    public string ClientId { get; set; }
-    public string ClientSecret { get; set; }
-    public string GrantType { get; set; }
-    public string Scope { get; set; }
+    public string AccessToken { get; set; }
+    public string ExpiresIn { get; set; }
+    public DateTime ExpireTime { get; set; }
 }
