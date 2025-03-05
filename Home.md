@@ -1,26 +1,49 @@
+using Duende.Bff.Yarp;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Configurar HttpClientFactory para la API de Owners
-builder.Services.AddHttpClient("ownersApi", client =>
-{
-    client.BaseAddress = new Uri("https://api.tuempresa.com/");
-    client.DefaultRequestHeaders.Add("Accept", "application/json");
-});
+builder.Services.AddSpaYarp();
 
-// Si necesitas autenticación en las llamadas a la API de Owners, usa un DelegatingHandler
-builder.Services.AddHttpClient("ownersApiSecure", client =>
-{
-    client.BaseAddress = new Uri("https://api.tuempresa.com/");
-    client.DefaultRequestHeaders.Add("Accept", "application/json");
-}).AddHttpMessageHandler<AuthenticationDelegatingHandler>();
+builder.Services.AddBff(o => o.ManagementBasePath = "/account")
+    .AddServerSideSessions()
+    .AddRemoteApis();
 
-// Agregar el DelegatingHandler como servicio
-builder.Services.AddTransient<AuthenticationDelegatingHandler>();
+builder.Services.AddAuthentication(o =>
+    {
+        o.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+        o.DefaultChallengeScheme = OpenIdConnectDefaults.AuthenticationScheme;
+    })
+    .AddCookie(o =>
+    {
+        o.Cookie.Name = "__Host-spa";
+        o.Cookie.SameSite = SameSiteMode.Strict;
+        o.Events.OnRedirectToLogin = (context) =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+    })
+    .AddOpenIdConnect(options =>
+    {
+        options.Authority = "https://localhost:5001";
+
+        options.ClientId = "angular";
+        //Store in application secrets
+        options.ClientSecret = "49C1A7E1-0C79-4A89-A3D6-A37998FB86B0";
+        options.ResponseType = "code";
+        options.Scope.Add("globoapi");
+        options.Scope.Add("offline_access");
+        options.SaveTokens = true;
+    });
 
 var app = builder.Build();
 
-app.UseAuthentication();
-app.UseAuthorization();
-app.MapControllers();
-app.MapReverseProxy();
+app.UseBff();
+app.MapBffManagementEndpoints();
+app.MapRemoteBffApiEndpoint("/api", "https://localhost:7165")
+    .RequireAccessToken();
+app.UseSpaYarp();
+
 app.Run();
