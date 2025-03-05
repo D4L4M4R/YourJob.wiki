@@ -1,14 +1,2 @@
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authorization;
-
-[Route("auth")]
-[ApiController]
-public class AuthController : ControllerBase
-{
-    [HttpGet("check")]
-    [Authorize]
-    public IActionResult CheckAuthentication()
-    {
-        return Ok(new { Message = "Authenticated", User = User.Identity.Name });
-    }
-}
+Severity	Code	Description	Project	File	Line	Suppression State
+Error (active)	CS1061	'AuthenticationBuilder' does not contain a definition for 'AddJwtBearer' and no accessible extension method 'AddJwtBearer' accepting a first argument of type 'AuthenticationBuilder' could be found (are you missing a using directive or an assembly reference?)	BffProject.Api	C:\Projects\BFF\POC - BFF\BffProject.Api\Program.cs	5	
