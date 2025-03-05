@@ -1,6 +1,14 @@
-public class Token
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+
+[Route("auth")]
+[ApiController]
+public class AuthController : ControllerBase
 {
-    public string AccessToken { get; set; }
-    public string ExpiresIn { get; set; }
-    public DateTime ExpireTime { get; set; }
+    [HttpGet("check")]
+    [Authorize]
+    public IActionResult CheckAuthentication()
+    {
+        return Ok(new { Message = "Authenticated", User = User.Identity.Name });
+    }
 }
