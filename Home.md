@@ -1,31 +1,28 @@
-{
-  "ReverseProxy": {
-    "Routes": {
-      "bffApi": {
-        "ClusterId": "apiCluster",
-        "Match": {
-          "Path": "bffApi/{**catch-all}"
-        },
-        "Transforms": [
-          { "PathPrefix": "/bffApi" }
-        ]
-      }
-    },
-    "Clusters": {
-      "apiCluster": {
-        "Destinations": {
-          "api": {
-            "Address": "https://api.tuempresa.com"
-          }
-        }
-      }
-    }
-  },
-  "ISSettings": {
-    "uri": "https://identityserver.com/connect/token",
-    "client_id": "tu_cliente_id",
-    "client_secret": "tu_cliente_secreto",
-    "grant_type": "client_credentials",
-    "scope": "api.read"
-  }
-}
+var builder = WebApplication.CreateBuilder(args);
+
+// Configurar autenticación
+builder.Services.AddAuthentication("Bearer")
+    .AddJwtBearer("Bearer", options =>
+    {
+        options.Authority = builder.Configuration["ISSettings:uri"];
+        options.Audience = "api";
+    });
+
+builder.Services.AddAuthorization();
+
+// Configurar YARP
+builder.Services.AddReverseProxy()
+    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+
+builder.Services.AddHttpClient();
+
+// Configurar Middleware de Autenticación
+builder.Services.AddTransient<AuthenticationDelegatingHandler>();
+
+var app = builder.Build();
+
+// Middleware
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapReverseProxy();
+app.Run();
