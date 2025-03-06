@@ -1,12 +1,25 @@
 using Duende.Bff.Yarp;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Extensions.DependencyInjection;
+using Yarp.ReverseProxy.Transforms;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Configurar YARP como proxy inverso
 builder.Services.AddReverseProxy()
-    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
+    .AddTransforms(builderContext =>
+    {
+        builderContext.AddRequestTransform(async transformContext =>
+        {
+            var token = await transformContext.HttpContext.GetUserAccessTokenAsync();
+            if (!string.IsNullOrEmpty(token))
+            {
+                transformContext.ProxyRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            }
+        });
+    });
 
 // Configurar Duende BFF con sesiones de servidor
 builder.Services.AddBff(o => o.ManagementBasePath = "/bffApi")
@@ -59,19 +72,6 @@ if (securitySettings != null)
         options.SaveTokens = true;
     });
 }
-
-// Configurar YARP para agregar el token en todas las llamadas redirigidas
-builder.Services.Configure<ReverseProxyOptions>(options =>
-{
-    options.RequestTransforms.Add(async context =>
-    {
-        var token = await context.HttpContext.GetUserAccessTokenAsync();
-        if (!string.IsNullOrEmpty(token))
-        {
-            context.ProxyRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        }
-    });
-});
 
 var app = builder.Build();
 
