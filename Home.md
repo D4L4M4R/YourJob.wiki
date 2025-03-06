@@ -4,8 +4,6 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 
 var builder = WebApplication.CreateBuilder(args);
 
-//builder.Services.AddSpaYarp();
-
 // Configurar YARP como proxy inverso
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
@@ -32,9 +30,7 @@ if (allowedOrigins != null)
     });
 }
 
-
-
-//Configurar autenticación con Cookies + OpenID Connect
+// Configurar autenticación con Cookies + OpenID Connect
 var securitySettings = builder.Configuration.GetSection("SecuritySettings").Get<SecuritySettings>();
 
 if (securitySettings != null)
@@ -56,42 +52,34 @@ if (securitySettings != null)
     })
     .AddOpenIdConnect(options =>
     {
-        options.Authority = securitySettings.Uri; // Servidor de autenticación
+        options.Authority = securitySettings.Uri;
         options.ClientId = securitySettings.ClientId;
         options.ClientSecret = securitySettings.ClientSecret;
         options.ResponseType = "code";
-        //options.Scope.Add("ALDUser");
         options.SaveTokens = true;
     });
 }
 
-
-
-
-
+// Configurar YARP para agregar el token en todas las llamadas redirigidas
+builder.Services.Configure<ReverseProxyOptions>(options =>
+{
+    options.RequestTransforms.Add(async context =>
+    {
+        var token = await context.HttpContext.GetUserAccessTokenAsync();
+        if (!string.IsNullOrEmpty(token))
+        {
+            context.ProxyRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        }
+    });
+});
 
 var app = builder.Build();
 
 app.UseCors("AllowAngular");
-
-// Middleware de autenticación
-//app.UseAuthentication();
 app.UseBff();
-//app.UseAuthorization();
 
-// Habilitar gestión de sesión de usuario en el BFF
-//app.MapBffManagementEndpoints();
-
+// Redirigir todas las llamadas con autenticación
 app.MapReverseProxy();
 
-//app.MapRemoteBffApiEndpoint("/bffApi", "http://localhost:8190/")
-//    .RequireAccessToken();
-
-// Configurar YARP para redirigir llamadas a la API
-//app.UseRouting();
-
-
-// Activar YARP como proxy inverso
 app.UseSpaYarp();
-
 app.Run();
