@@ -1,4 +1,12 @@
-Iniciar sesión
-Lo sentimos, tenemos problemas para iniciar su sesión.
+Debes agregar https://localhost:7234/signin-oidc en Microsoft Entra ID (antes Azure AD).
 
-AADSTS50011: The redirect URI 'https://localhost:7234/signin-oidc' specified in the request does not match the redirect URIs configured for the application '3c9f8958-eb63-43ed-a4eb-a22476ac74b0'. Make sure the redirect URI sent in the request matches one added to your application in the Azure portal. Navigate to https://aka.ms/redirectUriMismatchError to learn more about how to fix this.
+Pasos en Azure Portal:
+
+1. Ve a https://portal.azure.com/.
+2. Accede a "Microsoft Entra ID" (antes "Azure AD").
+3. Haz clic en "Registros de Aplicaciones".
+4. Selecciona tu aplicación (Client ID: 3c9f8958-eb63-43ed-a4eb-a22476ac74b0).
+5. Ve a la pestaña "Autenticación" en el menú lateral izquierdo.
+6. En la sección "URIs de redirección", agrega:
+https://localhost:7234/signin-oidc
+7. Guarda los cambios.
