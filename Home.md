@@ -1,31 +1,267 @@
-Este método me compila:
+Tengo el BFF con este Progrma.css:
+
+using Duende.Bff.Yarp;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Identity.Web;
+using Yarp.ReverseProxy.Transforms;
+
+var builder = WebApplication.CreateBuilder(args);
+
+//builder.Services.AddSpaYarp();
+
+builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
+    .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"))
+    .EnableTokenAcquisitionToCallDownstreamApi()
+    .AddInMemoryTokenCaches();
+
+/*
+//Configurar autenticación con Cookies + OpenID Connect
+var securitySettings = builder.Configuration.GetSection("SecuritySettings").Get<SecuritySettings>();
+
+if (securitySettings != null)
+{
+  builder.Services.AddAuthentication(o =>
+  {
+    o.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+    o.DefaultChallengeScheme = OpenIdConnectDefaults.AuthenticationScheme;
+  })
+  .AddCookie(o =>
+  {
+    o.Cookie.Name = "__Host-spa";
+    o.Cookie.SameSite = SameSiteMode.Lax;
+    o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    o.Events.OnRedirectToLogin = (context) =>
+    {
+      context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+      return Task.CompletedTask;
+    };
+  })
+  .AddOpenIdConnect(options =>
+  {
+    options.Authority = securitySettings.Uri; // Servidor de autenticación
+    options.ClientId = securitySettings.ClientId;
+    options.ClientSecret = securitySettings.ClientSecret;
+    options.ResponseType = "code";
+    options.Scope.Add("openid");
+    options.Scope.Add("profile");
+    options.Scope.Add("email");
+    options.Scope.Add("omega-api");
+    //options.Scope.Add("ALDUser");
+    options.SaveTokens = true;
+    options.CallbackPath = "/signin-oidc";
+    options.ResponseMode = "form_post";
+    options.RequireHttpsMetadata = false;
+
+    options.Events.OnRedirectToIdentityProvider = context =>
+    {
+      Console.WriteLine($"Intentando autenticar con redirectUri: {context.ProtocolMessage.RedirectUri}");
+      return Task.CompletedTask;
+    };
+  });
+}
+*/
+
+// Configurar YARP como proxy inverso
+builder.Services.AddReverseProxy()
+    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
+    .AddTransforms(transformBuilderContext =>
+    {
+      //transformBuilderContext.RequestTransforms.Add(new RequestHeaderValueTransform("Authorization", "Bearer {token}", append: false));
+      transformBuilderContext.AddRequestTransform(async transformContext =>
+      {
+        var token = await transformContext.HttpContext.GetUserAccessTokenAsync();
+        if (token != null && !string.IsNullOrEmpty(token.AccessToken))
+        {
+          transformContext.ProxyRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token.AccessToken);
+        }
+      });
+    });
+
+// Configurar Duende BFF con sesiones de servidor
+builder.Services.AddBff(o => o.ManagementBasePath = "/bffApi")
+    .AddServerSideSessions()
+    .AddRemoteApis();
+
+var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>();
+
+if (allowedOrigins != null)
+{
+    builder.Services.AddCors(options =>
+    {
+        options.AddPolicy("AllowAngular",
+            policy =>
+            {
+                policy.WithOrigins(allowedOrigins)
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials();
+            });
+    });
+}
+
+
+
+var app = builder.Build();
+
+app.UseCors("AllowAngular");
+
+// Middleware de autenticación
+app.UseAuthentication();
+//app.UseBff();
+app.UseAuthorization();
+
+// Habilitar gestión de sesión de usuario en el BFF
+//app.MapBffManagementEndpoints();
+
+
+//Endpoints de logado
+app.MapGet("bff/login", async (HttpContext context) =>
+{
+    if (!context.User.Identity?.IsAuthenticated ?? false)
+    {
+        await context.ChallengeAsync(OpenIdConnectDefaults.AuthenticationScheme);
+    }
+    else
+    {
+        context.Response.Redirect("http://localhost:4200/");
+    }
+});
+
+app.MapPost("bff/logout", [Authorize] async (HttpContext context) =>
+{
+    await context.SignOutAsync();
+    context.Response.Redirect("/");
+});
+
+app.MapReverseProxy();
+
+//Redirige a la api protegida
+app.MapRemoteBffApiEndpoint("/bffApi", "http://localhost:8190/")
+    .RequireAccessToken();
+
+// Configurar YARP para redirigir llamadas a la API
+//app.UseRouting();
+
+
+// Activar YARP como proxy inverso
+app.UseSpaYarp();
+
+app.Run();
+
+
+Y esta configuración:
+
+{
+  "AzureAd": {
+    "Instance": "https://login.microsoftonline.com/",
+    "TenantId": "757bdf2a-9fe4-43ea-b5c9-fdb554650622/",
+    "ClientId": "3c9f8958-eb63-43ed-a4eb-a22476ac74b0",
+    "ClientSecret": "tCV8Q~X1byflHgSIiU.zxx1xrjaIdas2NBzD0aUN",
+    "CallbackPath": "/signin-oidc"
+    //"SignedOutCallbackPath": "/signout-oidc"
+  },
+  "ReverseProxy": {
+    "Routes": {
+      "bffApi": {
+        "ClusterId": "apiCluster",
+        "Match": {
+          "Path": "bffApi/{**catch-all}"
+        },
+        "Transforms": [
+          {
+            "PathRemovePrefix": "/bffApi"
+          }
+        ]
+      }
+    },
+    "Clusters": {
+      "apiCluster": {
+        "Destinations": {
+          "api": {
+            "Address": "http://localhost:8190/"
+          }
+        }
+      }
+    }
+  },
+  "SecuritySettings": {
+    "uri": "mi uri",
+    "ClientId": "mi client id" 
+    "ClientSecret": "mi client secret" 
+    "grant_type": "client_credentials",
+    "scope": "api.read"
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedOrigins": [
+    "http://localhost:4200"
+  ],
+  "AllowedHosts": "*"
+}
+
+
+Tengo este componente an Angular:
+
+import { HttpClient } from '@angular/common/http';
+import { Component } from '@angular/core';
+import { Router, RouterOutlet } from '@angular/router';
+import { catchError, Observable, throwError } from 'rxjs';
+import { OwnerModel } from './model/ownerModel';
+
+@Component({
+  selector: 'app-root',
+  imports: [RouterOutlet],
+  templateUrl: './app.component.html',
+  styleUrl: './app.component.css'
+})
+export class AppComponent {
+  title = 'BffOmegaClient';
+
+  private bffPath: string = "https://localhost:7234/bff/";
+
+  constructor(private http: HttpClient, private router: Router) {
+
+  }
+
+  login(): void {
+    window.location.href = this.bffPath + "login";
+  }
 
   logout(): void {
-    this.http.post(this.bffPath + "logout", { withCredentiales: true }).subscribe(() => {
+    this.http.post(this.bffPath + "logout", { withCredentials: true }).subscribe(() => {
       window.location.href = "/";
     });
   }
 
-Pero este método no:
+  getClaims() {
 
-  getOwners(): Observable<OwnerModel[]> {
-    return this.http.get<OwnerModel[]>(this.bffPath + 'Owners/', { withCredentiales: true }).pipe(
-      catchError(async (err) => console.log(err))
-    );
   }
 
-Me devuelve un error en el return:
+  goToOwners(): void {
+    this.router.navigate(['/owners']);
+  }
 
-Type 'Observable<void | ArrayBuffer>' is not assignable to type 'Observable<OwnerModel[]>'.
-  Type 'void | ArrayBuffer' is not assignable to type 'OwnerModel[]'.
-    Type 'void' is not assignable to type 'OwnerModel[]'.ts(2322)
+  getOwners() {
+    const owners = this.http.get<OwnerModel[]>('https://localhost:7234/bffApi/Owners/', { withCredentials: true }).pipe(
+      catchError((err) => {
+        console.log(err);
+        return throwError(() => new Error(err));
+      })
+    );
+    
+    owners.subscribe((ows)=> {
+      console.log(ows);
+    });
+  }
+}
 
-Y otro en el withCredentiales:
 
-No overload matches this call.
-  Overload 1 of 15, '(url: string, options: { headers?: HttpHeaders | Record<string, string | string[]> | undefined; observe: "events"; context?: HttpContext | undefined; ... 4 more ...; transferCache?: boolean | ... 1 more ... | undefined; }): Observable<...>', gave the following error.
-    Object literal may only specify known properties, but 'withCredentiales' does not exist in type '{ headers?: HttpHeaders | Record<string, string | string[]> | undefined; observe: "events"; context?: HttpContext | undefined; params?: HttpParams | Record<...> | undefined; reportProgress?: boolean | undefined; responseType?: "json" | undefined; withCredentials?: boolean | undefined; transferCache?: boolean | ... 1...'. Did you mean to write 'withCredentials'?
-  Overload 2 of 15, '(url: string, options: { headers?: HttpHeaders | Record<string, string | string[]> | undefined; observe: "response"; context?: HttpContext | undefined; ... 4 more ...; transferCache?: boolean | ... 1 more ... | undefined; }): Observable<...>', gave the following error.
-    Object literal may only specify known properties, but 'withCredentiales' does not exist in type '{ headers?: HttpHeaders | Record<string, string | string[]> | undefined; observe: "response"; context?: HttpContext | undefined; params?: HttpParams | Record<...> | undefined; reportProgress?: boolean | undefined; responseType?: "json" | undefined; withCredentials?: boolean | undefined; transferCache?: boolean | ......'. Did you mean to write 'withCredentials'?
-  Overload 3 of 15, '(url: string, options?: { headers?: HttpHeaders | Record<string, string | string[]> | undefined; context?: HttpContext | undefined; observe?: "body" | undefined; ... 4 more ...; transferCache?: boolean | ... 1 more ... | undefined; } | undefined): Observable<...>', gave the following error.
-    Object literal may only specify known properties, but 'withCredentiales' does not exist in type '{ headers?: HttpHeaders | Record<string, string | string[]> | undefined; context?: HttpContext | undefined; observe?: "body" | undefined; params?: HttpParams | ... 1 more ... | undefined; reportProgress?: boolean | undefined; responseType?: "json" | undefined; withCredentials?: boolean | undefined; transferCache?: b...'. Did you mean to write 'withCredentials'?ts(2769)
+Cuando llamo al login llega sin problemas, crea la cookie y tiene los claims.
+Pero cuando llamo a getOwners el BFF no redirige a la API.
