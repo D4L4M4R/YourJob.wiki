@@ -1,12 +1,24 @@
-getOwners() {
-  this.http.get<OwnerModel[]>('https://localhost:7234/bffApi/Owners/', { 
-      withCredentials: true 
-  }).pipe(
-    catchError(err => {
-      console.log("Error en getOwners:", err);
-      return throwError(() => new Error(err));
-    })
-  ).subscribe(owners => {
-    console.log(owners);
-  });
+"ReverseProxy": {
+  "Routes": {
+    "bffApi": {
+      "ClusterId": "apiCluster",
+      "Match": {
+        "Path": "bffApi/{**catch-all}"
+      },
+      "Transforms": [
+        { "PathRemovePrefix": "/bffApi" },
+        { "ResponseHeader", "Append", "Access-Control-Allow-Origin", "http://localhost:4200" },
+        { "ResponseHeader", "Append", "Access-Control-Allow-Credentials", "true" }
+      ]
+    }
+  },
+  "Clusters": {
+    "apiCluster": {
+      "Destinations": {
+        "api": {
+          "Address": "http://localhost:8190/"
+        }
+      }
+    }
+  }
 }
