@@ -265,3 +265,60 @@ export class AppComponent {
 
 Cuando llamo al login llega sin problemas, crea la cookie y tiene los claims.
 Pero cuando llamo a getOwners el BFF no redirige a la API.
+El navegador me da estos errores:
+
+Access to XMLHttpRequest at 'https://localhost:7234/bffApi/Owners/' from origin 'http://localhost:4200' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+app.component.ts:43 
+HttpErrorResponse {headers: _HttpHeaders, status: 0, statusText: 'Unknown Error', url: 'https://localhost:7234/bffApi/Owners/', ok: false, …}
+error
+: 
+ProgressEvent {isTrusted: true, lengthComputable: false, loaded: 0, total: 0, type: 'error', …}
+headers
+: 
+_HttpHeaders {headers: Map(0), normalizedNames: Map(0), lazyInit: undefined, lazyUpdate: null}
+message
+: 
+"Http failure response for https://localhost:7234/bffApi/Owners/: 0 Unknown Error"
+name
+: 
+"HttpErrorResponse"
+ok
+: 
+false
+status
+: 
+0
+statusText
+: 
+"Unknown Error"
+type
+: 
+undefined
+url
+: 
+"https://localhost:7234/bffApi/Owners/"
+[[Prototype]]
+: 
+HttpResponseBase
+app.component.ts:48 
+ 
+ GET https://localhost:7234/bffApi/Owners/ net::ERR_FAILED 500 (Internal Server Error)
+getOwners	@	app.component.ts:48
+AppComponent_Template_button_click_11_listener	@	app.component.html:200
+Zone - HTMLButtonElement.addEventListener:click		
+AppComponent_Template	@	app.component.html:200
+Zone - Promise.then		
+(anónimo)	@	main.ts:5
+[NUEVO] Explicar errores de la consola con Copilot en Edge: haga clic 
+ para explicar un error. Más información
+No volver a mostrar
+app.component.ts:48 
+ ERROR Error: [object Object]
+    at app.component.ts:44:33
+Zone - XMLHttpRequest.addEventListener:error		
+getOwners	@	app.component.ts:48
+AppComponent_Template_button_click_11_listener	@	app.component.html:200
+Zone - HTMLButtonElement.addEventListener:click		
+AppComponent_Template	@	app.component.html:200
+Zone - Promise.then		
+(anónimo)	@	main.ts:5
