@@ -1,136 +1,75 @@
-using Duende.Bff.Yarp;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
-using Yarp.ReverseProxy.Transforms;
+import { Component, ComponentRef, EventEmitter, HostListener, Input, OnDestroy, Output } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { Subscription } from 'rxjs';
+import { ComponentBase } from 'src/app/core/componentBase';
+import { PopupServiceBase } from './popup-service-base.service';
 
-var builder = WebApplication.CreateBuilder(args);
+@Component({
+  selector: 'pm-component-popup-base',
+  standalone: true,
+  imports: [],
+  templateUrl: './component-popup-base.component.html',
+  styleUrl: './component-popup-base.component.css'
+})
+export class ComponentPopupBaseComponent extends ComponentBase implements OnDestroy {
+  @Input() positionTop?: number = 100;
+  @Input() positionLeft?: number = 100;
+  @Input() title: string = '';
+  @Input() data: any;
 
-//builder.Services.AddSpaYarp();
+  @Output() onCloneItem = new EventEmitter();
 
-// Configurar YARP como proxy inverso
-builder.Services.AddReverseProxy()
-    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
-    .AddTransforms(transformBuilderContext =>
-    {
-        //transformBuilderContext.RequestTransforms.Add(new RequestHeaderValueTransform("Authorization", "Bearer {token}", append: false));
-        transformBuilderContext.AddRequestTransform(async transformContext =>
-        {
-            var token = await transformContext.HttpContext.GetUserAccessTokenAsync();
-            if (token != null && !string.IsNullOrEmpty(token.AccessToken))
-            {
-                transformContext.ProxyRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token.AccessToken);
-            }
-        });
-    });
+  protected isVisible: boolean = true;
 
-// Configurar Duende BFF con sesiones de servidor
-builder.Services.AddBff(o => o.ManagementBasePath = "/bffApi")
-    .AddServerSideSessions()
-    .AddRemoteApis();
+  protected childComponentRef!: ComponentRef<any>;
+  protected isDragging = false;
+  protected startX = 0;
+  protected startY = 0;
 
-var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>();
+  subConfirmDialog: Subscription | undefined;
 
-if (allowedOrigins != null)
-{
-    builder.Services.AddCors(options =>
-    {
-        options.AddPolicy("AllowAngular",
-            policy =>
-            {
-                policy.WithOrigins(allowedOrigins)
-                .AllowAnyHeader()
-                .AllowAnyMethod()
-                .AllowCredentials();
-            });
-    });
+  constructor(
+    dialog: MatDialog,
+    popupService: PopupServiceBase,
+  ) {
+    super(dialog);
+  }
+
+  protected startDragging(event: MouseEvent): void {
+    this.isDragging = true;
+    this.startX = event.clientX - this.positionLeft!;
+    this.startY = event.clientY - this.positionTop!;
+
+    // Avoid to select the text while you drag
+    event.preventDefault();
+  }
+
+  @HostListener('document:mousemove', ['$event'])
+  onDragging(event: MouseEvent): void {
+    if (!this.isDragging) return;
+
+    this.positionLeft = event.clientX - this.startX;
+    this.positionTop = event.clientY - this.startY;
+  }
+
+  protected stopDragging(): void {
+    this.isDragging = false;
+  }
+
+  closePopup(): void {
+    this.popupService.closePopup();
+    this.isVisible = false;
+  }
+
+  ngOnDestroy(): void {
+    this.childComponentRef?.destroy();
+
+    if (this.subConfirmDialog)
+      this.subConfirmDialog.unsubscribe();
+  }
 }
 
 
+Por qué me da este error?
 
-//Configurar autenticación con Cookies + OpenID Connect
-var securitySettings = builder.Configuration.GetSection("SecuritySettings").Get<SecuritySettings>();
-
-if (securitySettings != null)
-{
-    builder.Services.AddAuthentication(o =>
-    {
-        o.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
-        o.DefaultChallengeScheme = OpenIdConnectDefaults.AuthenticationScheme;
-    })
-    .AddCookie(o =>
-    {
-        o.Cookie.Name = "__Host-spa";
-        o.Cookie.SameSite = SameSiteMode.Strict;
-        o.Events.OnRedirectToLogin = (context) =>
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            return Task.CompletedTask;
-        };
-    })
-    .AddOpenIdConnect(options =>
-    {
-        options.Authority = securitySettings.Uri; // Servidor de autenticación
-        options.ClientId = securitySettings.ClientId;
-        options.ClientSecret = securitySettings.ClientSecret;
-        options.ResponseType = "code";
-        options.Scope.Add("ALDUser");
-        options.SaveTokens = true;
-        //options.CallbackPath = "/signin-oidc";
-        options.RequireHttpsMetadata = false;
-
-        options.Events.OnRedirectToIdentityProvider = context =>
-        {
-            Console.WriteLine($"Intentando autenticar con redirectUri: {context.ProtocolMessage.RedirectUri}");
-            return Task.CompletedTask;
-        };
-    });
-}
-
-
-var app = builder.Build();
-
-app.UseCors("AllowAngular");
-
-// Middleware de autenticación
-app.UseAuthentication();
-app.UseBff();
-app.UseAuthorization();
-
-// Habilitar gestión de sesión de usuario en el BFF
-app.MapBffManagementEndpoints();
-
-
-//Endpoints de logado
-app.MapGet("bff/login", async (HttpContext context) =>
-{
-    if (!context.User.Identity?.IsAuthenticated ?? false)
-    {
-        await context.ChallengeAsync(OpenIdConnectDefaults.AuthenticationScheme);
-    }
-    else
-    {
-        context.Response.Redirect("/");
-    }
-});
-
-app.MapPost("bff/logout", async (HttpContext context) =>
-{
-    await context.SignOutAsync();
-    context.Response.Redirect("/");
-});
-
-app.MapReverseProxy();
-
-//Redirige a la api protegida
-app.MapRemoteBffApiEndpoint("/bffApi", "http://localhost:8190/")
-    .RequireAccessToken();
-
-// Configurar YARP para redirigir llamadas a la API
-//app.UseRouting();
-
-
-// Activar YARP como proxy inverso
-app.UseSpaYarp();
-
-app.Run();
+Property 'popupService' does not exist on type 'ComponentPopupBaseComponent'.ts(2339)
