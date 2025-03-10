@@ -1,75 +1,91 @@
-import { Component, ComponentRef, EventEmitter, HostListener, Input, OnDestroy, Output } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
-import { Subscription } from 'rxjs';
-import { ComponentBase } from 'src/app/core/componentBase';
-import { PopupServiceBase } from './popup-service-base.service';
+Tengo esta clase base:
 
-@Component({
-  selector: 'pm-component-popup-base',
-  standalone: true,
-  imports: [],
-  templateUrl: './component-popup-base.component.html',
-  styleUrl: './component-popup-base.component.css'
+import { Injectable, ComponentRef, ComponentFactoryResolver, ApplicationRef, Injector } from '@angular/core';
+import { Observable, of, Subject } from 'rxjs';
+
+@Injectable({
+  providedIn: 'root',
 })
-export class ComponentPopupBaseComponent extends ComponentBase implements OnDestroy {
-  @Input() positionTop?: number = 100;
-  @Input() positionLeft?: number = 100;
-  @Input() title: string = '';
-  @Input() data: any;
+export abstract class PopupServiceBase {
+  protected popupControl?: ComponentRef<any>;
+  protected isPopupOpen: boolean = false;
 
-  @Output() onCloneItem = new EventEmitter();
-
-  protected isVisible: boolean = true;
-
-  protected childComponentRef!: ComponentRef<any>;
-  protected isDragging = false;
-  protected startX = 0;
-  protected startY = 0;
-
-  subConfirmDialog: Subscription | undefined;
+  protected currentPopupSubject?: Subject<any>;
 
   constructor(
-    dialog: MatDialog,
-    popupService: PopupServiceBase,
-  ) {
-    super(dialog);
-  }
+    private appRef: ApplicationRef,
+  ) { }
 
-  protected startDragging(event: MouseEvent): void {
-    this.isDragging = true;
-    this.startX = event.clientX - this.positionLeft!;
-    this.startY = event.clientY - this.positionTop!;
-
-    // Avoid to select the text while you drag
-    event.preventDefault();
-  }
-
-  @HostListener('document:mousemove', ['$event'])
-  onDragging(event: MouseEvent): void {
-    if (!this.isDragging) return;
-
-    this.positionLeft = event.clientX - this.startX;
-    this.positionTop = event.clientY - this.startY;
-  }
-
-  protected stopDragging(): void {
-    this.isDragging = false;
-  }
+  protected abstract openPopup(title: string, data?: any, positionTop?: number, positionLeft?: number): Observable<any>;
 
   closePopup(): void {
-    this.popupService.closePopup();
-    this.isVisible = false;
-  }
+    if (this.popupControl){
+      this.appRef.detachView(this.popupControl.hostView);
+      this.popupControl.destroy();
+    }
 
-  ngOnDestroy(): void {
-    this.childComponentRef?.destroy();
-
-    if (this.subConfirmDialog)
-      this.subConfirmDialog.unsubscribe();
+    this.isPopupOpen = false;
   }
 }
 
 
-Por qué me da este error?
+Y esta que hereda de ella:
 
-Property 'popupService' does not exist on type 'ComponentPopupBaseComponent'.ts(2339)
+import { Injectable, ComponentRef, ComponentFactoryResolver, ApplicationRef, Injector } from '@angular/core';
+import { Observable, of, Subject } from 'rxjs';
+import { PopupGlobalInfoMetadataComponent } from './popup-global-info-metadata.component';
+import { PopupServiceBase } from 'src/app/campaign-modification/controls/component-popup-base/popup-service-base.service';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class PopupService extends PopupServiceBase {
+
+  constructor(
+    private resolver: ComponentFactoryResolver,
+    private override appRef: ApplicationRef,
+    private injector: Injector
+  ) { 
+    super(appRef);
+  }
+
+  openPopup(title: string, data?: any, positionTop?: number, positionLeft?: number): Observable<any> {
+    if (this.isPopupOpen) return of(null);
+
+    const factory = this.resolver.resolveComponentFactory(PopupGlobalInfoMetadataComponent);
+    this.popupControl = factory.create(this.injector);
+
+    this.popupControl.instance.title = title;
+    this.popupControl.instance.data = data;
+    this.popupControl.instance.positionTop = positionTop;
+    this.popupControl.instance.positionLeft = positionLeft;
+
+    this.currentPopupSubject = new Subject<any>();
+
+    this.popupControl.instance.onCloneItem.subscribe((cloneData: any)=> {
+      this.currentPopupSubject?.next(cloneData);
+    });
+
+    this.appRef.attachView(this.popupControl.hostView);
+    document.body.appendChild(this.popupControl.location.nativeElement);
+
+    this.isPopupOpen = true;
+
+    return this.currentPopupSubject?.asObservable();
+  }
+
+  // closePopup(): void {
+  //   if (this.popupControl){
+  //     this.appRef.detachView(this.popupControl.hostView);
+  //     this.popupControl.destroy();
+  //   }
+
+  //   this.isPopupOpen = false;
+  // }
+}
+
+
+pero en PopupService me da este error:
+
+Class 'PopupService' incorrectly extends base class 'PopupServiceBase'.
+  Types have separate declarations of a private property 'appRef'.ts(2415)
