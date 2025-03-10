@@ -1,24 +1,12 @@
-"ReverseProxy": {
-  "Routes": {
-    "bffApi": {
-      "ClusterId": "apiCluster",
-      "Match": {
-        "Path": "bffApi/{**catch-all}"
-      },
-      "Transforms": [
-        { "PathRemovePrefix": "/bffApi" },
-        { "ResponseHeader", "Append", "Access-Control-Allow-Origin", "http://localhost:4200" },
-        { "ResponseHeader", "Append", "Access-Control-Allow-Credentials", "true" }
-      ]
+app.MapGet("/bff/getClaims", async (HttpContext context) =>
+{
+    if (!context.User.Identity?.IsAuthenticated ?? false)
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        await context.Response.WriteAsync("Usuario no autenticado");
+        return;
     }
-  },
-  "Clusters": {
-    "apiCluster": {
-      "Destinations": {
-        "api": {
-          "Address": "http://localhost:8190/"
-        }
-      }
-    }
-  }
-}
+
+    var claims = context.User.Claims.Select(c => new { c.Type, c.Value }).ToList();
+    await context.Response.WriteAsJsonAsync(claims);
+});
