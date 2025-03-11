@@ -1,11 +1,12 @@
-		[Authorize]
-		[HttpPost("logout")]
-		public async Task<IActionResult> Logout()
-		{
-			//Clear the session and cookies
-			await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    loadClaims() {
+        this.http.get<Claim[]>(`${environment.bff}auth/claims`, { withCredentials: true }).subscribe(data => {
+            this.claims = data;
+        });
+    }
 
-			//Redirect to the identity provider's logout endpoint
-			var logoutUrl = $"https://login.microsoftonline.com/{_configuration["AzureAd:TenantId"]}/oauth2/v2.0/logout?post_logout_redirect_uri=http://localhost:4200";
-			return Ok(new { logoutUrl });
-		}	
+
+this.authBffService.loadClaims();
+    if (!this.authBffService.isAuthenticated())
+    {
+      this.login();
+    }
