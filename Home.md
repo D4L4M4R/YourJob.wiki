@@ -1,12 +1,12 @@
-    loadClaims() {
-        this.http.get<Claim[]>(`${environment.bff}auth/claims`, { withCredentials: true }).subscribe(data => {
-            this.claims = data;
-        });
-    }
+loadClaims(): Observable<Claim[]> {
+  return this.http.get<Claim[]>(`${environment.bff}auth/claims`, { withCredentials: true }).pipe(
+    tap(data => this.claims = data) // Guarda los claims cuando la respuesta llega
+  );
+}
 
 
-this.authBffService.loadClaims();
-    if (!this.authBffService.isAuthenticated())
-    {
+this.authBffService.loadClaims().subscribe(() => {
+    if (!this.authBffService.isAuthenticated()) {
       this.login();
     }
+  });
