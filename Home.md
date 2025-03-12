@@ -1,67 +1,61 @@
-Tengo este método en el BFF que me devuelve bien los claims:
-
 app.MapGet("auth/claims", [Authorize] async (HttpContext context) =>
 {
-  if (!context.User.Identity?.IsAuthenticated ?? false)
-  {
-    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-    await context.Response.WriteAsync("Usuario no autenticado");
-    return;
-  }
+    if (!context.User.Identity?.IsAuthenticated ?? false)
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        await context.Response.WriteAsync("Usuario no autenticado");
+        return;
+    }
 
-  var claims = context.User.Claims.Select(c => new { c.Type, c.Value }).ToList();
-  await context.Response.WriteAsJsonAsync(claims);
+    // Extraer claims
+    var claimsDictionary = context.User.Claims.ToDictionary(c => c.Type, c => c.Value);
+
+    // Extraer roles (los roles pueden venir en múltiples claims con el mismo type)
+    var roles = context.User.Claims
+        .Where(c => c.Type == "http://schemas.microsoft.com/ws/2008/06/identity/claims/role")
+        .Select(c => c.Value)
+        .ToList();
+
+    // Construir la estructura de respuesta similar a MSAL
+    var response = new
+    {
+        authorityType = "MSSTS",
+        environment = "login.windows.net",
+        homeAccountId = claimsDictionary.GetValueOrDefault("http://schemas.microsoft.com/identity/claims/objectidentifier"),
+        idToken = "", // Puedes agregarlo si lo tienes disponible
+        idTokenClaims = new
+        {
+            aio = claimsDictionary.GetValueOrDefault("aio"),
+            aud = claimsDictionary.GetValueOrDefault("aud"),
+            ctry = claimsDictionary.GetValueOrDefault("ctry"),
+            email = claimsDictionary.GetValueOrDefault("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"),
+            exp = claimsDictionary.GetValueOrDefault("exp"),
+            iat = claimsDictionary.GetValueOrDefault("iat"),
+            iss = claimsDictionary.GetValueOrDefault("iss"),
+            name = claimsDictionary.GetValueOrDefault("name"),
+            nbf = claimsDictionary.GetValueOrDefault("nbf"),
+            nonce = claimsDictionary.GetValueOrDefault("nonce"),
+            oid = claimsDictionary.GetValueOrDefault("http://schemas.microsoft.com/identity/claims/objectidentifier"),
+            preferred_username = claimsDictionary.GetValueOrDefault("preferred_username"),
+            rh = claimsDictionary.GetValueOrDefault("rh"),
+            roles = roles, // Array de roles
+            sid = claimsDictionary.GetValueOrDefault("sid"),
+            sub = claimsDictionary.GetValueOrDefault("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier"),
+            tenantId = claimsDictionary.GetValueOrDefault("http://schemas.microsoft.com/identity/claims/tenantid"),
+            uti = claimsDictionary.GetValueOrDefault("uti"),
+            utid = claimsDictionary.GetValueOrDefault("utid"),
+            uid = claimsDictionary.GetValueOrDefault("uid"),
+        },
+        localAccountId = claimsDictionary.GetValueOrDefault("uid"),
+        name = claimsDictionary.GetValueOrDefault("name"),
+        nativeAccountId = claimsDictionary.GetValueOrDefault("nativeAccountId"),
+        tenantId = claimsDictionary.GetValueOrDefault("http://schemas.microsoft.com/identity/claims/tenantid"),
+        tenantProfiles = new Dictionary<string, object>
+        {
+            { claimsDictionary.GetValueOrDefault("http://schemas.microsoft.com/identity/claims/tenantid"), new { tenantId = claimsDictionary.GetValueOrDefault("http://schemas.microsoft.com/identity/claims/tenantid") } }
+        },
+        username = claimsDictionary.GetValueOrDefault("preferred_username")
+    };
+
+    await context.Response.WriteAsJsonAsync(response);
 });
-
-El formato en el que los recibo es algo así:
-
-0: {type: 'aio', value: }
-1: {type: 'ctry', value: }
-2: {type: 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress', value: }
-3: {type: 'name', value: }
-4: {type: 'http://schemas.microsoft.com/identity/claims/objectidentifier', value: }
-5: {type: 'preferred_username', value: }
-6: {type: 'rh', value: }
-7: {type: 'http://schemas.microsoft.com/ws/2008/06/identity/claims/role', value: }
-8: {type: 'sid', value: }
-9: {type: 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier', value: }
-10: {type: 'http://schemas.microsoft.com/identity/claims/tenantid', value: }
-11: {type: 'uti', value: }
-12: {type: 'utid', value: }
-13: {type: 'uid', value: }
-
-
-Cuando llamaba a la librería de Msal desde Angular obtenía los claims y los roles con este formato:
-
-authorityType = 'MSSTS'
-environment = 'login.windows.net'
-homeAccountId = 
-idToken = 
-idTokenClaims = {
-	aio = 
-	aud = 
-	ctry = 'ES'
-	email = 
-	exp = 
-	iat = 
-	iss = 
-	name = 
-	nbf = 
-	nonce = 
-	oid = 
-	preferred_username = 
-	rh = 
-	roles = {
-		0 = 'GlobalAdmin'
-	}
-}
-localAccountId = 
-name = 
-nativeAccountId = 
-tenantId = 
-tenantProfiles = {
-	size: 1, 757bdf2a-9…554650622 => {tenantId: '…', …}}
-username = 
-
-
-Cómo puedo mapear del BFF los datos para mapearlos como lo hacía antes desde Angular llamando a Msal? Necesitaré los roles también
