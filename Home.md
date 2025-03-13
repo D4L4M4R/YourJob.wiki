@@ -1,6 +1,25 @@
-This async method lacks 'await' operators and will run synchronously. Consider using the 'await' operator to await non-blocking API calls, or 'await Task.Run(...)' to do CPU-bound work on a background thread.	BffProject.Api	C:\Projects\BFF\POC\Omega-BFF-Console\BffProject.Api\AuthEndpoints.cs	24	
+ngOnInit() {
+    this.menu = this.initializeMenu();
 
+    this.authBffService.isUserAuthenticated().subscribe(isAuthenticated => {
+        if (isAuthenticated) {
+            // Si el usuario está autenticado, carga los claims
+            this.authBffService.loadClaims().subscribe({
+                next: () => {
+                    if (!this.authBffService.isAuthenticated()) {
+                        this.login();
+                    }
+                    this.setLoginDisplay();
+                },
+                error: () => {
+                    this.login();
+                }
+            });
+        } else {
+            // Si no está autenticado, lo redirigimos al login
+            this.login();
+        }
+    });
 
-
-
-
+    this.isIframe = window !== window.parent && !window.opener;
+}
