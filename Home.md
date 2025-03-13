@@ -1,20 +1,6 @@
-app.MapGet("auth/check", async (HttpContext context) =>
-{
-    if (!context.User.Identity?.IsAuthenticated ?? false)
-    {
-        context.Response.StatusCode = StatusCodes.Status204NoContent;
-        return;
-    }
-
-    context.Response.StatusCode = StatusCodes.Status200OK;
-});
+This async method lacks 'await' operators and will run synchronously. Consider using the 'await' operator to await non-blocking API calls, or 'await Task.Run(...)' to do CPU-bound work on a background thread.	BffProject.Api	C:\Projects\BFF\POC\Omega-BFF-Console\BffProject.Api\AuthEndpoints.cs	24	
 
 
 
 
-isUserAuthenticated(): Observable<boolean> {
-    return this.http.get(`${environment.bff}auth/check`, { withCredentials: true, observe: 'response' }).pipe(
-        map(response => response.status === 200),
-        catchError(() => of(false))
-    );
-}
+
