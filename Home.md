@@ -1,23 +1,20 @@
-ngOnInit() {
-    this.menu = this.initializeMenu();
-
-    if (this.authBffService.hasSessionCookie()) {
-        // Si hay sesión, obtener los claims
-        this.authBffService.loadClaims().subscribe({
-            next: () => {
-                if (!this.authBffService.isAuthenticated()) {
-                    this.login();
-                }
-                this.setLoginDisplay();
-            },
-            error: () => {
-                this.login();
-            }
-        });
-    } else {
-        // Si no hay sesión, ir directamente a login
-        this.login();
+app.MapGet("auth/check", async (HttpContext context) =>
+{
+    if (!context.User.Identity?.IsAuthenticated ?? false)
+    {
+        context.Response.StatusCode = StatusCodes.Status204NoContent;
+        return;
     }
 
-    this.isIframe = window !== window.parent && !window.opener;
+    context.Response.StatusCode = StatusCodes.Status200OK;
+});
+
+
+
+
+isUserAuthenticated(): Observable<boolean> {
+    return this.http.get(`${environment.bff}auth/check`, { withCredentials: true, observe: 'response' }).pipe(
+        map(response => response.status === 200),
+        catchError(() => of(false))
+    );
 }
