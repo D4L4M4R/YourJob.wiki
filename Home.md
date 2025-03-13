@@ -1,25 +1,29 @@
-ngOnInit() {
-    this.menu = this.initializeMenu();
+Tampoco me gusta esta solución. He cambiado la llamada loadClaims y la he dejado así:
 
-    this.authBffService.isUserAuthenticated().subscribe(isAuthenticated => {
-        if (isAuthenticated) {
-            // Si el usuario está autenticado, carga los claims
-            this.authBffService.loadClaims().subscribe({
-                next: () => {
-                    if (!this.authBffService.isAuthenticated()) {
-                        this.login();
-                    }
-                    this.setLoginDisplay();
-                },
-                error: () => {
-                    this.login();
-                }
-            });
-        } else {
-            // Si no está autenticado, lo redirigimos al login
-            this.login();
+    loadClaims(): Observable<ClaimsModel | undefined> {
+        return this.http.get<ClaimsModel>(`${environment.bff}auth/claims`, { withCredentials: true }).pipe(
+            tap(data => {
+                this.claims = data;
+            }),
+            catchError(() => of(undefined))
+        );
+    }
+
+
+
+Ahora necesito adaptar esto:
+
+    this.authBffService.loadClaims().subscribe({
+      next: () => {
+        if (!this.authBffService.isAuthenticated()) {
+          this.login();
         }
+
+        this.setLoginDisplay();
+      },
+      error: () => {
+        this.login();
+      }
     });
 
-    this.isIframe = window !== window.parent && !window.opener;
-}
+Para que si la respuesta es undefined o da error, llame a login y sino a setLoginDisplay
