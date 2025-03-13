@@ -1,19 +1,19 @@
-import { Injectable } from '@angular/core';
-import { HttpInterceptor, HttpRequest, HttpHandler, HttpEvent } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { NgModule } from '@angular/core';
+import { BrowserModule } from '@angular/platform-browser';
+import { HttpClientModule, HTTP_INTERCEPTORS } from '@angular/common/http';
+import { AppComponent } from './app.component';
+import { HttpCredentialsInterceptor } from './interceptors/http-credentials.interceptor'; // Importa el interceptor
 
-@Injectable()
-export class HttpCredentialsInterceptor implements HttpInterceptor {
-  intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
-    
-    // Verifica si ya tiene withCredentials
-    if (!req.withCredentials) {
-      // Clona la petición y añade withCredentials: true
-      req = req.clone({
-        withCredentials: true
-      });
+@NgModule({
+  declarations: [AppComponent],
+  imports: [BrowserModule, HttpClientModule],
+  providers: [
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: HttpCredentialsInterceptor,
+      multi: true
     }
-
-    return next.handle(req);
-  }
-}
+  ],
+  bootstrap: [AppComponent]
+})
+export class AppModule { }
