@@ -1,1 +1,22 @@
-[Azure-Devops-Tags.md](https://github.com/user-attachments/files/19231998/Azure-Devops-Tags.md)
+  updateCountryDelegation(value: CountryDelegation): Observable<CountryDelegation | EntityTrackerError> {
+    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
+    let countryCode = value.countrySource;
+    let id = value.id;
+    const url = `${environment.omegaConsoleAPIUrl}${this.urlOwners}${countryCode}${this.urlCD}/${id}`;
+    return this.http.put<CountryDelegation>(url, value, { headers })
+    .pipe(
+      catchError(err => this.handleHttpError(err))
+    )
+  }
+
+
+[HttpPut("Owners/{countryCode}/CountryDelegations/{id}")]
+[Produces("application/json")]
+[ProducesResponseType(400)] 
+[ProducesResponseType(404)] 
+[ProducesResponseType(409)] 
+[ProducesResponseType(500)] 
+[ProducesResponseType(201)]
+[ProducesResponseType(204)]
+[Authorize(Policy = "Console")]
+public async Task<IActionResult> PutCountryDelegation([FromRoute][Required] string countryCode, [FromRoute][Required] int? id, [FromBody] CountryDelegation countryDelegation)
