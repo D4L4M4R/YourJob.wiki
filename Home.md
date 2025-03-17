@@ -1,3 +1,16 @@
+Esta es la llamada al servicio:
+
+        newCountryDelegation.countrySource = this.countryDelegation!.countrySource;
+        newCountryDelegation.id = this.countryDelegation!.id;
+        this.updateSub = this.service.updateCountryDelegation(newCountryDelegation).subscribe(
+          {
+            next : (data : CountryDelegation | EntityTrackerError) => this.onSaveComplete(<CountryDelegation>data),
+            error : (error : EntityTrackerError) => this.onSaveError(error)
+          }
+        );
+      }
+
+
   updateCountryDelegation(value: CountryDelegation): Observable<CountryDelegation | EntityTrackerError> {
     const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
     let countryCode = value.countrySource;
