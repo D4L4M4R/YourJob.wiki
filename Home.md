@@ -1,3 +1,5 @@
+let newCountryDelegation = this.mapCountryDelegation(this.countryDelegationForm);
+
 Esta es la llamada al servicio:
 
         newCountryDelegation.countrySource = this.countryDelegation!.countrySource;
