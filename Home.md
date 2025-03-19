@@ -1,3 +1,10 @@
+.duplicate {
+    background-color: #fff3cd; /* Color amarillo claro para resaltar */
+    border: 1px solid #ffa726; /* Borde naranja */
+}
+
+
+
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
 export function uniqueNameValidator(fields: string[]): ValidatorFn {
