@@ -2,23 +2,28 @@ validateUniqueNames(): void {
   const parentFormArray = this.formGroup.parent as FormArray;
 
   if (parentFormArray) {
-    const nameValues = parentFormArray.controls.map(group => group.get('name')?.value);
-    const duplicates = nameValues.filter((name, index) => name && nameValues.indexOf(name) !== index);
+    // Obtener los nombres de los campos a validar (según el validador único)
+    const fields = ['name', 'uniqueId', 'parentUniqueId']; // <- Asegúrate de que estos sean los campos usados en uniqueNameValidator
 
-    parentFormArray.controls.forEach(group => {
-      const nameControl = group.get('name');
+    fields.forEach(field => {
+      // Obtener todos los valores actuales en el formulario
+      const fieldValues = parentFormArray.controls.map(group => group.get(field)?.value);
+      const duplicates = fieldValues.filter((value, index) => value && fieldValues.indexOf(value) !== index);
 
-      if (nameControl) {
-        // Si el valor está en la lista de duplicados, marcarlo con error
-        if (duplicates.includes(nameControl.value)) {
-          nameControl.setErrors({ duplicate: true });
-        } else {
-          // Si ya no está duplicado, eliminar el error de 'duplicate'
-          if (nameControl.hasError('duplicate')) {
-            nameControl.setErrors(null);
+      // Recorrer cada control y asignar/quitar errores
+      parentFormArray.controls.forEach(group => {
+        const control = group.get(field);
+
+        if (control) {
+          if (duplicates.includes(control.value)) {
+            control.setErrors({ duplicate: true }); // Marcar error si es duplicado
+          } else {
+            if (control.hasError('duplicate')) {
+              control.setErrors(null); // Limpiar error si ya no es duplicado
+            }
           }
         }
-      }
+      });
     });
   }
 }
