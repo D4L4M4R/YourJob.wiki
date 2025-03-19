@@ -1,15 +1,3 @@
-removeOption(index: number): void {
-  this.onOptionDeleted.next(index);
-
-  // Espera un pequeño tiempo para asegurarse de que el formulario se actualiza antes de validar
-  setTimeout(() => {
-    this.validateUniqueNames();
-  });
-}
-
-/**
- * Método para validar y limpiar la marca de duplicados cuando es necesario
- */
 validateUniqueNames(): void {
   const parentFormArray = this.formGroup.parent as FormArray;
 
