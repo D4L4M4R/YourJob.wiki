@@ -1,3 +1,5 @@
+A class member cannot have the 'const' keyword.ts(1248)
+
 const CLAIMS_KEY = "userClaims";
 const CLAIMS_EXPIRATION_MINUTES = 30; // Expiración en minutos
 
