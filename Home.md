@@ -1,25 +1,17 @@
-Lo he puesto así según tus indicaciones:
+  onCallAPI() {
+    let warning: string = "";
+    if (!this.correctCampaignStatus) {
+      warning = "WARNING:the campaign has no the correct status";
+    }
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '400px',
+      data: { title: 'Confirm', message: "Are you sure to send the changes to the API?", warning: warning }
+    });
+    var sub2 = dialogRef.afterClosed().subscribe(result => {
+      if (result) {
+        this.campaignModificationFormStatusService.sendAPI();
+      }
+    });
+  }
 
-            <div class="nav-buttons"
-                 *ngIf="marketplaceId && !mainForm.disabled">
-                <a (click)="onSubmit()"
-                   title="Persist"
-                   class="btn btn-info btn-sm float-right report-button"><i class="float-left bi bi-send"></i>&nbsp;
-                    <span class="float-left d-none d-lg-block d-xl-block">
-                        &nbsp;
-                        <ng-container *ngIf="draft; else noDraftText">
-                            Save customization for {{marketplaceId}}
-                        </ng-container>
-                        <ng-container #noDraftText>
-                            Send Changes to {{marketplaceId}}
-                        </ng-container>
-                    </span>
-                </a>
-            </div>
-
-Pero me da este error:
-
-ERROR
-src/app/images-modification/per-channel/marketplace-images/marketplace-images.component.html:32:53 - error TS2322: Type 'HTMLElement' is not assignable to type 'TemplateRef<NgIfContext<boolean>>'.
-
-32                         <ng-container *ngIf="draft; else noDraftText">
+this.campaignDetail.draft
