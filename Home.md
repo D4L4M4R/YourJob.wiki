@@ -1,146 +1,100 @@
-import { Component, OnInit } from "@angular/core";
-import { Subject, Subscription } from "rxjs";
-import { ProfileType } from "./core/profile";
-import { PolicyTypes } from "./core/common";
-import { Menu, Option, OptionMenu } from "./shared/menu-option/option";
-import { ActivatedRoute, Router } from "@angular/router";
-import { LoaderService } from "./loader/loader.service";
-import { AuthService } from "./core/auth.service";
+import { AfterViewInit, Component, OnDestroy, OnInit } from '@angular/core';
+import { LogHome } from './log';
+import { AuthService } from "src/app/core/auth.service";
+import { PolicyTypes } from 'src/app/core/common';
+import { Observable, Subscription } from 'rxjs';
+import { HomeLogsService } from './home-logs.service';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
+import { ComponentBase } from 'src/app/core/componentBase';
+import { MatDialog } from '@angular/material/dialog';
+import { DatePipe } from '@angular/common';
+import { ConfirmDialogComponent } from 'src/app/shared/confirm-dialog/confirm-dialog.component';
 
 @Component({
-  selector: 'pm-root',
-  templateUrl: './app.component.html',
-  styleUrls: ['./app.component.css']
+  selector: 'pm-home-logs',
+  templateUrl: './home-logs.component.html'
 })
+export class HomeLogsComponent extends ComponentBase implements OnInit, OnDestroy, AfterViewInit {
 
-export class AppComponent implements OnInit {
-  menu!: Menu;
-  subPrevUrl: Subscription | undefined;
-  pageTitle = 'Omega Angular Console';
-  profileType: ProfileType | undefined;
-  // isLoggedIn = false;
-  isIframe = false;
-  loginDisplay = false;
-  private readonly _destroying$ = new Subject<void>();
-  routeSubscription: Subscription | undefined;
-  constructor(
-    protected authBffService: AuthService,
-    private router: Router, private route: ActivatedRoute, protected loaderService: LoaderService) {
-
+  sub: Subscription | undefined;
+  sub2: Subscription | undefined;
+  sub3: Subscription | undefined;
+  policyTypesEnum = PolicyTypes;
+  interval: any;
+  constructor(private authService: AuthService, private homeLogsService: HomeLogsService, dialog: MatDialog, public datePipe: DatePipe) {
+    super(dialog);
   }
-  ngOnInit() {
-    this.menu = this.initializeMenu();
-
-    this.authBffService.loadClaims().subscribe({
-      next: (claims) => {
-        if (claims === undefined) {
-          this.login();
+  ngAfterViewInit(): void {
+    this.interval = setInterval(() => {
+      this.homeLogsService.checkLastLog();
+    }, 30000);
+  }
+  logs: LogHome[] | undefined;
+  ngOnInit(): void {
+    this.sub = this.homeLogsService.logsFromHome$.subscribe(
+      {
+        next: (logsData) => {
+          if (logsData.newData) {
+            this.logs = logsData.logs;
+            console.log('New Data!');
+          }
+          else {
+            console.log('No new data');
+          }
+        },
+        error: (err) => {
+          var error = (<EntityTrackerError>err).friendlyMessage ?? 'Some error';
+          console.log(error);
+          return;
         }
-
-        this.setLoginDisplay();
-      },
-      error: () => {
-        this.login();
+      }
+    );
+    this.homeLogsService.checkLastLog();
+  }
+  authorize(policy: PolicyTypes): boolean {
+    return this.authService.authorize(policy);
+  }
+  onDeleteLogs($event: MouseEvent) {   
+    this.sub3 = this.openConfirmDialog().subscribe(result => {
+      if (result === true) {
+        this.sub3 = this.deleteLogs();
       }
     });
-
-    this.isIframe = window !== window.parent && !window.opener; // Remove this line to use Angular Universal
-
-    this.isIframe = window !== window.parent && !window.opener;
   }
+  openConfirmDialog(): Observable<boolean> {
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+      width: '250px',
+      data: { title: 'Confirm', message: 'Confirm the deletion' }
+    });
+    return dialogRef.afterClosed();
 
-  login() {
-    this.authBffService.login();
   }
-
-  logout() {
-    this.authBffService.logout();
-    this.authBffService.resetProfile();
+  deleteLogs() {
+    return this.homeLogsService.deleteLogs().subscribe(
+      {
+        next: (result) => {
+          if (result)
+            this.homeLogsService.checkLastLog();
+        },
+        error: (err) => {
+          var error = (<EntityTrackerError>err).friendlyMessage ?? 'Some error';
+          this.openDialog(error);
+          return;
+        }
+      });
   }
 
   ngOnDestroy(): void {
-    this._destroying$.next(undefined);
-    this._destroying$.complete();
-    if (this.routeSubscription)
-      this.routeSubscription.unsubscribe();
-    if (this.subPrevUrl)
-      this.subPrevUrl.unsubscribe();
-  }
+    if (this.sub)
+      this.sub.unsubscribe();
+    if (this.sub2)
+      this.sub2.unsubscribe();
+    if (this.sub3)
+      this.sub3.unsubscribe();
+    if (this.interval) {
+      clearInterval(this.interval);
+    }
+    this.homeLogsService.currentId = 0;
 
-  isAdmin(): boolean {
-    return this.authBffService.isAdmin();
-  }
-
-  authorize(policy: PolicyTypes): boolean {
-    return this.authBffService.authorize(policy);
-  }
-
-  onLogoClick($event: MouseEvent) {
-    this.router.navigate(['/']);
-  }
-
-  private setLoginDisplay() {
-    this.profileType = {
-      ...this.authBffService.userProfile
-    };
-    this.loginDisplay = this.profileType !== undefined;
-  }
-
-  private initializeMenu(): Menu {
-    let options: OptionMenu[] = [
-      new OptionMenu([
-        new Option("Campaigns Scoreboard", "/scoreboard", PolicyTypes.ALDUser),
-        new Option("Campaigns Searcher", "/campaigns", PolicyTypes.ALDUser),
-        new Option("Car Searcher", "/carSearcher", PolicyTypes.ALDUser),
-        // new Option("Campaign Parents (in progress)","/",PolicyTypes.GlobalAdmin),
-        new Option("Submissions", "/submissions", PolicyTypes.GlobalAdmin),
-        new Option("Flat Files", "/flatFiles", PolicyTypes.GlobalAdmin),
-        new Option("Flex Batch Service ", "/flexBatch", PolicyTypes.ALDFlex),
-        new Option("Orders Searcher", "/orders", PolicyTypes.ALDUser, true),
-        new Option("Orders Summary", "/orders/summary", PolicyTypes.ALDUser),
-        new Option("Orders Cancellations Summary", "/orders/cancellationsSummary", PolicyTypes.ALDUser),
-        new Option("Reservations", "/reservations", PolicyTypes.ALDUser, true),
-        new Option("Bulk Jobs", "/searchBulkjobs", PolicyTypes.SpecialOffersManagement, true),
-        new Option("Create Job", "/bulkjobs", PolicyTypes.SpecialOffersManagement, true),
-        new Option("Advantage Codes Management", "/specialOffersWizard", PolicyTypes.SpecialOffersManagement, true),
-        new Option("Advantage Codes Searcher", "/advantageCodesSearcher", PolicyTypes.SpecialOffersManagement),
-        new Option("Advantage Codes", "/advantageCodes", PolicyTypes.SpecialOffersManagement),
-      ],
-        "Campaigns", [PolicyTypes.ALDUser, PolicyTypes.ALDFlex]),
-      new OptionMenu([
-        // new Option("Report Customer service (in progress)", "/", PolicyTypes.ALDUser),
-        new Option("Stock Report", "/stockReport", PolicyTypes.ALDUser)],
-        "Reports", [PolicyTypes.ALDUser, PolicyTypes.ALDFlex]),
-
-      new OptionMenu([
-        new Option("Owners", "/owners"),
-        new Option("Marketplace Delegations", "/marketplaceDelegations")],
-        "Owners", [PolicyTypes.GlobalAdmin]),
-
-      // new OptionMenu([
-      //   new Option("Transactions (in progress)","/"),
-      //   new Option("Billings (in progress)","/")],
-      //   "AmazonPay",[PolicyTypes.GlobalAdmin]),
-
-      new OptionMenu([
-        new Option("Emails", "/emails", PolicyTypes.GlobalAdmin),
-        new Option("Service Bus Messages", "/busMessages", PolicyTypes.GlobalAdmin),
-        new Option("Landing FAQs", "/landingFaqs", PolicyTypes.GlobalAdmin),
-        new Option("Landing Resources", "/resources", PolicyTypes.GlobalAdmin),
-        new Option("Master Data Management", "/masterDataManagement", PolicyTypes.ALDMasterData),
-        new Option("Logs Omega", "/logs", PolicyTypes.GlobalAdmin),
-        // new Option("Logs Reservation Function (in progress)","/",PolicyTypes.GlobalAdmin),
-        new Option("Logs Errors", "/logErrors", PolicyTypes.ALDLogger),
-        new Option("Logs Campaign Validation", "/logCampaign", PolicyTypes.Spain_Validations)],
-        "Backlog", [PolicyTypes.ALDLoggerAccess]),
-
-      new OptionMenu([
-        new Option("Partners", "/partners", PolicyTypes.GlobalAdmin),
-        new Option("Partner Creation", "/partners/0/edit", PolicyTypes.GlobalAdmin),
-        new Option("Operation Error", "/operationError")],
-        "Partners", [PolicyTypes.ALDPartnerLogger]),
-    ];
-    return new Menu(options);
   }
 }
-
