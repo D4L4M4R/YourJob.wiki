@@ -1,82 +1,133 @@
-![image](https://github.com/user-attachments/assets/26a9dee4-d18c-47c0-993d-1c74b19129bc)
+private readonly List<CarMarketplaceFieldTypeRestrictionSQL> _carMarketplaceFieldTypeRestriction;
 
-
-using Microsoft.EntityFrameworkCore.Migrations;
-
-#nullable disable
-
-#pragma warning disable CA1814 // Prefer jagged arrays over multidimensional
-
-namespace RepositorySQLServer.Migrations
+public void AddFieldTypeRestriction(string restrictionName, bool required)
 {
-    /// <inheritdoc />
-    public partial class addingFieldTypeRestrictions : Migration
+    if (string.IsNullOrWhiteSpace(restrictionName))
+        throw new ArgumentException($"'{nameof(restrictionName)}' cannot be null or whitespace.", nameof(restrictionName));
+
+}
+
+
+    public class CarMarketplaceFieldTypeRestrictionSQL : BaseEntitySQL
     {
-        /// <inheritdoc />
-        protected override void Up(MigrationBuilder migrationBuilder)
+        public bool Required { get; internal set; }
+
+        /// <summary>
+		/// Email Type Restriction Entity FK
+		/// </summary>		
+		public virtual FieldTypeRestrictionEnum FieldTypeRestriction { get; set; }
+
+        public int MarketplaceDelegationId { get; set; }
+
+        public int FieldTypeRestrictionCode { get; set; }
+
+        internal CarMarketplaceFieldTypeRestrictionSQL()
         {
-            migrationBuilder.CreateTable(
-                name: "FieldTypeRestriction",
-                columns: table => new
-                {
-                    Code = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    Description = table.Column<string>(type: "nvarchar(max)", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_FieldTypeRestriction", x => x.Code);
-                });
 
-            migrationBuilder.CreateTable(
-                name: "CarMarketplaceFieldTypeRestriction",
-                columns: table => new
-                {
-                    MarketplaceDelegationId = table.Column<int>(type: "int", nullable: false),
-                    FieldTypeRestrictionCode = table.Column<int>(type: "int", nullable: false),
-                    Required = table.Column<bool>(type: "bit", nullable: false, defaultValue: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_CarMarketplaceFieldTypeRestriction", x => new { x.MarketplaceDelegationId, x.FieldTypeRestrictionCode });
-                    table.ForeignKey(
-                        name: "FK_CarMarketplaceFieldTypeRestriction_FieldTypeRestriction_FieldTypeRestrictionCode",
-                        column: x => x.FieldTypeRestrictionCode,
-                        principalTable: "FieldTypeRestriction",
-                        principalColumn: "Code",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_CarMarketplaceFieldTypeRestriction_MarketplaceDelegation_MarketplaceDelegationId",
-                        column: x => x.MarketplaceDelegationId,
-                        principalTable: "MarketplaceDelegation",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+        }
+        public CarMarketplaceFieldTypeRestrictionSQL(FieldTypeRestrictionEnum fieldTypeRestriction, bool required)
+        {
+            FieldTypeRestriction = fieldTypeRestriction;
+            Required = required;
+        }
+    }
 
-            migrationBuilder.InsertData(
-                table: "FieldTypeRestriction",
-                columns: new[] { "Code", "Description" },
-                values: new object[,]
-                {
-                    { 1, "Valor1" },
-                    { 2, "Valor2" },
-                    { 3, "Valor3" }
-                });
 
-            migrationBuilder.CreateIndex(
-                name: "IX_CarMarketplaceFieldTypeRestriction_FieldTypeRestrictionCode",
-                table: "CarMarketplaceFieldTypeRestriction",
-                column: "FieldTypeRestrictionCode");
+using System;
+
+namespace Ald.Omega.Dispatcher.Domain.Enums
+{
+    public class FieldTypeRestrictionEnum
+    {
+        public static FieldTypeRestrictionEnum Valor1 = new FieldTypeRestrictionEnum("Valor1", 1);
+        public static FieldTypeRestrictionEnum Valor2 = new FieldTypeRestrictionEnum("Valor2", 2);
+        public static FieldTypeRestrictionEnum Valor3 = new FieldTypeRestrictionEnum("Valor3", 3);
+
+        /// <summary>
+        /// Description of the entity
+        /// </summary>
+        public string Description { get; internal set; }
+        /// <summary>
+        /// Code of the entity
+        /// </summary>
+        public int Code { get; internal set; }
+
+        protected FieldTypeRestrictionEnum()
+        {
         }
 
-        /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder)
+        public FieldTypeRestrictionEnum(string description, int code) : this()
         {
-            migrationBuilder.DropTable(
-                name: "CarMarketplaceFieldTypeRestriction");
+            Description = description;
+            Code = code;
+        }
 
-            migrationBuilder.DropTable(
-                name: "FieldTypeRestriction");
+        /// <summary>
+		/// To create new FieldTypeRestrictionEnum
+		/// </summary>
+		/// <param name="code"></param>
+		/// <returns></returns>
+		public static FieldTypeRestrictionEnum New(int code)
+        {
+            switch (code)
+            {
+                case 1: return Valor1;
+                case 2: return Valor2;
+                case 3: return Valor3;
+                default: throw new NotImplementedException();
+            }
+        }
+
+        public override string ToString()
+        {
+            return Description;
+        }
+        public override bool Equals(object obj)
+        {
+            if (!(obj is FieldTypeRestrictionEnum other))
+                return false;
+
+            if (ReferenceEquals(this, other))
+                return true;
+
+            if (GetRealType() != other.GetRealType())
+                return false;
+
+            if (Code == 0 || other.Code == 0)
+                return false;
+
+            return Code == other.Code;
+        }
+
+        public static bool operator ==(FieldTypeRestrictionEnum a, FieldTypeRestrictionEnum b)
+        {
+            if (a is null && b is null)
+                return true;
+
+            if (a is null || b is null)
+                return false;
+
+            return a.Equals(b);
+        }
+
+        public static bool operator !=(FieldTypeRestrictionEnum a, FieldTypeRestrictionEnum b)
+        {
+            return !(a == b);
+        }
+
+        public override int GetHashCode()
+        {
+            return (GetRealType().ToString() + Code).GetHashCode();
+        }
+
+        private Type GetRealType()
+        {
+            Type type = GetType();
+
+            if (type.ToString().Contains("Castle.Proxies."))
+                return type.BaseType;
+
+            return type;
         }
     }
 }
