@@ -1,85 +1,375 @@
-Tengo en c# lo siguiente:
+Algo en lo que me propones no está bien quiero que lo que te he pedido sea igual que, por ejemplo esto que ya está en producción y funciona.
+Son 3 tablas: CountryDelegationEmail, EmailTemplateConfig y EmailType.
+Desde CountryDelegationEmail hay navegación a EmailTemplateConfig y a EmailType pero no al revés.
+Y en BD queda así:
+
+![image](https://github.com/user-attachments/assets/289443f7-0130-4b60-a7c0-a2866cdfbdb3)
 
 
-namespace RepositorySQLServer
+Estas son las clases que harán referencia a las tablas en BD:
+
+
+public class EmailTemplateConfigSQL : BaseEntitySQL
 {
-    public partial class SQLContext
+	internal EmailTemplateConfigSQL()
 	{
-		class MarketplaceDelegationEntityTypeConfiguration : IEntityTypeConfiguration<MarketplaceDelegationSQL>
+	}
+
+	public EmailTemplateConfigSQL(CountrySQL country, string templateName, int templateId, int code, string toMail = "", string cCMail = "", string cCOMail = "", string toName = "", string blobStorage = "",  string variables = "", string subject = "", bool enable = true) : this()
+	{
+		Country = country;
+		TemplateId = templateId;
+		TemplateName = templateName;
+		ToMail = toMail;
+		CCMail = cCMail;
+		CCOMail = cCOMail;
+		ToName = toName;
+		BlobStorage = blobStorage;
+		Code = code;
+		Variables = variables;
+		Subject = subject;
+		Enable = enable;
+	}
+					
+
+	/// Id of the template in mailjet
+	/// </summary>		
+	public int TemplateId { get; internal set; }
+    /// Name of the template in mailjet
+    /// </summary>		
+    public string TemplateName { get; internal set; }
+    /// <summary>
+    /// To email
+    /// </summary>				
+    public string ToMail { get; internal set; }
+	/// <summary>
+	/// Copy
+	/// </summary>				
+	public string CCMail { get; internal set; }
+	/// <summary>
+	/// Hidden copy
+	/// </summary>				
+	public string CCOMail { get; internal set; }        
+
+    /// <summary>
+    /// To name
+    /// </summary>				
+    public string ToName { get; internal set; }
+	/// <summary>
+	/// Route of the blobstorage if we send attached files
+	/// </summary>				
+	public string BlobStorage { get; internal set; }
+	/// <summary>
+	/// Locale of the template
+	/// </summary>
+	[NotMapped]
+	public string Locale { 
+		get 
+		{ 
+			return Country?.Locale;
+		} 
+	}
+	/// <summary>
+	/// Email type code FK
+	/// </summary>				
+	public int Code { get; internal set; }
+	/// <summary>
+	/// The JSON with variables to substitute into the template
+	/// </summary>
+	public string Variables { get; internal set; }	
+	/// <summary>
+	/// Country Delegation Email entity FK
+	/// </summary>
+	public virtual CountryDelegationEmailSQL CountryDelegationEmail { get; set; }
+	/// <summary>
+	/// Email Type Entity FK
+	/// </summary>		
+	public virtual EmailTypeEnum EmailType { get; set; }
+	/// <summary>
+	/// Country
+	/// </summary>
+	public virtual CountrySQL Country { get; set; }
+
+	/// <summary>
+	/// Subject of the template
+	/// </summary>				
+	public string Subject { get; internal set; }
+
+	/// <summary>
+	/// Set if the template is enabled
+	/// </summary>
+	public bool Enable { get; internal set; }
+
+	/// <summary>
+	/// sets CountryDelegationEmail
+	/// </summary>
+	/// <param name="countryDelegationEmail"></param>
+	public void SetCountryDelegationEmail(CountryDelegationEmailSQL countryDelegationEmail)
+	{
+		CountryDelegationEmail = countryDelegationEmail;
+	}
+
+	/// <summary>
+	/// Update values of template
+	/// </summary>
+	/// <param name="value"></param>
+	/// <param name="code"></param>
+	/// <param name="toMail"></param>
+	/// <param name="ccMail"></param>
+	/// <param name="ccoMail"></param>
+	/// <param name="toName"></param>
+	/// <param name="blobStorage"></param>
+	/// <param name="variables"></param>
+	/// <param name="subject"></param>
+	/// <param name="enable"></param>
+    public void SetValues(int templateId, string templateName, int code, string toMail, string cCMail, string cCOMail, string toName, string blobStorage, string variables, string subject, bool enable)
+    {
+		TemplateId = templateId;
+		TemplateName = templateName;
+		ToMail = toMail;
+		CCMail = cCMail;
+		CCOMail = cCOMail;
+		ToName = toName;
+		BlobStorage = blobStorage;
+		Code = code;
+		Variables = variables;
+		Subject = subject;
+		Enable = enable;
+	}
+}
+
+
+namespace Ald.Omega.Dispatcher.Domain
+{
+    /// <summary>
+    /// Country delegation Email TAble
+    /// </summary>	
+    public class CountryDelegationEmailSQL: IEncryptationOnlyDecrypt
+	{
+		private CountryDelegationEmailSQL()
 		{
-			public void Configure(EntityTypeBuilder<MarketplaceDelegationSQL> builder)
+			_emailTemplateConfig = new List<EmailTemplateConfigSQL>();
+		}
+
+		public CountryDelegationEmailSQL(string mailFrom, string mailApiKey, string apiSecret, string countryContact = "", List<EmailTemplateConfigSQL> emailTemplateConfigSQLs =null) : this()
+		{
+			if (apiSecret == null)
 			{
-				builder.ToTable("MarketplaceDelegation");
-				builder.HasKey(o => o.Id);
-
-				builder.Property(b => b.Name).IsRequired();
-				builder.Property(b => b.ApiUrl).IsRequired();					
-                builder.Property(b => b.LogoUrl).IsRequired()
-					.HasDefaultValue("https://www.aldautomotive.es/Portals/spain/ald_automotive_logo.png");
-                builder.Property("CarMarketplaceId")
-					.IsRequired()
-					.HasDefaultValue(1);
-
-				builder.Property(b => b.RecomendedBrowseNodes)
-					.IsRequired()
-					.HasDefaultValue("15143778031");
-
-				builder.HasMany(b => b.CarMarketplaceFieldTypeRestriction)
-					.WithOne()
-					.IsRequired()
-					.HasPrincipalKey(p => p.Id)
-					.OnDelete(DeleteBehavior.Cascade);
-
-				builder.HasIndex("CarMarketplaceId")
-					.HasDatabaseName("IX_MarketplaceDelegation_CarMarketplaceId");				
-
+				throw new NullReferenceException("Api secret can't be null");
 			}
+			if (mailApiKey == null)
+			{
+				throw new NullReferenceException("Mail api key can't be null");
+			}
+			if (mailFrom == null)
+			{
+				throw new NullReferenceException("Mail from can't be null");
+			}
+			MailFrom = mailFrom;
+			MailApiKey = mailApiKey;
+			ApiSecret = apiSecret;
+			CountryContact = countryContact;
+			if (emailTemplateConfigSQLs != null)
+			{
+				_emailTemplateConfig.AddRange(emailTemplateConfigSQLs);
+			}
+		}
+
+		public void SetEmailTemplates(List<EmailTemplateConfigSQL> emailTemplateConfigSQLs)
+		{
+			_emailTemplateConfig.Clear();
+			_emailTemplateConfig.AddRange(emailTemplateConfigSQLs);
+		}
+
+		public void AddEmailTemplates(EmailTemplateConfigSQL emailTemplateConfigSQL)
+		{
+			_emailTemplateConfig.Add(emailTemplateConfigSQL);
+		}
+
+		public void DeleteTemplates()
+		{
+			if (_emailTemplateConfig?.Any()??false)
+			{
+				_emailTemplateConfig.Clear();
+			}
+		}
+
+		/// <summary>
+		/// Id of the table. Must be the country delegation
+		/// </summary>
+		public int Id { get; internal set; }	
+
+		/// <summary>
+		/// Mail from we sent the email
+		/// </summary>
+		public string MailFrom { get; internal set; }
+		/// <summary>
+		/// Mailjet Api Key
+		/// </summary>
+		public string MailApiKey { get; internal set; }
+		
+		/// <summary>
+		/// Mailjet API secret
+		/// </summary>
+		public string ApiSecret { get; internal set; }
+
+		/// <summary>
+		/// People of contact of the country
+		/// </summary>
+		public string CountryContact { get; internal set; }
+		/// <summary>
+		/// Country delegation relationed table
+		/// </summary>
+
+		public virtual CountryDelegationSQL CountryDelegation { get; set; }
+
+		public IReadOnlyCollection<EmailTemplateConfigSQL> EmailTemplateConfig => _emailTemplateConfig;
+
+		private bool _decrypted;
+		public bool Decrypted => _decrypted;
+
+		/// <summary>
+		/// List of email country data relationed
+		/// </summary>
+		public readonly List<EmailTemplateConfigSQL> _emailTemplateConfig;
+
+		/// <summary>
+		/// Decrypt sensible data
+		/// </summary>
+		/// <returns></returns>
+		public object Decrypt()
+		{
+			if (!_decrypted)
+			{
+				this.ApiSecret = Encrypter.Decrytp(ApiSecret);
+				this.MailApiKey = Encrypter.Decrytp(MailApiKey);
+				_decrypted = true;
+			}
+			return this;
+		}
+
+
+		public void UpdateCountryDelegationEmail(string apiSecret, string countryContact, string mailApiKey, string mailFrom)
+		{
+			ApiSecret = apiSecret;
+			CountryContact = countryContact;
+			MailApiKey = mailApiKey;
+			MailFrom = mailFrom;
 		}
 	}
 }
 
 
-namespace RepositorySQLServer
-{
-    public partial class SQLContext
-    {
-        class CarMarketplaceFieldTypeRestrictionConfiguration : IEntityTypeConfiguration<CarMarketplaceFieldTypeRestrictionSQL>
-        {
-            public void Configure(EntityTypeBuilder<CarMarketplaceFieldTypeRestrictionSQL> builder)
-            {
-                builder.ToTable("CarMarketplaceFieldTypeRestriction");
-
-                builder.HasKey(o => o.Id);
-
-                builder.Property(b => b.Required)
-                       .HasDefaultValue(true)
-                       .IsRequired(true);
-
-                builder.HasKey("MarketplaceDelegationId", "FieldTypeRestriction")
-                       .HasName("PK_CarMarketplaceFieldTypeRestriction");
-
-                builder.HasOne(x => x.FieldTypeRestriction)
-                       .WithOne()
-                       .IsRequired()
-                       .HasForeignKey("FieldTypeRestriction")
-                       .HasPrincipalKey<FieldTypeRestrictionEnum>(p => p.Code)
-                       .OnDelete(DeleteBehavior.Cascade);
-            }
-        }
-    }
-}
-
-
-using System;
 
 namespace Ald.Omega.Dispatcher.Domain.Enums
 {
-    public class FieldTypeRestrictionEnum
+    /// <summary>
+    /// Email Types 
+    /// </summary>
+    public class EmailTypeEnum
     {
-        public static FieldTypeRestrictionEnum Valor1 = new FieldTypeRestrictionEnum("Valor1", 1);
-        public static FieldTypeRestrictionEnum Valor2 = new FieldTypeRestrictionEnum("Valor2", 2);
-        public static FieldTypeRestrictionEnum Valor3 = new FieldTypeRestrictionEnum("Valor3", 3);
+        /// <summary>
+        /// Confirm order
+        /// </summary>
+        public static EmailTypeEnum ConfirmOrder = new EmailTypeEnum("ConfirmOrder", 1, MailTypes.ConfirmOrder);
+        /// <summary>
+        /// Reminder of an order
+        /// </summary>
+        public static EmailTypeEnum ReminderOrder = new EmailTypeEnum("ReminderOrder", 2, MailTypes.ReminderOrder);
+        /// <summary>
+        /// Request error
+        /// </summary>
+        public static EmailTypeEnum RequestError = new EmailTypeEnum("RequestError", 3, MailTypes.RequestError);
+        /// <summary>
+        /// CustomizationBuyerTemplate
+        /// </summary>
+        public static EmailTypeEnum CustomizationBuyerTemplate = new EmailTypeEnum("CustomizationBuyerTemplate", 4, MailTypes.CustomizationBuyerTemplate);
+        /// <summary>
+        /// Cancel order
+        /// </summary>
+        public static EmailTypeEnum CancelOrder = new EmailTypeEnum("CancelOrder", 5, MailTypes.CancelOrder);
+        /// <summary>
+        /// Order Report File
+        /// </summary>
+        public static EmailTypeEnum OrderReportFile = new EmailTypeEnum("OrderReportFile", 6, MailTypes.OrderReportFile);
+        /// <summary>
+        /// Test mail
+        /// </summary>
+        public static EmailTypeEnum TestMail = new EmailTypeEnum("TestMail", 7, MailTypes.TestMail);
+        /// <summary>
+        /// Wrong mails
+        /// </summary>
+        public static EmailTypeEnum WrongMails = new EmailTypeEnum("WrongMails", 8, MailTypes.WrongMails);
+        /// <summary>
+        /// Customer service report
+        /// </summary>
+        public static EmailTypeEnum CustomerServiceReport = new EmailTypeEnum("CustomerServiceReport", 9, MailTypes.CustomerServiceReport);
+        /// <summary>
+        /// Report deep dive
+        /// </summary>
+        public static EmailTypeEnum ReportDeepDive = new EmailTypeEnum("ReportDeepDive", 10, MailTypes.ReportDeepDive);
+        /// <summary>
+        /// Amazon Pay daily transactions
+        /// </summary>
+        public static EmailTypeEnum AmazonPayDailyTransactions = new EmailTypeEnum("AmazonPayDailyTransactions", 11, MailTypes.AmazonPayDailyTransactions);
+        /// <summary>
+        /// AmzPay next charge notification
+        /// </summary>
+        public static EmailTypeEnum AmzPayNextChargeNotification = new EmailTypeEnum("AmzPayNextChargeNotification", 12, MailTypes.AmzPayNextChargeNotification);
+        /// <summary>
+        /// AmzPay soft decline
+        /// </summary>
+        public static EmailTypeEnum AmzPaySoftDecline = new EmailTypeEnum("AmzPaySoftDecline", 13, MailTypes.AmzPaySoftDecline);
+        /// <summary>
+        /// AmzPay hard decline
+        /// </summary>
+        public static EmailTypeEnum AmzPayHardDecline = new EmailTypeEnum("AmzPayHardDecline", 14, MailTypes.AmzPayHardDecline);
+        /// <summary>
+        /// AmzPay internal communication
+        /// </summary>
+        public static EmailTypeEnum AmzPayInternalCommunication = new EmailTypeEnum("AmzPayInternalCommunication", 15, MailTypes.AmzPayInternalCommunication);
+        /// <summary>
+        /// AmzPay internal communication 2
+        /// </summary>
+        public static EmailTypeEnum AmzPayInternalCommunication2 = new EmailTypeEnum("AmzPayInternalCommunication2", 16, MailTypes.AmzPayInternalCommunication2);
+        /// <summary>
+        ///Customer feedback review
+        /// </summary>
+        public static EmailTypeEnum CustomerFeedbackReview = new EmailTypeEnum("CustomerFeedbackReview", 17, MailTypes.CustomerFeedbackReview);
+        /// <summary>
+        /// Log error email
+        /// </summary>
+        public static EmailTypeEnum LogErrorEmail = new EmailTypeEnum("LogErrorEmail", 18, MailTypes.LogErrorEmail);
+        /// <summary>
+        /// BatchResultEmail
+        /// </summary>
+        public static EmailTypeEnum BatchResultEmail = new EmailTypeEnum("BatchResultEmail", 19, MailTypes.BatchResultEmail);
+        /// <summary>
+        /// Booking
+        /// </summary>
+        public static EmailTypeEnum Booking = new EmailTypeEnum("Booking", 20, MailTypes.Booking);
+        /// <summary>
+        /// Booking extension
+        /// </summary>
+        public static EmailTypeEnum BookingExtension = new EmailTypeEnum("BookingExtension", 21, MailTypes.BookingExtension);
+        /// <summary>
+        /// Booking reduction
+        /// </summary>
+        public static EmailTypeEnum BookingReduction = new EmailTypeEnum("BookingReduction", 22, MailTypes.BookingReduction);
+        /// <summary>
+        /// ALDFlex orders report
+        /// </summary>
+        public static EmailTypeEnum ALDFlexOrdersReport = new EmailTypeEnum("ALDFlexOrdersReport", 23, MailTypes.ALDFlexOrdersReport);
+        /// <summary>
+        /// ALDFlex campaign report
+        /// </summary>
+        public static EmailTypeEnum ALDFlexCampaignReport = new EmailTypeEnum("ALDFlexCampaignReport", 24, MailTypes.ALDFlexCampaignReport);
 
+        /// <summary>
+        /// Mail Types enum
+        /// </summary>
+        [NotMapped]
+        public MailTypes MailType { get; internal set; }
         /// <summary>
         /// Description of the entity
         /// </summary>
@@ -89,624 +379,94 @@ namespace Ald.Omega.Dispatcher.Domain.Enums
         /// </summary>
         public int Code { get; internal set; }
 
-        protected FieldTypeRestrictionEnum()
+        protected EmailTypeEnum()
         {
         }
-
-        public FieldTypeRestrictionEnum(string description, int code) : this()
+        private EmailTypeEnum(string description, int code, MailTypes mailType) :this()
         {
             Description = description;
             Code = code;
+            MailType = mailType;
         }
-
+        
         /// <summary>
-		/// To create new FieldTypeRestrictionEnum
-		/// </summary>
-		/// <param name="code"></param>
-		/// <returns></returns>
-		public static FieldTypeRestrictionEnum New(int code)
+        /// To create new EntityTypeEnum
+        /// </summary>
+        /// <param name="code"></param>
+        /// <returns></returns>
+        public static EmailTypeEnum New(int code)
         {
             switch (code)
             {
-                case 1: return Valor1;
-                case 2: return Valor2;
-                case 3: return Valor3;
+                case 1: return ConfirmOrder;
+                case 2: return ReminderOrder;
+                case 3: return RequestError;
+                case 4: return CustomizationBuyerTemplate;
+                case 5: return CancelOrder;
+                case 6: return OrderReportFile;
+                case 7: return TestMail;
+                case 8: return WrongMails;
+                case 9: return CustomerServiceReport;
+                case 10: return ReportDeepDive;
+                case 11: return AmazonPayDailyTransactions;
+                case 12: return AmzPayNextChargeNotification;
+                case 13: return AmzPaySoftDecline;
+                case 14: return AmzPayHardDecline;
+                case 15: return AmzPayInternalCommunication;
+                case 16: return AmzPayInternalCommunication2;
+                case 17: return CustomerFeedbackReview;
+                case 18: return LogErrorEmail;
+                case 19: return BatchResultEmail;
+                case 20: return Booking;
+                case 21: return BookingExtension;
+                case 22: return BookingReduction;
+                case 23: return ALDFlexOrdersReport;
+                case 24: return ALDFlexCampaignReport;
                 default: throw new NotImplementedException();
             }
         }
 
-        public override string ToString()
-        {
-            return Description;
-        }
-        public override bool Equals(object obj)
-        {
-            if (!(obj is FieldTypeRestrictionEnum other))
-                return false;
-
-            if (ReferenceEquals(this, other))
-                return true;
-
-            if (GetRealType() != other.GetRealType())
-                return false;
-
-            if (Code == 0 || other.Code == 0)
-                return false;
-
-            return Code == other.Code;
-        }
-
-        public static bool operator ==(FieldTypeRestrictionEnum a, FieldTypeRestrictionEnum b)
-        {
-            if (a is null && b is null)
-                return true;
-
-            if (a is null || b is null)
-                return false;
-
-            return a.Equals(b);
-        }
-
-        public static bool operator !=(FieldTypeRestrictionEnum a, FieldTypeRestrictionEnum b)
-        {
-            return !(a == b);
-        }
-
-        public override int GetHashCode()
-        {
-            return (GetRealType().ToString() + Code).GetHashCode();
-        }
-
-        private Type GetRealType()
-        {
-            Type type = GetType();
-
-            if (type.ToString().Contains("Castle.Proxies."))
-                return type.BaseType;
-
-            return type;
-        }
-    }
-}
-
-Que son 3 entidades que quiero mapear en BD.
-
-Esta es la entidad MarketplaceDelegationSQL:
-
-using Microsoft.EntityFrameworkCore.Query.Internal;
-using Omega.Business.Extensions;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
-
-namespace Ald.Omega.Dispatcher.Domain
-{
-    /// <summary>
-    /// Market place delegation Table
-    /// </summary>	
-    public class MarketplaceDelegationSQL : BaseEntitySQL, IEncryptationOnlyDecrypt
-	{
-		internal MarketplaceDelegationSQL()
-        {
-
-        }
-
-        public MarketplaceDelegationSQL(string name, string apiUrl, string marketplaceId, string logoUrl, string recomendedBrowseNodes = null, List<CarMarketplaceFieldTypeRestrictionSQL> carMarketplaceFieldTypeRestriction = null) :this()
-		{
-			Name = name;
-			ApiUrl = apiUrl;
-            LogoUrl = logoUrl;
-            RecomendedBrowseNodes = recomendedBrowseNodes;
-			MarketplaceId = marketplaceId;
-            CarMarketplaceFieldTypeRestriction = carMarketplaceFieldTypeRestriction;
-        }
-
         /// <summary>
-        /// Name of the delegation
-        /// </summary>		
-        public string Name { get; private set; }
-		/// <summary>
-		/// Api URL used to connect to the delegation
-		/// </summary>		
-		public string ApiUrl { get; private set; }
-        /// <summary>
-        /// Logo URL used to show the image
-        /// </summary>		
-        public string LogoUrl { get; private set; }
-        /// <summary>
-        /// Used to connect to AMZ
-        /// </summary>        
-        public string RecomendedBrowseNodes { get; private set; }
-		/// <summary>
-		/// List of country delegations asociated to Marketplace delegations FK
-		/// </summary>
-		public virtual List<CountryDelegationSQL> CountryDelegation { get; set; }
-
-		public virtual List<CarMarketplaceFieldTypeRestrictionSQL> CarMarketplaceFieldTypeRestriction { get; private set; }
-
-        /// <summary>
-        /// Marketplace type
+        /// To create new EntityTypeEnum
         /// </summary>
-        [NotMapped]
-        public string MarketplaceTypeComputed
+        /// <param name="description"></param>
+        /// <returns></returns>
+        public static EmailTypeEnum New(string description)
         {
-            get
+            switch (description)
             {
-                return CarMarketplace?.MarketplaceType;
-            }            
-        }
-
-        /// <summary>
-		/// MarketplaceId. Unique value for each marketplace delegation
-		/// </summary>		
-        public string MarketplaceId {  get; internal set; }
-	
-		
-
-		/// <summary>
-		/// CarMarketplaceSQL FK
-		/// </summary>
-		public virtual CarMarketplaceSQL CarMarketplace { get; set; }
-
-		public void UpdateProperties(string apiUrl, string name, string marketplaceId, string recomendedBrowseNodes, string logoUrl)
-		{
-			Name = name;
-			ApiUrl = apiUrl;
-            LogoUrl = logoUrl;
-            RecomendedBrowseNodes = recomendedBrowseNodes;
-			MarketplaceId = marketplaceId;
-		}
-		private bool _decrypted;
-		public bool Decrypted => _decrypted;
-		public object Decrypt()
-        {
-			if (!_decrypted)
-			{
-				MarketplaceId = Encrypter.Decrytp(MarketplaceId);
-				_decrypted = true;
-			}
-			return this;
-		}
-    }
-}
-
-
-Esta es la entidad CarMarketplaceFieldTypeRestrictionSQL:
-
-using Ald.Omega.Dispatcher.Domain.Enums;
-
-namespace Ald.Omega.Dispatcher.Domain
-{
-    public class CarMarketplaceFieldTypeRestrictionSQL : BaseEntitySQL
-    {
-        public bool Required { get; internal set; }
-
-        /// <summary>
-		/// Email Type Restriction Entity FK
-		/// </summary>		
-		public virtual FieldTypeRestrictionEnum FieldTypeRestriction { get; set; }
-
-        internal CarMarketplaceFieldTypeRestrictionSQL()
-        {
-
-        }
-        public CarMarketplaceFieldTypeRestrictionSQL(bool required)
-        {
-            Required = required;
-        }
-    }
-}
-
-
-Esta es la configuración de la tabla MarketplaceDelegation:
-
-using Ald.Omega.Dispatcher.Domain;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
-
-namespace RepositorySQLServer
-{
-    public partial class SQLContext
-	{
-		class MarketplaceDelegationEntityTypeConfiguration : IEntityTypeConfiguration<MarketplaceDelegationSQL>
-		{
-			public void Configure(EntityTypeBuilder<MarketplaceDelegationSQL> builder)
-			{
-				builder.ToTable("MarketplaceDelegation");
-				builder.HasKey(o => o.Id);
-
-				builder.Property(b => b.Name).IsRequired();
-				builder.Property(b => b.ApiUrl).IsRequired();					
-                builder.Property(b => b.LogoUrl).IsRequired()
-					.HasDefaultValue("https://www.aldautomotive.es/Portals/spain/ald_automotive_logo.png");
-                builder.Property("CarMarketplaceId")
-					.IsRequired()
-					.HasDefaultValue(1);
-
-				builder.Property(b => b.RecomendedBrowseNodes)
-					.IsRequired()
-					.HasDefaultValue("15143778031");
-
-				builder.HasMany(b => b.CarMarketplaceFieldTypeRestriction)
-					.WithOne()
-					.IsRequired()
-					.HasPrincipalKey(p => p.Id)
-					.OnDelete(DeleteBehavior.Cascade);
-
-				builder.HasIndex("CarMarketplaceId")
-					.HasDatabaseName("IX_MarketplaceDelegation_CarMarketplaceId");				
-
-			}
-		}
-	}
-}
-
-Esta es la configuración de la tabla CarMarketplaceFieldTypeRestriction:
-
-using Ald.Omega.Dispatcher.Domain;
-using Ald.Omega.Dispatcher.Domain.Enums;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
-
-namespace RepositorySQLServer
-{
-    public partial class SQLContext
-    {
-        class CarMarketplaceFieldTypeRestrictionConfiguration : IEntityTypeConfiguration<CarMarketplaceFieldTypeRestrictionSQL>
-        {
-            public void Configure(EntityTypeBuilder<CarMarketplaceFieldTypeRestrictionSQL> builder)
-            {
-                builder.ToTable("CarMarketplaceFieldTypeRestriction");
-
-                builder.HasKey(o => o.Id);
-
-                builder.Property(b => b.Required)
-                       .HasDefaultValue(true)
-                       .IsRequired(true);
-
-                builder.HasKey("MarketplaceDelegationId", "FieldTypeRestriction")
-                       .HasName("PK_CarMarketplaceFieldTypeRestriction");
-
-                builder.HasOne(x => x.FieldTypeRestriction)
-                       .WithOne()
-                       .IsRequired()
-                       .HasForeignKey("FieldTypeRestriction")
-                       .HasPrincipalKey<FieldTypeRestrictionEnum>(p => p.Code)
-                       .OnDelete(DeleteBehavior.Cascade);
+                case "ConfirmOrder": return ConfirmOrder;
+                case "ReminderOrder": return ReminderOrder;
+                case "RequestError": return RequestError;
+                case "CustomizationBuyerTemplate": return CustomizationBuyerTemplate;
+                case "CancelOrder": return CancelOrder;
+                case "OrderReportFile": return OrderReportFile;
+                case "TestMail": return TestMail;
+                case "WrongMails": return WrongMails;
+                case "CustomerServiceReport": return CustomerServiceReport;
+                case "ReportDeepDive": return ReportDeepDive;
+                case "AmazonPayDailyTransactions": return AmazonPayDailyTransactions;
+                case "AmzPayNextChargeNotification": return AmzPayNextChargeNotification;
+                case "AmzPaySoftDecline": return AmzPaySoftDecline;
+                case "AmzPayHardDecline": return AmzPayHardDecline;
+                case "AmzPayInternalCommunication": return AmzPayInternalCommunication;
+                case "AmzPayInternalCommunication2": return AmzPayInternalCommunication2;
+                case "CustomerFeedbackReview": return CustomerFeedbackReview;
+                case "LogErrorEmail": return LogErrorEmail;
+                case "BatchResultEmail": return BatchResultEmail;
+                case "Booking": return Booking;
+                case "BookingExtension": return BookingExtension;
+                case "BookingReduction": return BookingReduction;
+                case "ALDFlexOrdersReport": return ALDFlexOrdersReport;
+                case "ALDFlexCampaignReport": return ALDFlexCampaignReport;
+                default: throw new NotImplementedException();
             }
         }
-    }
-}
 
-Esta es la configuración de las tablas general:
-
-using Ald.Omega.Dispatcher.Domain;
-using Ald.Omega.Dispatcher.Domain.Enums;
-using Infrastructure.Exceptions;
-using Microsoft.Azure.Cosmos;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
-using Microsoft.EntityFrameworkCore.Metadata.Internal;
-using RepositorySQLServer.Migrations;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-
-
-namespace RepositorySQLServer
-{
-#pragma warning disable
-    public partial class SQLContext : DbContext
-    {
-
-        private static readonly Type[] EnumerationTypes = {
-            typeof(EntityTypeEnum),
-            typeof(RequestTypeEnum),
-            typeof(ChangeStockReasonEnum),
-            typeof(EmailTypeEnum),
-            typeof(ViewTypeEnum),
-            typeof(ReservationStatusEnum),
-            typeof(FieldTypeRestrictionEnum)
-        };
-
-        private string _connectionString = string.Empty;
-        public SQLContext(string conectionString) : this(new DbContextOptionsBuilder<SQLContext>().UseSqlServer(conectionString).Options)
+        public static List<EmailTypeEnum> GetEmailTypeList()
         {
-
-        }
-        public SQLContext(DbContextOptions<SQLContext> options) : base(options)
-        {
-
-        }
-        public DbSet<PlasmaLogSQL> PlasmaLogs { get; set; }
-        public DbSet<CampaignSQL> Campaigns { get; set; }
-        public DbSet<CampaignParentSQL> CampaignParents { get; set; }
-        public DbSet<CampaignRemovedSQL> CampaignsRemoved { get; set; }
-        public DbSet<StockCampaignSQL> StockCampaigns { get; set; }
-        public DbSet<OrderSQL> Orders { get; set; }
-        public DbSet<OrderAmazonInfoSQL> OrdersAmazonInfo { get; set; }
-        public DbSet<OrderHeaderSQL> OrderHeaders { get; set; }
-        public DbSet<OwnerSQL> Owners { get; set; }
-        public DbSet<CountrySQL> Countries { get; set; }
-        public DbSet<MarketplaceDelegationSQL> MarketplaceDelegations { get; set; }
-        public DbSet<CarMarketplaceSQL> CarMarketplaces { get; set; }
-        public DbSet<CountryDelegationSQL> CountryDelegations { get; set; }
-        public DbSet<EvolutionSQL> EntitiesEvolutions { get; set; }
-        public DbSet<SubmissionSQL> Submissions { get; set; }
-        public DbSet<SubmissionOrderSQL> SubmissionOrders { get; set; }
-        public DbSet<RequestSQL> Requests { get; set; }
-        public DbSet<ImageSQL> Image { get; set; }
-        public DbSet<StockCampaingLog> StockCampaingLog { get; set; }
-        public DbSet<ServiceBusMessageSQL> ServiceBusMessages { get; set; }
-        public DbSet<CampaignGroupSQL> CampaignGroup { get; set; }
-        public DbSet<CarSQL> Car { get; set; }
-        public DbSet<SubmissionCampaignGroupSQL> SubmissionCampaignGroupSQL { get; set; }
-        public DbSet<TransactionSQL> TransactionSQL { get; set; }
-        public DbSet<TransactionsBatchSQL> TransactionsBatchSQL { get; set; }
-        public DbSet<PricingGroupSQL> PricingGroupSQL { get; set; }
-        public DbSet<EmailSQL> Email { get; set; }
-        public DbSet<EmailTemplateConfigSQL> EmailTemplateConfig { get; set; }
-        public DbSet<LwAProfileSQL> LwAProfile { get; set; }
-        public DbSet<SettlementsReportSQL> SettlementsReport { get; set; }
-        public DbSet<SettlementsReportLineSQL> SettlementRerportLine { get; set; }
-        public DbSet<AmzMkSettlementsReportSQL> AmzMkSettlementsReports { get; set; }
-        public DbSet<AmzMkSettlementsReportLineSQL> AmzMkSettlementsReportLine { get; set; }
-        public DbSet<OrderRefundSQL> OrderRefund { get; set; }
-        public DbSet<CampaignOfferSQL> CampaignOffer { get; set; }
-        public DbSet<SubmissionCampaignOfferSQL> SubmissionCampaignOffer { get; set; }
-        public DbSet<PricingOfferSQL> PricingOffer { get; set; }
-        public DbSet<ChangeStockReasonEnum> UpdateStockReasonCode { get; set; }
-        public DbSet<BatchCampaignSQL> BatchCampaign { get; set; }
-        public DbSet<BatchSQL> Batch { get; set; }
-        public DbSet<CampaignParentCountryDelegationSQL> CampaignParentCountryDelegation { get; set; }
-        public DbSet<CampaignGroupCountryDelegationSQL> CampaignGroupCountryDelegation { get; set; }
-        public DbSet<Reservation> Reservations { get; set; }
-
-
-        //VIEWS
-        public DbSet<ViewReporting> vw_reporting { get; set; }
-        public DbSet<EvolutionExtendedSQL> EntitiesEvolutionExtended { get; set; }
-        public DbSet<AmzMKSettlemetsReportViewSQL> AmzMKSettlemetsReportView { get; set; }
-        public DbSet<AmzPaySettlemetsReportViewSQL> AmzPaySettlemetsReportView { get; set; }
-
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
-        {
-
-            modelBuilder.ApplyConfiguration(new CampaignEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new CampaignGroupEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new PricingGroupEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new PricingOfferEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new CampaignOfferEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new CarMarketplaceEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new MarketplaceDelegationEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new OwnerEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new CountryEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new OrderEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new OrderAmazonInfoEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new OrderFactInfoEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new OrderContractInfoEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new OrderPartnerInfoEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new LwAProfileEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new OrderPartnerCustomAttributesEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new OrderReturnInfoEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new OrderRefundsEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new EmailEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new ServiceBusMessageEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new EvolutionEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new RequestEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new OrderHeaderEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new CustomerEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new CarEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new CampaignParentEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new SubmissionEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new SubmissionCampaignGroupEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new SubmissionOrderEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new BatchEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new BatchCampaignEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new ViewTypeEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new ImageEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new StockCampaignEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new StockCampaignLogEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new SubmissionCampaignOfferEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new CountryDelegationEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new CountryDelegationEmailEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new EmailTemplateEntityTypeConfituration());
-            modelBuilder.ApplyConfiguration(new CampaignParentCountryDelegationEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new CampaignGroupCountryDelegationEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new ReservationEntityTypeConfiguration());
-            modelBuilder.ApplyConfiguration(new CarMarketplaceFieldTypeRestrictionConfiguration());
-            
-            //.net core 6 -> dbQuery to -> dbSet, HasNoKey required
-            modelBuilder.Entity<ViewReporting>().HasNoKey();
-            modelBuilder.Entity<EvolutionExtendedSQL>().HasNoKey();
-            modelBuilder.Entity<AmzMKSettlemetsReportViewSQL>().HasNoKey();
-            modelBuilder.Entity<AmzPaySettlemetsReportViewSQL>().HasNoKey();
-
-            modelBuilder.Entity<StockCampaingLog>()
-                .Property("Code")
-                .HasDefaultValue(ChangeStockReasonEnum.CampaignUpdate.Code);
-
-
-            modelBuilder.Entity<EntityTypeEnum>(x =>
+            return new List<EmailTypeEnum>()
             {
-                x.ToTable("EntityType").HasKey(p => p.Code);
-                x.Property(p => p.Code).HasColumnName("Code");
-                x.Property(p => p.Description).HasColumnName("Description");
-            });
-            modelBuilder.Entity<RequestTypeEnum>(x =>
-            {
-                x.ToTable("RequestType").HasKey(p => p.Code);
-                x.Property(p => p.Code).HasColumnName("Code");
-                x.Property(p => p.Description).HasColumnName("Description");
-            });
-
-            modelBuilder.Entity<TransactionType>(x =>
-            {
-                x.ToTable("TransactionType").HasKey(p => p.Code);
-                x.Property(p => p.Code).HasColumnName("Code");
-                x.Property(p => p.Description).HasColumnName("Description");
-            });
-
-            modelBuilder.Entity<ChangeStockReasonEnum>(x =>
-            {
-                x.ToTable("UpdateStockReasonCode").HasKey(p => p.Code);
-                x.Property(p => p.Code).HasColumnName("Code");
-                x.Property(p => p.Description).HasColumnName("Description");
-            });
-
-            modelBuilder.Entity<ChangeStockReasonEnum>().HasData(
-               ChangeStockReasonEnum.CampaignUpdate,
-               ChangeStockReasonEnum.NewOrder,
-               ChangeStockReasonEnum.OrderCancelation,
-               ChangeStockReasonEnum.NewReservation,
-               ChangeStockReasonEnum.ReservationCancellation,
-               ChangeStockReasonEnum.Other
-               );
-
-            modelBuilder.Entity<FieldTypeRestrictionEnum>().HasData(
-               FieldTypeRestrictionEnum.Valor1,
-               FieldTypeRestrictionEnum.Valor2,
-               FieldTypeRestrictionEnum.Valor3
-               );
-
-            modelBuilder.Entity<RequestTypeEnum>().HasData(
-                RequestTypeEnum.CampaignReactivation,
-                RequestTypeEnum.CancelOrder,
-                RequestTypeEnum.ChangeCampaignStatus,
-                RequestTypeEnum.ChangeOrderStatus,
-                RequestTypeEnum.ChangePrice,
-                RequestTypeEnum.ChangeStockCancelOrder,
-                RequestTypeEnum.ChangeStockDecrease,
-                RequestTypeEnum.ChangeStockIncrease,
-                RequestTypeEnum.ChangeStockNewOrder,
-                RequestTypeEnum.CancelCampaign,
-                RequestTypeEnum.DeleteGroup,
-                RequestTypeEnum.ModifyCampaign,
-                RequestTypeEnum.OrderAdjustments,
-                RequestTypeEnum.SubmitCampaign,
-                RequestTypeEnum.SubmitCampaignOffer,
-                RequestTypeEnum.SubmitCancelCampaignOffer,
-                RequestTypeEnum.UpdateImages,
-                RequestTypeEnum.UpdateDates,
-                RequestTypeEnum.CampaignCloseOperation,
-                RequestTypeEnum.ChangeStockNewReservation,
-                RequestTypeEnum.ChangeStockCancelReservation);
-
-            modelBuilder.Entity<EntityTypeEnum>().HasData(
-                EntityTypeEnum.Campaign,
-                EntityTypeEnum.Order,
-                EntityTypeEnum.Image,
-                EntityTypeEnum.CountryDelegation,
-                EntityTypeEnum.OrderHeader,
-                EntityTypeEnum.CampaignGroup,
-                EntityTypeEnum.TransactionsBatch,
-                EntityTypeEnum.Transaction,
-                EntityTypeEnum.SettlementsReport,
-                EntityTypeEnum.CampaignOffer,
-                EntityTypeEnum.BatchCampaign,
-                EntityTypeEnum.Reservation
-                );
-
-            modelBuilder.Entity<ViewTypeEnum>().HasData(
-                ViewTypeEnum.FrontAngle,
-                ViewTypeEnum.FullFront,
-                ViewTypeEnum.FullBack,
-                ViewTypeEnum.SideProfile,
-                ViewTypeEnum.DashboardPhoto,
-                ViewTypeEnum.FrontSeats,
-                ViewTypeEnum.RearSeats,
-                ViewTypeEnum.BootOpen,
-                ViewTypeEnum.SpecialFeature,
-                ViewTypeEnum.Other,
-                ViewTypeEnum.CustomizedBuyerImage,
-                ViewTypeEnum.EnergyEfficiencyImage,
-                ViewTypeEnum.ProductEfficiencyImage
-                );
-
-            modelBuilder.Entity<ReservationStatusEnum>().HasData(
-                ReservationStatusEnum.Active,
-                ReservationStatusEnum.Confirmed,
-                ReservationStatusEnum.Cancelled);
-
-
-            modelBuilder.Entity<EmailTypeEnum>(x =>
-            {
-                x.ToTable("EmailType").HasKey(p => p.Code);
-                x.Property(p => p.Code).HasColumnName("Code");
-                x.Property(p => p.Description).HasColumnName("Description");
-            });
-
-            modelBuilder.Entity<ViewTypeEnum>(x =>
-            {
-                x.ToTable("ViewType").HasKey(p => p.Code);
-                x.Property(p => p.Code).HasColumnName("Code");
-                x.Property(p => p.Description).HasColumnName("Description");
-            });
-
-            modelBuilder.Entity<ReservationStatusEnum>(x =>
-            {
-                x.ToTable("ReservationStatus").HasKey(r => r.Code);
-                x.Property(r => r.Code).HasColumnName("Code");
-                x.Property(r => r.Description)
-                    .HasColumnName("Description")
-                    .HasMaxLength(100)
-                    .IsRequired();
-            });
-
-            modelBuilder.Entity<FieldTypeRestrictionEnum>(x =>
-            {
-                x.ToTable("FieldTypeRestriction").HasKey(p => p.Code);
-                x.Property(p => p.Code).HasColumnName("Code");
-                x.Property(r => r.Description)
-                    .HasColumnName("Description");
-            });
-
-            modelBuilder.Entity<TransactionsBatchSQL>()
-                .Property(b => b.Status)
-                .HasDefaultValue("Created");
-
-            modelBuilder.Entity<TransactionSQL>()
-                .Property(b => b.Status)
-                .HasDefaultValue("Created");
-
-            modelBuilder.Entity<TransactionSQL>()
-                .Property(b => b.NumberAttempts)
-                .HasDefaultValue(0);
-
-            modelBuilder.Entity<TransactionSQL>()
-                .Property(b => b.SoftDeclineEmailSent)
-                .HasDefaultValue(false);
-
-            modelBuilder.Entity<TransactionSQL>()
-                .Property(b => b.HardDeclineEmailSent)
-                .HasDefaultValue(false);
-
-            modelBuilder.Entity<TransactionSQL>()
-                .Property<int>("TransactionTypeId")
-                .IsRequired();
-
-            modelBuilder.Entity<TransactionSQL>()
-                .HasIndex("TransactionTypeId")
-                .HasName("IX_Transaction_TransactionTypeId")
-                .IsUnique(false);
-
-            modelBuilder.Entity<TransactionSQL>()
-                .HasOne(b => b.TransactionType)
-                .WithMany()
-                .HasPrincipalKey(tt => tt.Code)
-                .HasForeignKey("TransactionTypeId")
-                .HasConstraintName("FK_Transaction_TransactionType_TransactionTypeId")
-                .OnDelete(DeleteBehavior.Cascade);
-
-            modelBuilder.Entity<TransactionType>().HasData(
-               TransactionType.Authorization,
-               TransactionType.AuthorizationAndCapture,
-               TransactionType.Capture,
-               TransactionType.Refund
-               );
-
-            modelBuilder.Entity<EmailTypeEnum>().HasData(
                 EmailTypeEnum.ConfirmOrder,
                 EmailTypeEnum.ReminderOrder,
                 EmailTypeEnum.RequestError,
@@ -731,407 +491,179 @@ namespace RepositorySQLServer
                 EmailTypeEnum.BookingReduction,
                 EmailTypeEnum.ALDFlexOrdersReport,
                 EmailTypeEnum.ALDFlexCampaignReport
-                );
+            };            
         }
-        private static readonly SemaphoreSlim _updateCampaignModification = new SemaphoreSlim(1, 1);
-        public override int SaveChanges()
+
+        public override string ToString()
         {
-            EnumerationAsUnchanged();
-            int result = 0;
-            var campaignList = ProcessModificationDataThroughRequests();
-            if (campaignList?.Any() ?? false)
-            {
-                try
-                {
-                    //To protect when the modification date is being modified
-                    _updateCampaignModification.Wait();
-                    var campaignsToModify = Campaigns.Where(p => campaignList.Contains(p.Id)).ToList();
-                    if (campaignsToModify?.Any() ?? false)
-                    {
-                        foreach (var c in campaignsToModify)
-                        {
-                            if (DateTime.UtcNow.Subtract(c.ModificationDate).TotalSeconds > 60)
-                            {
-                                c.ModificationDate = DateTime.UtcNow;
-                            }
-                        }
-                    }
-                    var saved = false;
-                    int counter = 5;
-                    while (!saved && counter >= 0)
-                    {
-                        try
-                        {
-                            result = base.SaveChanges();
-                            saved = true;
-                        }
-                        catch (DbUpdateConcurrencyException ex)
-                        {
-                            ManageConcurrencyException(ex);
-                        }
-                        finally
-                        {
-                            counter--;
-                        }
-                    }
-                }
-                catch
-                {
-                    throw;
-                }
-                finally
-                {
-                    _updateCampaignModification.Release();
-                }
-            }
-            else
-            {
-                var saved = false;
-                int counter = 5;
-                while (!saved && counter >= 0)
-                {
-                    try
-                    {
-                        result = base.SaveChanges();
-                        saved = true;
-                    }
-                    catch (DbUpdateConcurrencyException ex)
-                    {
-                        ManageConcurrencyException(ex);
-                    }
-                    finally
-                    {
-                        counter--;
-                    }
-                }
-            }
-            return result;
+            return Description;
         }
-
-        public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        public override bool Equals(object obj)
         {
-            EnumerationAsUnchanged();
-            int result = 0;
-            var campaignList = ProcessModificationDataThroughRequests();
-            if (campaignList?.Any() ?? false)
-            {
+            if (!(obj is EmailTypeEnum other))
+                return false;
 
-                var campaignsToModify = Campaigns.Where(p => campaignList.Contains(p.Id)).ToList();
-                if (campaignsToModify?.Any() ?? false)
-                {
-                    foreach (var c in campaignsToModify)
-                    {
-                        if (DateTime.UtcNow.Subtract(c.ModificationDate).TotalSeconds > 60)
-                        {
-                            c.ModificationDate = DateTime.UtcNow;
-                        }
-                    }
-                }
-                var saved = false;
-                var counter = 5;
-                while (!saved && counter >= 0)
-                {
-                    try
-                    {
-                        result = await base.SaveChangesAsync(cancellationToken);
-                        saved = true;
-                    }
-                    catch (DbUpdateConcurrencyException ex)
-                    {
-                        ManageConcurrencyException(ex);
-                    }
-                    finally
-                    {
-                        counter--;
-                    }
+            if (ReferenceEquals(this, other))
+                return true;
 
-                }
+            if (GetRealType() != other.GetRealType())
+                return false;
 
-            }
-            else
-            {
-                var saved = false;
-                var counter = 5;
-                while (!saved && counter >= 0)
-                {
-                    try
-                    {
-                        result = await base.SaveChangesAsync(cancellationToken);
-                        saved = true;
-                    }
-                    catch (DbUpdateConcurrencyException ex)
-                    {
-                        ManageConcurrencyException(ex);
-                    }
-                    finally
-                    {
-                        counter--;
-                    }
-                }
-            }
-            return result;
+            if (Code == 0 || other.Code == 0)
+                return false;
+
+            return Code == other.Code;
         }
-        /// <summary>
-        /// Catch DbUpdateConcurrencyException during SaveChanges.
-        /// Use DbUpdateConcurrencyException.Entries to prepare a new set of changes for the affected entities.
-        /// Refresh the original values of the concurrency token to reflect the current values in the database.
-        /// Retry the process until no conflicts occur.
-        /// </summary>
-        /// <param name="ex"></param>
-        /// <exception cref="NotSupportedException"></exception>
-        private void ManageConcurrencyException(DbUpdateConcurrencyException ex)
+
+        public static bool operator ==(EmailTypeEnum a, EmailTypeEnum b)
         {
-            foreach (var entry in ex.Entries)
-            {
-                if (entry.Entity is CampaignSQL)
-                {
-                    ManageCampaignConcurrencyError(entry);
-                }
-                else if (entry.Entity is CampaignGroupSQL)
-                {
-                    ManageCampaignGroupConcurrencyError(entry);
-                }
-                else if (entry.Entity is StockCampaignSQL)
-                {
-                    ManageStockCampaignConcurrencyError(entry);
-                }
-                else if (entry.Entity is OrderSQL)
-                {
-                    ManageOrderConcurrencyError(entry);
-                }
-                else if (entry.Entity is ImageSQL)
-                {
-                    ManageGenericConcurrencyError(entry);
-                }
-                else if (entry.Entity is RequestSQL)
-                {
-                    ManageGenericConcurrencyError(entry);
-                }
-                else
-                {
-                    throw new ConflictException(
-                        $"Concurrence Conflict storing information for {entry.Metadata.Name}");
-                }
-            }
+            if (a is null && b is null)
+                return true;
+
+            if (a is null || b is null)
+                return false;
+
+            return a.Equals(b);
         }
-        private void ManageGenericConcurrencyError(EntityEntry entry)
+
+        public static bool operator !=(EmailTypeEnum a, EmailTypeEnum b)
         {
-            var databaseValues = entry.GetDatabaseValues();
-            if (databaseValues != null)
-            {
-                // Refresh original values to bypass next concurrency check
-                entry.OriginalValues.SetValues(databaseValues);
-            }
+            return !(a == b);
         }
-        private void ManageOrderConcurrencyError(EntityEntry entry)
+
+        public override int GetHashCode()
         {
-            var proposedValues = entry.CurrentValues;
-            var databaseValues = entry.GetDatabaseValues();
-
-
-            var orderStatusProperty = proposedValues.Properties.Where(p => p.Name == nameof(OrderSQL.OrderStatus)).FirstOrDefault();
-            if (orderStatusProperty != null)
-            {
-                var proposedValue = (string)proposedValues[orderStatusProperty];
-                var originalValue = (string)entry.OriginalValues[orderStatusProperty];
-                //New entries has no information
-                if (databaseValues != null)
-                {
-                    var databaseValue = (string)databaseValues[orderStatusProperty];
-
-                    if (databaseValue != originalValue)
-                    {
-                        throw new ConflictException($"Change order status can't be done expected status in database {databaseValue}, managing {originalValue} to set {proposedValue}");
-                    }
-                }
-            }
-            // Refresh original values to bypass next concurrency check
-            if (databaseValues != null)
-                entry.OriginalValues.SetValues(databaseValues);
+            return (GetRealType().ToString() + Code).GetHashCode();
         }
 
-        /// <summary>
-        /// Current stock 1 -> I pretend to increase -> 2
-        /// In the meanwhile, some process change the stock to 0, I'm trying to set 2 -> the error is correct and this action should be thrown again
-        /// </summary>
-        /// <param name="entry"></param>
-        private void ManageStockCampaignConcurrencyError(EntityEntry entry)
+        private Type GetRealType()
         {
-            var proposedValues = entry.CurrentValues;
-            var databaseValues = entry.GetDatabaseValues();
+            Type type = GetType();
 
+            if (type.ToString().Contains("Castle.Proxies."))
+                return type.BaseType;
 
-            var countryStockProperty = proposedValues.Properties.Where(p => p.Name == nameof(StockCampaignSQL.StockCountryQuantity)).FirstOrDefault();
-            var stockProperty = proposedValues.Properties.Where(p => p.Name == nameof(StockCampaignSQL.StockQuantity)).FirstOrDefault();
-            if (stockProperty != null)
-            {
-                var proposedValue = (int)proposedValues[stockProperty];
-                var originalValue = (int)entry.OriginalValues[stockProperty];
-                //New entries has no information
-                if (databaseValues != null)
-                {
-                    var databaseValue = (int)databaseValues[stockProperty];
-
-                    if (databaseValue != originalValue)
-                    {
-                        throw new ConflictException($"Campaign stock management can't be done expected stock in database {databaseValue}, managing {originalValue} to set {proposedValue}");
-                    }
-                }
-            }
-            if (countryStockProperty != null)
-            {
-                var proposedValue = (int?)proposedValues[countryStockProperty];
-                var originalValue = (int?)entry.OriginalValues[countryStockProperty];
-                //New entries has no information
-                if (databaseValues != null)
-                {
-                    var databaseValue = (int?)databaseValues[countryStockProperty];
-
-                    if (databaseValue.HasValue && originalValue.HasValue && databaseValue.Value != originalValue.Value)
-                    {
-                        //Campaign stock management can't be done expected stock in database 2, managing 1 to set 2
-                        //Solution -> increase 1, in database already 2, so set 3
-                        throw new ConflictException($"Campaign stock management can't be done expected country stock in database {databaseValue}, managing {originalValue} to set {proposedValue}");
-                    }
-                }
-            }
-            // Refresh original values to bypass next concurrency check
-            if (databaseValues != null)
-                entry.OriginalValues.SetValues(databaseValues);
+            return type;
         }
-
-        private static void ManageCampaignGroupConcurrencyError(EntityEntry entry)
-        {
-            //The ones trying to update
-            var currentValues = entry.CurrentValues;
-            var originalValues = entry.OriginalValues;
-            var databaseValues = entry.GetDatabaseValues();
-
-
-            var originalSold = (bool)originalValues["Sold"];
-            var databaseSold = (bool)databaseValues["Sold"];
-            var currentSold = (bool)currentValues["Sold"];
-
-            //Already sold and I didn't know
-            if (originalSold == false && databaseSold == true)
-            {
-                //entry.CurrentValues["Sold"] = databaseSold;
-                throw new ConflictException($"Changing sold concurrency error. DataBase value {databaseSold}, original value in entry {originalSold}. setting {currentSold}");
-            }
-            // Refresh original values to bypass next concurrency check
-            if (databaseValues != null)
-                entry.OriginalValues.SetValues(databaseValues);
-        }
-
-        private static void ManageCampaignConcurrencyError(EntityEntry entry)
-        {
-            var proposedValues = entry.CurrentValues;
-            var databaseValues = entry.GetDatabaseValues();
-            var originalValues = entry.OriginalValues;
-
-            foreach (var property in proposedValues.Properties)
-            {
-                if (property.Name == nameof(CampaignSQL.ModificationDate))
-                {
-                    var proposedValueDateTime = (DateTime?)proposedValues[property];
-                    //New entries has no information
-                    if (databaseValues != null)
-                    {
-                        var databaseValueDateTime = (DateTime?)databaseValues[property];
-                        if (proposedValueDateTime.HasValue && databaseValueDateTime.HasValue && (proposedValueDateTime.Value != databaseValueDateTime.Value))
-                        {
-                            proposedValues[property] = proposedValueDateTime.Value > databaseValueDateTime.Value ? proposedValueDateTime.Value : databaseValueDateTime.Value;
-                        }
-                    }
-                }
-                else
-                {
-                    var proposedValue = proposedValues[property]?.ToString();
-                    var originalValue = originalValues[property]?.ToString();
-                    //New entries has no information
-                    if (databaseValues != null)
-                    {
-                        var databaseValue = databaseValues[property]?.ToString();
-                        //If database value is different than my original value
-                        if ((originalValue == null && databaseValues != null) ||
-                            (originalValue == null && databaseValues != null) ||
-                            (originalValue != databaseValue)
-                        )
-                        {
-                            //Original are different but I'm setting the same as the database
-                            if (proposedValue != databaseValue)
-                            {
-                                throw new ConflictException($"Campaign modification can't be done - data {property.Name} - expected value in database {databaseValue ?? "-"}, original value {originalValue ?? "-"} to set {proposedValue ?? "-"}");
-                            }
-                        }
-                    }
-                }
-            }
-            // Refresh original values to bypass next concurrency check
-            if (databaseValues != null)
-                entry.OriginalValues.SetValues(databaseValues);
-        }
-
-        private List<int> ProcessModificationDataThroughRequests()
-        {
-            List<int> campaignList = new List<int>();
-            //Check if the entity modified is the campaign
-            //Update the modification date
-            var selectedEntityList = ChangeTracker.Entries()
-                                    .Where(x => x.Entity is CampaignSQL &&
-                                    (x.State == EntityState.Added || x.State == EntityState.Modified));
-
-            if (selectedEntityList?.Any() ?? false)
-            {
-                foreach (var entity in selectedEntityList)
-                {
-                    campaignList.Add(((CampaignSQL)entity.Entity).Id);
-                }
-            }
-
-            var requests = ChangeTracker.Entries()
-                                    .Where(x => x.Entity is RequestSQL &&
-                                    (x.State == EntityState.Added)).ToList();
-            if (requests?.Any() ?? false)
-            {
-
-                foreach (var request in requests)
-                {
-                    if ((request.Entity as RequestSQL).EntityType == EntityTypeEnum.Campaign)
-                    {
-                        if (int.TryParse((request.Entity as RequestSQL).EntityId, out var entityIdInt))
-                        {
-                            campaignList.Add(entityIdInt);
-                        }
-                    }
-                }
-                return campaignList;
-            }
-            return null;
-        }
-
-
-        private void EnumerationAsUnchanged()
-        {
-            IEnumerable<EntityEntry> enumerationEntries = ChangeTracker.Entries()
-                .Where(x => EnumerationTypes.Contains(x.Entity.GetType()));
-
-            foreach (EntityEntry enumerationEntry in enumerationEntries)
-            {
-                enumerationEntry.State = EntityState.Unchanged;
-            }
-        }
-    }
+    }   
 }
 
 
 
-La idea es: 
-- Que en BD se creen las tablas MarketplaceDelegation, CarMarketplaceFieldTypeRestriction, FieldTypeRestriction
-- FieldTypeRestriction cogerá los datos fijos del enumerado para que tanto en código como en BD vayan a la par y en código usar datos tipados
-- En Entity Framework, sólo se podrá acceder a CarMarketplaceFieldTypeRestriction desde MarketplaceDelegation y a FieldTypeRestriction desde CarMarketplaceFieldTypeRestriction y no de derecha a izquierda
+Estas son las configuraciones de las tablas:
 
 
-Al intentar crear la migración, algo debo tener mal porque me da este error:
+namespace RepositorySQLServer
+{
+    public partial class SQLContext
+	{
+		class EmailTemplateEntityTypeConfituration : IEntityTypeConfiguration<EmailTemplateConfigSQL>
+		{
+			public void Configure(EntityTypeBuilder<EmailTemplateConfigSQL> builder)
+			{
+				builder.ToTable("EmailTemplateConfig");
 
-Unable to create a 'DbContext' of type ''. The exception 'The property or navigation 'FieldTypeRestriction' cannot be added to the 'CarMarketplaceFieldTypeRestrictionSQL' type because a property or navigation with the same name already exists on the 'CarMarketplaceFieldTypeRestrictionSQL' type.' was thrown while attempting to create an instance. For the different patterns supported at design time, see https://go.microsoft.com/fwlink/?linkid=851728
+				builder.HasKey(o => o.Id);
+
+				builder.Property(p => p.ToMail)
+					.HasMaxLength(5000);
+
+				builder.Property(p => p.CCMail)
+					.HasMaxLength(5000);
+
+				builder.Property(p => p.CCOMail)
+					.HasMaxLength(5000);
+
+				builder.Property(p => p.BlobStorage)
+					.HasMaxLength(5000);
+
+				builder.Property(p => p.ToName)
+					.HasMaxLength(100);
+
+				builder.Property(p => p.Subject)
+					.HasMaxLength(150);
+
+				builder.Property(p => p.TemplateId)
+					.IsRequired();
+
+                builder.Property(p => p.TemplateName)
+					.HasMaxLength(50);
+
+                builder.Property(p => p.Code)					
+					.IsRequired();
+
+				builder.Property<int>("OwnerId")
+					.IsRequired();
+
+				builder.Property<int>("CountryId")
+					.IsRequired();
+
+				builder.Property<int>("CountryDelegationEmailId")
+					.IsRequired();
+
+				builder.Property(b => b.Enable)
+					   .HasDefaultValue(true)
+					   .IsRequired(true);
+
+				builder.HasIndex(x => x.Code)
+					.HasDatabaseName("IX_EmailTemplateConfig_Code")
+					.IsUnique(false);
+
+				builder.HasOne(x => x.EmailType)
+					   .WithOne()
+					   .HasForeignKey<EmailTemplateConfigSQL>(p => p.Code)
+					   .HasPrincipalKey<EmailTypeEnum>(p => p.Code)
+					   .HasConstraintName("FK_EmailTemplateConfig_EmailType_Code")
+					   .OnDelete(DeleteBehavior.Cascade);
+				
+
+
+			}
+		}
+	}
+}
+
+
+namespace RepositorySQLServer
+{
+    public partial class SQLContext
+	{
+		class CountryDelegationEmailEntityTypeConfiguration : IEntityTypeConfiguration<CountryDelegationEmailSQL>
+		{
+			public void Configure(EntityTypeBuilder<CountryDelegationEmailSQL> builder)
+			{
+				builder.ToTable("CountryDelegationEmail");
+
+				builder.HasKey(o => o.Id);
+
+				builder.Property(p => p.MailFrom)
+					.HasMaxLength(100)
+					.IsRequired();
+
+				builder.Property(p => p.MailApiKey)
+					.HasMaxLength(100)
+					.IsRequired();
+
+				builder.Property(p => p.ApiSecret)
+					.HasMaxLength(100)
+					.IsRequired();
+
+				builder.Property<int>("OwnerId")
+					.IsRequired();
+
+				builder.HasIndex("OwnerId", "Id")
+					 .IsUnique();
+
+				builder.HasMany(p => p.EmailTemplateConfig)
+					.WithOne(b => b.CountryDelegationEmail)
+					.HasPrincipalKey("OwnerId", "Id")
+					.HasForeignKey("OwnerId", "CountryDelegationEmailId")
+					.IsRequired()
+					.OnDelete(DeleteBehavior.NoAction);
+
+			}
+		}
+	}
+}
+
+Necesito que lo que te he pedido siga la misma premisa que esto pero con las tablas MarketplaceDelegation, CarMarketplaceFieldTypeRestriction y FieldTypeRestriction
