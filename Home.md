@@ -1,2 +1,2 @@
-services.AddScoped<IValidator<MarketplaceDelegationUpdateCommand>, MarketplaceDelegationUpdateCommandValidator>();
-services.AddScoped<IValidator<MarketplaceDelegationCreationCommand>, MarketplaceDelegationCreationCommandValidator>();
+Message: 
+  System.ArgumentException : Cannot instantiate implementation type 'AutoMapper.IMapper' for service type 'AutoMapper.IMapper'.
