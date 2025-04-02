@@ -35,3 +35,16 @@
     </dd>
   </dl>
 </div>
+
+
+
+restrictionLabels: { [key: string]: string } = {
+  Title: 'Título',
+  NumberOfDoors: 'Número de puertas'
+};
+
+
+<option *ngFor="let option of restrictionsOptions"
+        [value]="option.key">
+  {{ restrictionLabels[option.key] }} ({{ option.value }})
+</option>
