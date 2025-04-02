@@ -1,27 +1,14 @@
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
-import { FormGroup } from '@angular/forms';
-import { EnumRestrictions } from '../marketpalce-delegation'; // Ajusta la ruta si es distinta
+import { AbstractControl, ValidationErrors, FormArray } from '@angular/forms';
 
-@Component({
-  selector: 'pm-restrictions',
-  templateUrl: './restrictions.component.html',
-})
-export class RestrictionsComponent implements OnInit {
-  @Input() i: number = 0;
-  @Input() formGroup!: FormGroup;
-  @Output() onRestrictionDeleted = new EventEmitter();
+function uniqueRestrictionNamesValidator(control: AbstractControl): ValidationErrors | null {
+  if (!(control instanceof FormArray)) return null;
 
-  restrictionsOptions: { key: string, value: number }[] = [];
+  const names = control.controls.map(group => group.get('name')?.value);
+  const duplicates = names.filter((item, index) => names.indexOf(item) !== index);
 
-  constructor() { }
-
-  ngOnInit(): void {
-    this.restrictionsOptions = Object.keys(EnumRestrictions)
-      .filter(key => isNaN(Number(key))) // Solo las claves
-      .map(key => ({ key: key, value: EnumRestrictions[key as keyof typeof EnumRestrictions] }));
+  if (duplicates.length > 0) {
+    return { duplicateNames: true };
   }
 
-  removeRestriction(index: number): void {
-    this.onRestrictionDeleted.next(index);
-  }
+  return null;
 }
