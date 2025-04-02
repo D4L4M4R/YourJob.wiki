@@ -1,50 +1,27 @@
-<div [formGroup]="formGroup">
-  <dl class="row">
-    <dt class="col-sm-1 text-right">
-      <label attr.for="{{'name' + i}}">Name</label>
-    </dt>
-    <dd class="col-sm-6">
-      <select class="form-control"
-              id="{{'name' + i}}"
-              formControlName="name">
-        <option [ngValue]="null">-- Select --</option>
-        <option *ngFor="let option of restrictionsOptions"
-                [value]="option.key">
-          {{ option.key }} ({{ option.value }})
-        </option>
-      </select>
-    </dd>
-    <dt class="col-sm-2 text-right">
-      <label attr.for="{{'required' + i}}">Required</label>
-    </dt>
-    <dd class="col-sm-1">
-      <div class="checkbox">
-        <label>
-          <input type="checkbox"
-                 formControlName="required"
-                 id="{{'required' + i}}" />
-        </label>
-      </div>
-    </dd>
-    <dd class="col-sm-1 text-right">
-      <a id="btnRemove"
-         class="btn btn-toolbar"
-         (click)="removeRestriction(i)">
-         <span class="bi bi-x"></span>
-      </a>
-    </dd>
-  </dl>
-</div>
+import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { FormGroup } from '@angular/forms';
+import { EnumRestrictions } from '../marketpalce-delegation'; // Ajusta la ruta si es distinta
 
+@Component({
+  selector: 'pm-restrictions',
+  templateUrl: './restrictions.component.html',
+})
+export class RestrictionsComponent implements OnInit {
+  @Input() i: number = 0;
+  @Input() formGroup!: FormGroup;
+  @Output() onRestrictionDeleted = new EventEmitter();
 
+  restrictionsOptions: { key: string, value: number }[] = [];
 
-restrictionLabels: { [key: string]: string } = {
-  Title: 'Título',
-  NumberOfDoors: 'Número de puertas'
-};
+  constructor() { }
 
+  ngOnInit(): void {
+    this.restrictionsOptions = Object.keys(EnumRestrictions)
+      .filter(key => isNaN(Number(key))) // Solo las claves
+      .map(key => ({ key: key, value: EnumRestrictions[key as keyof typeof EnumRestrictions] }));
+  }
 
-<option *ngFor="let option of restrictionsOptions"
-        [value]="option.key">
-  {{ restrictionLabels[option.key] }} ({{ option.value }})
-</option>
+  removeRestriction(index: number): void {
+    this.onRestrictionDeleted.next(index);
+  }
+}
