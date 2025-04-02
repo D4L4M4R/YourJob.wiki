@@ -124,7 +124,6 @@ export class MarketplaceDelegationsDetailComponent extends ComponentBase impleme
                             <div class="card card-default">
                                    <div class="card-body">
                                           <div id="field-list">
-                                                 <span>{{marketplaceDelegation.Restrictions[0].Code}}</span>
                                                  <div *ngFor="let restriction of marketplaceDelegation.Restrictions">
                                                         <dl class="row">
                                                                <dt class="col-sm-1 text-right">
