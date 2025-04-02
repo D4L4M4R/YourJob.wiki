@@ -1,236 +1,189 @@
-Tengo esto en el service:
+Tengo este componente en Angular:
 
-        public async Task UpdateMarketplaceDelegation(MarketplaceDelegationUpdateCommand updateCommand)
-        {
-            try
-            {
-                List<CarMarketplaceFieldTypeRestrictionSQL> restrictions = null;
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
+import { SimpleDialogComponent } from 'src/app/shared/simple-dialog/simple-dialog.component';
+import { ActivatedRoute, Router } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
+import { MarketplaceDelegationService } from '../marketplaceDelegation.service';
+import { MarketplaceDelegation } from '../marketpalce-delegation';
+import { Subscription } from 'rxjs';
+import { ComponentBase } from "src/app/core/componentBase";
 
-                if (updateCommand.Restrictions != null && updateCommand.Restrictions.Any())
-                    restrictions = updateCommand.Restrictions.Select(x => new CarMarketplaceFieldTypeRestrictionSQL(new Ald.Omega.Dispatcher.Domain.Enums.FieldTypeRestrictionEnum(x.Name, x.Code), x.Required)).ToList();
+@Component({
+  selector: 'pm-marketplaceDelegations-detail',
+  templateUrl: './marketplaceDelegations-detail.component.html'
+})
+export class MarketplaceDelegationsDetailComponent extends ComponentBase implements OnInit, OnDestroy {
 
-                await _marketplaceDelegationRepository.UpdateMarketplaceDelegation(updateCommand.CarMarketplaceId, updateCommand.MarketplaceDelegationId, new MarketplaceDelegationSQL(updateCommand.Name, updateCommand.ApiUrl, updateCommand.MarketplaceId, updateCommand.LogoUrl, updateCommand.RecomendedBrowseNodes, restrictions));
-            }
-            catch (Exception ex)
-            {
-                _plasmaLogger.WriteLog("", LogCodes.Error, errorDescription: $"Error Delete MarketplaceDelegation {updateCommand.MarketplaceDelegationId}", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-                throw;
-            }
-        }
+  marketplaceDelegation: MarketplaceDelegation | undefined;
+  getSub: Subscription|undefined;
 
-Esto en el repository:
+  constructor(private route: ActivatedRoute, private router: Router, dialog: MatDialog, private marketplaceDelegationService: MarketplaceDelegationService) {
+    super(dialog);
+   }
+  
+  ngOnInit(): void {
+    let id: string = this.route.snapshot.params['id'];
+    let mkId: string = this.route.snapshot.params['mkId'];
 
-        public async Task UpdateMarketplaceDelegation(int carMarketplaceId, int marketplaceDelegationId, MarketplaceDelegationSQL marketplaceDelegation)
-        {
-            using (var _dbContext = new SQLContext(connectionString))
-            {
-                var marketplaceDelegationToUpdate = await _dbContext.MarketplaceDelegations.SingleAsync(t => t.CarMarketplace.Id == carMarketplaceId && t.Id == marketplaceDelegationId);
-                marketplaceDelegationToUpdate.UpdateProperties(marketplaceDelegation.ApiUrl, marketplaceDelegation.Name, marketplaceDelegation.MarketplaceId, marketplaceDelegation.RecomendedBrowseNodes, marketplaceDelegation.LogoUrl);
-                marketplaceDelegationToUpdate.SetCarMarketplaceFieldTypeRestrictions(marketplaceDelegation.CarMarketplaceFieldTypeRestrictions);
+    this.getMarketplaceDelegation(id, mkId);
+  }
+  getMarketplaceDelegation(id: string, mkId: string) {
+    this.getSub = this.marketplaceDelegationService.getMarketplaceDelegation(id, mkId).subscribe(
+      {
+        next: marketplaceDelegation => {
+          this.marketplaceDelegation = <MarketplaceDelegation>marketplaceDelegation;
 
-                await _dbContext.SaveChangesAsync();
-            }
-        }
+          console.log(this.marketplaceDelegation);
+        },
+        error: (error: EntityTrackerError) => this.onSaveError(error)
+      }
+    );
+  }
 
-Y esto en la entidad de dominio:
-
-    public class MarketplaceDelegationSQL : BaseEntitySQL, IEncryptationOnlyDecrypt
-    {
-        internal MarketplaceDelegationSQL()
-        {
-
-        }
-
-        public MarketplaceDelegationSQL(string name, string apiUrl, string marketplaceId, string logoUrl, string recomendedBrowseNodes = null, List<CarMarketplaceFieldTypeRestrictionSQL> carMarketplaceFieldTypeRestriction = null) : this()
-        {
-            Name = name;
-            ApiUrl = apiUrl;
-            LogoUrl = logoUrl;
-            RecomendedBrowseNodes = recomendedBrowseNodes;
-            MarketplaceId = marketplaceId;
-            CarMarketplaceFieldTypeRestrictions = carMarketplaceFieldTypeRestriction ?? new();
-        }
-
-        /// <summary>
-        /// Name of the delegation
-        /// </summary>		
-        public string Name { get; private set; }
-        /// <summary>
-        /// Api URL used to connect to the delegation
-        /// </summary>		
-        public string ApiUrl { get; private set; }
-        /// <summary>
-        /// Logo URL used to show the image
-        /// </summary>		
-        public string LogoUrl { get; private set; }
-        /// <summary>
-        /// Used to connect to AMZ
-        /// </summary>        
-        public string RecomendedBrowseNodes { get; private set; }
-        /// <summary>
-        /// List of country delegations asociated to Marketplace delegations FK
-        /// </summary>
-        public virtual List<CountryDelegationSQL> CountryDelegation { get; set; }
-
-        public virtual List<CarMarketplaceFieldTypeRestrictionSQL> CarMarketplaceFieldTypeRestrictions { get; set; }
-
-        /// <summary>
-        /// Marketplace type
-        /// </summary>
-        [NotMapped]
-        public string MarketplaceTypeComputed
-        {
-            get
-            {
-                return CarMarketplace?.MarketplaceType;
-            }
-        }
-
-        /// <summary>
-		/// MarketplaceId. Unique value for each marketplace delegation
-		/// </summary>		
-        public string MarketplaceId { get; internal set; }
+  ngOnDestroy(): void {
+    if (this.getSub!=undefined)
+      this.getSub.unsubscribe();
+  }
+}
 
 
+<div class="row omega-search-nav">
+       <div class="col">
+              <h2>Marketplace Delegation Detail</h2>
+       </div>
+</div>
+<div class="grid-content"
+     *ngIf="marketplaceDelegation">
+       <div class="row">
+              <div class="col-md-4">
+                     <div class="card card-default">
+                            <div class="card-body">
+                                   <div asp-validation-summary="ModelOnly"
+                                        class="text-danger"></div>
+                                   <div class="form-group">
+                                          <label for="Code"
+                                                 class="control-label">Id</label>
+                                          <label class="form-control"
+                                                 id="Code">{{marketplaceDelegation.Id}}</label>
+                                   </div>
+                                   <div class="form-group">
+                                          <label for="Name"
+                                                 class="control-label">Api Url</label>
+                                          <label class="form-control"
+                                                 id="Name">{{marketplaceDelegation.ApiUrl}}</label>
 
-        /// <summary>
-        /// CarMarketplaceSQL FK
-        /// </summary>
-        public virtual CarMarketplaceSQL CarMarketplace { get; set; }
+                                   </div>
+                                   <div class="form-group">
+                                          <label for="CountrySource"
+                                                 class="control-label">Name</label>
+                                          <label class="form-control"
+                                                 id="CountrySource">{{marketplaceDelegation.Name}}</label>
 
-        public void UpdateProperties(string apiUrl, string name, string marketplaceId, string recomendedBrowseNodes, string logoUrl)
-        {
-            Name = name;
-            ApiUrl = apiUrl;
-            LogoUrl = logoUrl;
-            RecomendedBrowseNodes = recomendedBrowseNodes;
-            MarketplaceId = marketplaceId;
-        }
-        private bool _decrypted;
-        public bool Decrypted => _decrypted;
-        public object Decrypt()
-        {
-            if (!_decrypted)
-            {
-                MarketplaceId = Encrypter.Decrytp(MarketplaceId);
-                _decrypted = true;
-            }
-            return this;
-        }
+                                   </div>
+                                   <div class="form-group">
+                                          <label for="Locale"
+                                                 class="control-label">Marketplace Id</label>
+                                          <label class="form-control"
+                                                 id="Locale">{{marketplaceDelegation.MarketplaceId}}</label>
 
-        public void SetCarMarketplaceFieldTypeRestrictions(IEnumerable<CarMarketplaceFieldTypeRestrictionSQL> fieldTypeRestrictions)
-        {
-            //if (!(fieldTypeRestrictions?.Any() ?? false))
-            //    throw new ArgumentNullException(nameof(fieldTypeRestrictions));
+                                   </div>
+                                   <div class="form-group">
+                                          <label for="CountryURL"
+                                                 class="control-label">Recomended Browse Nodes</label>
+                                          <label class="form-control"
+                                                 id="CountryURL">{{marketplaceDelegation.RecomendedBrowseNodes}}</label>
+                                   </div>
+                                   <div class="form-group">
+                                          <label for="Tenant"
+                                                 class="control-label">Marketplace Type</label>
+                                          <label class="form-control"
+                                                 id="Tenant">{{marketplaceDelegation.MarketplaceType}}</label>
 
-            if (!(fieldTypeRestrictions?.Any() ?? false))
-            {
-                CarMarketplaceFieldTypeRestrictions.Clear();
-                return;
-            }
+                                   </div>
+                                   <div class="form-group">
+                                          <label for="Tenant"
+                                                 class="control-label">Logo Url</label>
+                                          <label class="form-control"
+                                                 id="Tenant">{{marketplaceDelegation.LogoUrl}}</label>
+                                          <img class="img-circle elevation-2"
+                                               src={{marketplaceDelegation.LogoUrl}}
+                                               style="border: 3px solid #fff;
+							height: auto; width: 120px; background-color: white; box-shadow: 0 3px 6px rgba(0,0,0,.16),0 3px 6px rgba(0,0,0,.23)!important; ">
 
-            if (fieldTypeRestrictions.Select(r => r.FieldTypeRestriction).Distinct().Count() != fieldTypeRestrictions.Count())
-                throw new InvalidOperationException($"Duplicate Restrictions found in the marketplace {MarketplaceId}.");
+                                   </div>
+                            </div>
+                     </div>
+              </div>
+              <div class="col-md-6">
+                     <ng-container *ngIf="marketplaceDelegation.Restrictions === undefined || marketplaceDelegation.Restrictions.length == 0">
+                            <span>No hay restrictions</span>
+                     </ng-container>
+                     <ng-container *ngIf="marketplaceDelegation.Restrictions !== undefined">
+                            <div class="card card-default">
+                                   <div class="card-body">
+                                          <div id="field-list">
+                                                 <span>{{marketplaceDelegation.Restrictions[0].Code}}</span>
+                                                 <div *ngFor="let restriction of marketplaceDelegation.Restrictions">
+                                                        <dl class="row">
+                                                               <dt class="col-sm-1 text-right">
+                                                                      <label>Key</label>
+                                                               </dt>
+                                                               <dd class="col-sm-2">
+                                                                      <label
+                                                                             class="form-control">{{restriction.Code}}</label>
+                                                               </dd>
+                                                               <dt class="col-sm-1 text-right">
+                                                                      <label>Required</label>
+                                                               </dt>
+                                                               <dd class="col-sm-3">
+                                                                      <!-- <label>
+                                                                      <input type="checkbox"
+                                                                             id="Required"
+                                                                             disabled
+                                                                             [checked]="restriction.Required" />
+                                                               </label> -->
+                                                               </dd>
+                                                        </dl>
+                                                 </div>
+                                          </div>
+                                   </div>
+                            </div>
+                     </ng-container>
+              </div>
+              <div class="col-md-12">
+                     <br />
+                     <a [routerLink]="['/marketplaceDelegations']"
+                        class="btn btn-outline-secondary">Back to List</a>
+              </div>
+       </div>
+</div>
 
-            // first create instances to avoid partial state update
-            var instances = fieldTypeRestrictions.Select(t => new CarMarketplaceFieldTypeRestrictionSQL(t.FieldTypeRestriction, t.Required)).ToList();
+Por qué si en el console.log(this.marketplaceDelegation); del método getMarketplaceDelegation pinta esto:
 
-            // update collection
-            CarMarketplaceFieldTypeRestrictions.Clear();
-            CarMarketplaceFieldTypeRestrictions.AddRange(instances);
-        }
-
-        public void AddFieldTypeRestriction(CarMarketplaceFieldTypeRestrictionSQL fieldTypeRestriction)
-        {
-            if (fieldTypeRestriction == null)
-                throw new ArgumentNullException(nameof(fieldTypeRestriction));
-
-            if (CarMarketplaceFieldTypeRestrictions.Any(x => x.FieldTypeRestriction == fieldTypeRestriction.FieldTypeRestriction))
-                throw new InvalidOperationException($"There restriction with name '{fieldTypeRestriction.FieldTypeRestriction}' already exists for the marketplace {MarketplaceId}.");
-
-            var restriction = new CarMarketplaceFieldTypeRestrictionSQL(fieldTypeRestriction.FieldTypeRestriction, fieldTypeRestriction.Required);
-            CarMarketplaceFieldTypeRestrictions.Add(restriction);
-        }
-    }
-
-
-Las relaciones están configuradas así:
-
-		class MarketplaceDelegationEntityTypeConfiguration : IEntityTypeConfiguration<MarketplaceDelegationSQL>
-		{
-			public void Configure(EntityTypeBuilder<MarketplaceDelegationSQL> builder)
-			{
-				builder.ToTable("MarketplaceDelegation");
-				builder.HasKey(o => o.Id);
-
-				builder.Property(b => b.Name).IsRequired();
-				builder.Property(b => b.ApiUrl).IsRequired();					
-                builder.Property(b => b.LogoUrl).IsRequired()
-					.HasDefaultValue("https://www.aldautomotive.es/Portals/spain/ald_automotive_logo.png");
-                builder.Property("CarMarketplaceId")
-					.IsRequired()
-					.HasDefaultValue(1);
-
-				builder.Property(b => b.RecomendedBrowseNodes)
-					.IsRequired()
-					.HasDefaultValue("15143778031");
-
-				builder.HasMany(b => b.CarMarketplaceFieldTypeRestrictions)
-					.WithOne()
-					.IsRequired()
-					.HasPrincipalKey(p => p.Id)
-					.OnDelete(DeleteBehavior.Cascade);
-
-				builder.HasIndex("CarMarketplaceId")
-					.HasDatabaseName("IX_MarketplaceDelegation_CarMarketplaceId");				
-
-			}
-		}
-
-        class CarMarketplaceFieldTypeRestrictionConfiguration : IEntityTypeConfiguration<CarMarketplaceFieldTypeRestrictionSQL>
-        {
-            public void Configure(EntityTypeBuilder<CarMarketplaceFieldTypeRestrictionSQL> builder)
-            {
-                builder.ToTable("CarMarketplaceFieldTypeRestriction");
-
-                builder.Ignore(x => x.Id);
-
-                builder.Property(b => b.Required)
-                       .HasDefaultValue(true)
-                       .IsRequired(true);
-
-                builder.HasKey(x => new { x.MarketplaceDelegationId, x.FieldTypeRestrictionCode });
-
-                builder.HasOne(x => x.FieldTypeRestriction)
-                       .WithMany()
-                       .HasForeignKey(c => c.FieldTypeRestrictionCode)
-                       .HasPrincipalKey(p => p.Code)
-                       .OnDelete(DeleteBehavior.Cascade);
-
-                builder.HasOne<MarketplaceDelegationSQL>()
-                    .WithMany(x => x.CarMarketplaceFieldTypeRestrictions)
-                    .HasForeignKey(x => x.MarketplaceDelegationId)
-                    .HasPrincipalKey(x => x.Id)
-                    .OnDelete(DeleteBehavior.Cascade);
-            }
-        }
-
-
-public DbSet<MarketplaceDelegationSQL> MarketplaceDelegations { get; set; }
-
-En el OnModelCreating:
-modelBuilder.ApplyConfiguration(new MarketplaceDelegationEntityTypeConfiguration());
-modelBuilder.ApplyConfiguration(new CarMarketplaceFieldTypeRestrictionConfiguration());
-
-modelBuilder.Entity<FieldTypeRestrictionEnum>().HasData(
-   FieldTypeRestrictionEnum.Title,
-   FieldTypeRestrictionEnum.NumberOfDoors
-   );
-
-modelBuilder.Entity<FieldTypeRestrictionEnum>(x =>
 {
-    x.ToTable("FieldTypeRestriction").HasKey(p => p.Code);
-    x.Property(p => p.Code).HasColumnName("Code");
-    x.Property(r => r.Description)
-        .HasColumnName("Description");
-});
+    "restrictions": [
+        {
+            "code": 1,
+            "name": "Title",
+            "required": true
+        },
+        {
+            "code": 2,
+            "name": "NumberOfDoors",
+            "required": false
+        }
+    ],
+    "Id": 6,
+    "Name": "Spanish Mock.",
+    "ApiUrl": "https://mws-eu.amazonservices.com",
+    "RecomendedBrowseNodes": "15143778031",
+    "MarketplaceId": "Mock",
+    "CarMarketplaceId": 4,
+    "MarketplaceType": "Mock",
+    "CarMarketplaceName": "Mock",
+    "LogoUrl": "https://www.aldautomotive.es/Portals/spain/ald_automotive_logo.png"
+}
+
+en el html muestra el ng-container que tiene el texto "No hay restrictions" en vez del que tiene el ngFor?
