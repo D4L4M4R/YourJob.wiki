@@ -1,9 +1,65 @@
-Error: src/app/marketplaceDelegations/marketplaceDelegations/marketplaceDelegations.component.html:113:92 - error TS2532: Object is possibly 'undefined'.
+Vale el componente Restrictions se ve así:
 
-113                                           *ngFor="let restriction of marketplaceDelegation.restrictions; let i=index">
-                                                                                               ~~~~~~~~~~~~
+import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { FormGroup } from '@angular/forms';
 
-  src/app/marketplaceDelegations/marketplaceDelegations/marketplaceDelegations.component.ts:14:16
-    14   templateUrl: './marketplaceDelegations.component.html'
-                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    Error occurs in the template of component MarketplaceDelegationsComponent.
+@Component({
+  selector: 'pm-restrictions',
+  templateUrl: './restrictions.component.html',
+})
+export class RestrictionsComponent implements OnInit {
+  @Input() i: number = 0;
+  @Input() formGroup!: FormGroup;
+  @Output() onRestrictionDeleted = new EventEmitter();
+
+  constructor() { }
+
+  ngOnInit(): void {
+  }
+
+  removeRestriction(index:number):void
+  {
+    this.onRestrictionDeleted.next(index);
+  }
+}
+
+
+<div [formGroup]="formGroup">
+    <dl class="row">
+        <dt class="col-sm-1 text-right">
+            <label attr.for="{{'name' + i }}">Name</label>
+        </dt>
+        <dd class="col-sm-6">
+            <input id="{{'name'+ i }}"
+                   class="form-control"
+                   formControlName="name" />
+        </dd>
+        <dt class="col-sm-2 text-right">
+            <label attr.for="{{'required' + i }}">Required</label>
+        </dt>
+        <dd class="col-sm-1">
+            <div class="checkbox">
+                <label>
+                    <input type="checkbox"
+                           formControlName="required"
+                           id="{{'required' + i }}" />
+                </label>
+            </div>
+        </dd>
+        <dd class="col-sm-1 text-right">
+            <a id="btnRemove"
+               class="btn btn-toolbar"
+               (click)="removeRestriction(i)"><span class="bi bi-x"></span></a>
+        </dd>
+    </dl>
+ </div>
+
+
+Pero necesito que el campo name, en vez de un input, sea un select con el código y descripción del enumerado EnumRestrictions 
+
+Donde:
+
+export enum EnumRestrictions {
+  Title = 1,
+  NumberOfDoors = 2
+}
