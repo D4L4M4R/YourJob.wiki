@@ -152,3 +152,85 @@ Y esto en la entidad de dominio:
             CarMarketplaceFieldTypeRestrictions.Add(restriction);
         }
     }
+
+
+Las relaciones están configuradas así:
+
+		class MarketplaceDelegationEntityTypeConfiguration : IEntityTypeConfiguration<MarketplaceDelegationSQL>
+		{
+			public void Configure(EntityTypeBuilder<MarketplaceDelegationSQL> builder)
+			{
+				builder.ToTable("MarketplaceDelegation");
+				builder.HasKey(o => o.Id);
+
+				builder.Property(b => b.Name).IsRequired();
+				builder.Property(b => b.ApiUrl).IsRequired();					
+                builder.Property(b => b.LogoUrl).IsRequired()
+					.HasDefaultValue("https://www.aldautomotive.es/Portals/spain/ald_automotive_logo.png");
+                builder.Property("CarMarketplaceId")
+					.IsRequired()
+					.HasDefaultValue(1);
+
+				builder.Property(b => b.RecomendedBrowseNodes)
+					.IsRequired()
+					.HasDefaultValue("15143778031");
+
+				builder.HasMany(b => b.CarMarketplaceFieldTypeRestrictions)
+					.WithOne()
+					.IsRequired()
+					.HasPrincipalKey(p => p.Id)
+					.OnDelete(DeleteBehavior.Cascade);
+
+				builder.HasIndex("CarMarketplaceId")
+					.HasDatabaseName("IX_MarketplaceDelegation_CarMarketplaceId");				
+
+			}
+		}
+
+        class CarMarketplaceFieldTypeRestrictionConfiguration : IEntityTypeConfiguration<CarMarketplaceFieldTypeRestrictionSQL>
+        {
+            public void Configure(EntityTypeBuilder<CarMarketplaceFieldTypeRestrictionSQL> builder)
+            {
+                builder.ToTable("CarMarketplaceFieldTypeRestriction");
+
+                builder.Ignore(x => x.Id);
+
+                builder.Property(b => b.Required)
+                       .HasDefaultValue(true)
+                       .IsRequired(true);
+
+                builder.HasKey(x => new { x.MarketplaceDelegationId, x.FieldTypeRestrictionCode });
+
+                builder.HasOne(x => x.FieldTypeRestriction)
+                       .WithMany()
+                       .HasForeignKey(c => c.FieldTypeRestrictionCode)
+                       .HasPrincipalKey(p => p.Code)
+                       .OnDelete(DeleteBehavior.Cascade);
+
+                builder.HasOne<MarketplaceDelegationSQL>()
+                    .WithMany(x => x.CarMarketplaceFieldTypeRestrictions)
+                    .HasForeignKey(x => x.MarketplaceDelegationId)
+                    .HasPrincipalKey(x => x.Id)
+                    .OnDelete(DeleteBehavior.Cascade);
+            }
+        }
+
+
+public DbSet<MarketplaceDelegationSQL> MarketplaceDelegations { get; set; }
+
+En el OnModelCreating:
+modelBuilder.ApplyConfiguration(new MarketplaceDelegationEntityTypeConfiguration());
+modelBuilder.ApplyConfiguration(new CarMarketplaceFieldTypeRestrictionConfiguration());
+
+modelBuilder.Entity<FieldTypeRestrictionEnum>().HasData(
+   FieldTypeRestrictionEnum.Title,
+   FieldTypeRestrictionEnum.NumberOfDoors
+   );
+
+modelBuilder.Entity<FieldTypeRestrictionEnum>(x =>
+{
+    x.ToTable("FieldTypeRestriction").HasKey(p => p.Code);
+    x.Property(p => p.Code).HasColumnName("Code");
+    x.Property(r => r.Description)
+        .HasColumnName("Description");
+});
