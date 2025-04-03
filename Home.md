@@ -8,16 +8,5 @@
     "MarketplaceId": "Mock",
     "MarketplaceType": "Amz",
     "LogoUrl": "https://www.aldautomotive.es/Portals/spain/ald_automotive_logo.png",
-    "restrictions": [
-        {
-            "code": null,
-            "name": "NumberOfDoors",
-            "required": true
-        },
-        {
-            "code": null,
-            "name": "Title",
-            "required": true
-        }
-    ]
+    "restrictions": []
 }
