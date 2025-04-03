@@ -1,4 +1,7 @@
-restrictions = updateCommand.Restrictions.Select(x =>
-    new CarMarketplaceFieldTypeRestrictionSQL(
-        FieldTypeRestrictionEnum.New(x.Code), x.Required)
-).ToList();
+CarMarketplaceFieldTypeRestrictionSQL - Added
+CarMarketplaceFieldTypeRestrictionSQL - Added
+FieldTypeRestrictionEnum - Modified
+FieldTypeRestrictionEnum - Modified
+CarMarketplaceFieldTypeRestrictionSQL - Deleted
+CarMarketplaceFieldTypeRestrictionSQL - Deleted
+MarketplaceDelegationSQL - Unchanged
