@@ -1,7 +1,1 @@
-CarMarketplaceFieldTypeRestrictionSQL - Added
-CarMarketplaceFieldTypeRestrictionSQL - Added
-FieldTypeRestrictionEnum - Modified
-FieldTypeRestrictionEnum - Modified
-CarMarketplaceFieldTypeRestrictionSQL - Deleted
-CarMarketplaceFieldTypeRestrictionSQL - Deleted
-MarketplaceDelegationSQL - Unchanged
+var originalRestrictions = new List<RestrictionView>(marketplaceDelegationDetail.Restrictions);
