@@ -1,4 +1,4 @@
-  friendlyRestrictionNames: { [key: string]: string } = {
-    Title: 'Title',
-    NumberOfDoors: 'Number of doors'
-  };
+export enum EnumRestrictions {
+  MaximumCompatibleNumberSeats = 1,
+  NumberOfDoors = 2
+}
