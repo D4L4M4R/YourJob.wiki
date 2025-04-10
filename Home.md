@@ -1,16 +1,12 @@
-            var restrictions = new List<RestrictionView>() {
-                    new RestrictionView {
-                        Code = 1,
-                        Name = FieldTypeRestrictionValuesEnum.MaximumCompatibleNumberSeats.ToString(), Required = true
-                    },
-                };
+var validErrorStatuses = new[]
+{
+    CampaignStatusEnum.CancelError.ToString(),
+    CampaignStatusEnum.PublishingError.ToString(),
+    "SoldWithError"
+};
 
-            var newRestriction = new RestrictionView
-            {
-                Code = 2,
-                Name = FieldTypeRestrictionValuesEnum.NumberOfDoors.ToString(),
-                Required = false
-            };
-
-foreach (var originalRestriction in marketplaceDelegationDetailAPI.Restrictions){
+if (!string.IsNullOrWhiteSpace(campaignStatus) &&
+    !validErrorStatuses.Contains(campaignStatus, StringComparer.OrdinalIgnoreCase))
+{
+    throw new ArgumentException($"El estado '{campaignStatus}' no es válido.");
 }
