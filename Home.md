@@ -1,18 +1,6 @@
-[Theory]
-[InlineData("CancelError")]
-[InlineData("PublishingError")]
-[InlineData("SoldWithError")]
-public async Task RetryOperations_WithValidCampaignStatus_ShouldReturnOkOrNoContent(string campaignStatus)
-{
-    // Arrange
-    campaignService.Setup(x => x.GetCampaignsErrored(It.IsAny<CampaignsErroredQueryCommand>()))
-        .ReturnsAsync(new PagedResult<Campaign> { Results = new List<Campaign>() });
+Severity	Code	Description	Project	File	Line	Suppression State
+Error (active)	CS1061	'AndWhichConstraint<ObjectAssertions, NoContentResult>' does not contain a definition for 'Or' and no accessible extension method 'Or' accepting a first argument of type 'AndWhichConstraint<ObjectAssertions, NoContentResult>' could be found (are you missing a using directive or an assembly reference?)	OmegaAdminAPI.Tests	C:\Projects\Omega-API\Plasma2API\XUnitTestOmegaAdminAPI\Controllers\CampaignsControllerTest_L0.cs	313	
 
-    var result = await campaignsController.Object.RetryOperations("ES", campaignStatus, null, null);
-
-    // Assert
-    result.Should().BeOfType<NoContentResult>().Or.BeOfType<OkObjectResult>();
-}
 
 
 [Theory]
