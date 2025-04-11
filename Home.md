@@ -1,23 +1,31 @@
-OmegaAdminAPI.Tests.Controllers.CampaignsControllerTest_L0.RetryOperations_WithInvalidCampaignStatus_ShouldThrowValidationException(campaignStatus: "InvalidStatus")
-  Source: CampaignsControllerTest_L0.cs line 320
-  Duration: 4 ms
+public async Task<Omega.Business.PagedResult<CampaignErroredData>> GetCampaignsErrored(CampaignsErroredQueryCommand command)
+{
+    Omega.Business.PagedResult<CampaignErroredData> result = null;
 
- Message: 
-   Expected a <FluentValidation.ValidationException> to be thrown, but found <System.NullReferenceException>:
-   System.NullReferenceException: Object reference not set to an instance of an object.
-      at OmegaAdminAPI.Controllers.CampaignsController.RetryOperations(String countryCode, String campaignStatus, Nullable`1 pageSize, Nullable`1 page) in C:\Projects\Omega-API\Plasma2API\OmegaAdminAPI\Controllers\CampaignsController.cs:line 253
-      at OmegaAdminAPI.Tests.Controllers.CampaignsControllerTest_L0.<>c__DisplayClass29_0.<<RetryOperations_WithInvalidCampaignStatus_ShouldThrowValidationException>b__0>d.MoveNext() in C:\Projects\Omega-API\Plasma2API\XUnitTestOmegaAdminAPI\Controllers\CampaignsControllerTest_L0.cs:line 323
-   --- End of stack trace from previous location ---
-      at FluentAssertions.Specialized.AsyncFunctionAssertions`2.InvokeWithInterceptionAsync(Func`1 action).
+    if (command != null && command.PageNumber.HasValue && command.PageSize.HasValue)
+    {
+        ValidateCampaignsErroredQuery(command);
 
- Stack Trace: 
-   XUnit2TestFramework.Throw(String message)
-   TestFrameworkProvider.Throw(String message)
-   DefaultAssertionStrategy.HandleFailure(String message)
-   AssertionScope.FailWith(Func`1 failReasonFunc)
-   AssertionScope.FailWith(Func`1 failReasonFunc)
-   AssertionScope.FailWith(String message, Object[] args)
-   DelegateAssertionsBase`2.ThrowInternal[TException](Exception exception, String because, Object[] becauseArgs)
-   AsyncFunctionAssertions`2.ThrowAsync[TException](String because, Object[] becauseArgs)
-   CampaignsControllerTest_L0.RetryOperations_WithInvalidCampaignStatus_ShouldThrowValidationException(String campaignStatus) line 326
-   --- End of stack trace from previous location ---
+        try
+        {
+            result = await _campaignRepository.GetCampaignsErrored(command.PageSize.Value, command.PageNumber.Value, command.CountryCode, command.CampaignStatus);
+        }
+        catch (Exception ex)
+        {
+            _plasmaLogger.WriteLog(string.Empty, LogCodes.Error, errorDescription: $"Getting from SQL campaigns errored {ex.Message} {ex.InnerException?.Message}", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+            throw;
+        }
+    }
+
+    return result;
+}
+
+private void ValidateCampaignsErroredQuery(CampaignsErroredQueryCommand command)
+{
+    var result = _campaignsErroredQueryValidator.Validate(command);
+    if (!result.IsValid)
+    {
+        throw new Infrastructure.Exceptions.ValidationException(result);
+    }
+
+}
