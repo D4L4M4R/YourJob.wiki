@@ -1,7 +1,16 @@
-Vale, me he fijado que tenía declarado 
+[Theory]
+[InlineData("InvalidStatus")]
+[InlineData("RandomStuff")]
+public async Task RetryOperations_WithInvalidCampaignStatus_ShouldThrowValidationException(string campaignStatus)
+{
+    // Arrange: simulas que el servicio lanza una ValidationException cuando se usa un status inválido
+    campaignService.Setup(x => x.GetCampaignsErrored(It.IsAny<CampaignsErroredQueryCommand>()))
+                   .Throws(new ValidationException("CampaignStatus not valid"));
 
-private readonly IValidator<CampaignsErroredQueryCommand> _campaignsErroredQueryValidator;
+    // Act
+    Func<Task> act = async () => await campaignsController.Object.RetryOperations("ES", campaignStatus, null, null);
 
-pero no se lo pasaba en el constructor.
-
-No sé si esto tiene que ver o no afecta para el test
+    // Assert
+    await act.Should().ThrowAsync<ValidationException>()
+        .WithMessage("CampaignStatus not valid");
+}
