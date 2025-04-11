@@ -1,16 +1,11 @@
-    [Serializable]
-    public class CampaignsErroredQueryCommand
-    {
-        public int? PageSize { get; private set; }
-        public int? PageNumber { get; private set; }
-        public string CountryCode { get; }
-        public string CampaignStatus { get; }
-
-        public CampaignsErroredQueryCommand(int? pageSize = 10, int? pageNumber = 1, string countryCode = "", string campaignStatus = null)
+        [Theory]
+        [InlineData("InvalidStatus")]
+        [InlineData("SomethingElse")]
+        public async Task RetryOperations_WithInvalidCampaignStatus_ShouldThrowValidationException(string campaignStatus)
         {
-            PageSize = pageSize;
-            PageNumber = pageNumber;
-            CountryCode = countryCode;
-            CampaignStatus = campaignStatus;
+            // Act
+            Func<Task> act = async () => await campaignsController.Object.RetryOperations("ES", campaignStatus, null, null);
+
+            // Assert
+            await act.Should().ThrowAsync<ValidationException>();
         }
-    }
