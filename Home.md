@@ -31,6 +31,3 @@ using (var _dbContext = new SQLContext(connectionString))
                            PublicationStatus = campaignGroupCountryDelegation.PublicationStatus
                        }).AsNoTracking().ToList();
 }
-
-
-![image](https://github.com/user-attachments/assets/fb01ebb2-c360-4ebf-b725-847c28dc032f)
