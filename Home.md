@@ -1,66 +1,41 @@
-                    var requests = _dbContext.Requests
-                                        .Include(x => x.CountryDelegation)
-                                        .ThenInclude(x => x.MarketplaceDelegation)
-                                        .Where(x => x.EntityId == campaignId.ToString() &&
-                                                    x.EntityType == EntityTypeEnum.Campaign &&
-                                                    x.CountryDelegation.MarketplaceDelegation.MarketplaceId == marketplaceId);
-
-
-
-public List<RequestWithPublicationStatus> GetErroredRequests(List<int> campaignIds, string marketplaceId)
-{
-    using var _dbContext = new SQLContext(connectionString);
-
-    var requests = _dbContext.Requests
-        .Include(r => r.CountryDelegation)
-            .ThenInclude(cd => cd.MarketplaceDelegation)
-        .Include(r => r.EntityType)
-        .Include(r => r.RequestType)
-        .Where(r => r.EntityType.Id == EntityTypeEnum.Campaign.Id && 
-                    r.RequestType.Id == RequestTypeEnum.CancelCampaign.Id && 
-                    campaignIds.Contains(int.Parse(r.EntityId)) &&
-                    r.CountryDelegation.MarketplaceDelegation.MarketplaceId == marketplaceId)
-        .AsNoTracking()
-        .ToList();
-
-    // Para cada request, cargar Campaign con CampaignGroup y CGCDs
-    var campaignIdsSet = requests.Select(r => int.Parse(r.EntityId)).Distinct().ToList();
-
-    var campaigns = _dbContext.Campaigns
-        .Where(c => campaignIdsSet.Contains(c.Id))
-        .Include(c => c.CampaignGroup)
-            .ThenInclude(cg => cg.CampaignGroupCountryDelegations)
-        .AsNoTracking()
-        .ToList();
-
-    var result = new List<RequestWithPublicationStatus>();
-
-    foreach (var request in requests)
-    {
-        var campaignId = int.Parse(request.EntityId);
-        var campaign = campaigns.FirstOrDefault(c => c.Id == campaignId);
-        if (campaign == null) continue;
-
-        var cgcd = campaign.CampaignGroup.CampaignGroupCountryDelegations
-            .FirstOrDefault(cgcd =>
-                cgcd.CountryDelegation.Id == request.CountryDelegation.Id &&
-                cgcd.MarketplaceDelegation.MarketplaceId == marketplaceId);
-
-        if (cgcd != null &&
-            (cgcd.PublicationStatus == PublicationStatusEnum.CancelError.Code || cgcd.SoldWithError))
+        public List<RequestData> GetErroredRequests(int campaignId, string marketplaceId, string errorType)
         {
-            result.Add(new RequestWithPublicationStatus
+            try
             {
-                RequestId = request.Id,
-                Date = request.Date,
-                EntityId = request.EntityId,
-                CampaignGroupId = campaign.CampaignGroup.Id,
-                CountryDelegationId = request.CountryDelegation.Id,
-                MarketplaceId = marketplaceId,
-                PublicationStatus = cgcd.PublicationStatus
-            });
-        }
-    }
+                using (var _dbContext = new SQLContext(connectionString))
+                {
+                    var data = (from req in _dbContext.Requests
+                                join c in _dbContext.Campaigns on req.EntityId equals c.Id.ToString()
+                                join cg in _dbContext.CampaignGroup.Include(x => x.PricingGroups) on c.CampaignGroup.Id equals cg.Id
+                                join cgcd in _dbContext.CampaignGroupCountryDelegation on cg.Id equals cgcd.CampaignGroup.Id
+                                join ca in _dbContext.Car on cg.Car.Id equals ca.Id
+                                join cd in _dbContext.CountryDelegations on cgcd.CountryDelegation.Id equals cd.Id
+                                join mkd in _dbContext.MarketplaceDelegations on cd.MarketplaceDelegation.Id equals mkd.Id
+                                where mkd.MarketplaceId == marketplaceId && cgcd.PublicationStatus == errorType //&&
+                                //campaignsArray.Contains(c.Id)
+                                orderby c.Id descending
+                                select new RequestDataReview { 
+                                    Request = req,
+                                    CampaignGroupCountryDelegation = cgcd,
+                            }).AsQueryable();
 
-    return result;
-}
+                    switch (errorType)
+                    {
+                        case "PublicationError":
+                        case "CancelError":
+                            data = data.Where(s => s.CampaignGroupCountryDelegation.PublicationStatus == errorType);
+                            break;
+                        case "SoldWithError":
+                            data = data.Where(s => s.CampaignGroupCountryDelegation.SoldWithError);
+                            break;
+                    }
+
+                    var requestInfo = data.ToList();
+                    //TODO: Group by entityId (to have request for the same entity, take the newer)
+                }
+            }
+            catch (Exception ex)
+            {
+
+                throw;
+            }
