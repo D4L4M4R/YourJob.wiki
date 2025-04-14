@@ -1,15 +1,57 @@
-He pedido ayuda a mi jefe y me dice esto:
+public List<RequestWithPublicationStatus> GetErroredRequests(List<int> campaignIds, string marketplaceId)
+{
+    using var _dbContext = new SQLContext(connectionString);
 
-Como tienes que tirar de los request
-Request join Campaign.Include(p=>p.CampaignGroup).ThenInclude(p=>p.CampaignGroupCountryDelegation.Where(cg=>cg.MarketplaceDelegation.MarketplaceId)=="MarketplaceId")
-where campaign.Id in ("CampaignId","Cid2")
- 
-Con eso tendrías cruzados los request con el campaign y de esos campaign el countrydelegation que corresponde al marketplace que necesitas
- 
-En teoría te manda los campaignId
- 
-Dentro de ellos ya luego tienes acceso a CGCD.PublicastionStatus y SoldWIthError
- 
-Hay muchas maneras de plantear eso...
-El request.Include(p=>p.CountryDelegation.MarketplaceDelegation) también para filtrar por marketplaceId
- 
+    var requests = _dbContext.Requests
+        .Include(r => r.CountryDelegation)
+            .ThenInclude(cd => cd.MarketplaceDelegation)
+        .Include(r => r.EntityType)
+        .Include(r => r.RequestType)
+        .Where(r => r.EntityType.Id == EntityTypeEnum.Campaign.Id && 
+                    r.RequestType.Id == RequestTypeEnum.CancelCampaign.Id && 
+                    campaignIds.Contains(int.Parse(r.EntityId)) &&
+                    r.CountryDelegation.MarketplaceDelegation.MarketplaceId == marketplaceId)
+        .AsNoTracking()
+        .ToList();
+
+    // Para cada request, cargar Campaign con CampaignGroup y CGCDs
+    var campaignIdsSet = requests.Select(r => int.Parse(r.EntityId)).Distinct().ToList();
+
+    var campaigns = _dbContext.Campaigns
+        .Where(c => campaignIdsSet.Contains(c.Id))
+        .Include(c => c.CampaignGroup)
+            .ThenInclude(cg => cg.CampaignGroupCountryDelegations)
+        .AsNoTracking()
+        .ToList();
+
+    var result = new List<RequestWithPublicationStatus>();
+
+    foreach (var request in requests)
+    {
+        var campaignId = int.Parse(request.EntityId);
+        var campaign = campaigns.FirstOrDefault(c => c.Id == campaignId);
+        if (campaign == null) continue;
+
+        var cgcd = campaign.CampaignGroup.CampaignGroupCountryDelegations
+            .FirstOrDefault(cgcd =>
+                cgcd.CountryDelegation.Id == request.CountryDelegation.Id &&
+                cgcd.MarketplaceDelegation.MarketplaceId == marketplaceId);
+
+        if (cgcd != null &&
+            (cgcd.PublicationStatus == PublicationStatusEnum.CancelError.Code || cgcd.SoldWithError))
+        {
+            result.Add(new RequestWithPublicationStatus
+            {
+                RequestId = request.Id,
+                Date = request.Date,
+                EntityId = request.EntityId,
+                CampaignGroupId = campaign.CampaignGroup.Id,
+                CountryDelegationId = request.CountryDelegation.Id,
+                MarketplaceId = marketplaceId,
+                PublicationStatus = cgcd.PublicationStatus
+            });
+        }
+    }
+
+    return result;
+}
