@@ -1,4 +1,12 @@
-var groupedRequests = data
-    .GroupBy(x => x.Request.EntityId)
-    .Select(g => g.MaxBy(x => x.Request.Date))
-    .ToList();
+        [Theory]
+        public void GetErroredRequests_WithSpecificCriteria_ShouldReturnSpecifResults(int campaignId, string marketplaceId, string errorType, List<RequestDataReview> requestReviewed, string because)
+        {
+
+        }
+
+
+    public class RequestDataReview
+    {
+        public RequestSQL Request { get; set; }
+        public CampaignGroupCountryDelegationSQL CampaignGroupCountryDelegation { get; set; }
+    }
