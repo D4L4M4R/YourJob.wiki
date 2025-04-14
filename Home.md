@@ -1,3 +1,12 @@
+                    var requests = _dbContext.Requests
+                                        .Include(x => x.CountryDelegation)
+                                        .ThenInclude(x => x.MarketplaceDelegation)
+                                        .Where(x => x.EntityId == campaignId.ToString() &&
+                                                    x.EntityType == EntityTypeEnum.Campaign &&
+                                                    x.CountryDelegation.MarketplaceDelegation.MarketplaceId == marketplaceId);
+
+
+
 public List<RequestWithPublicationStatus> GetErroredRequests(List<int> campaignIds, string marketplaceId)
 {
     using var _dbContext = new SQLContext(connectionString);
