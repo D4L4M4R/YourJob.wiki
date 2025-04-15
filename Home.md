@@ -1,12 +1,1 @@
-        [Theory]
-        public void GetErroredRequests_WithSpecificCriteria_ShouldReturnSpecifResults(int campaignId, string marketplaceId, string errorType, List<RequestDataReview> requestReviewed, string because)
-        {
-
-        }
-
-
-    public class RequestDataReview
-    {
-        public RequestSQL Request { get; set; }
-        public CampaignGroupCountryDelegationSQL CampaignGroupCountryDelegation { get; set; }
-    }
+![image](https://github.com/user-attachments/assets/ad934da1-ac4b-4dac-800d-bcc76e1441c1)
