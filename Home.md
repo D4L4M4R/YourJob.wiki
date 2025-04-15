@@ -1,12 +1,15 @@
 ![image](https://github.com/user-attachments/assets/ad934da1-ac4b-4dac-800d-bcc76e1441c1)
 
-    public class CampaignErroredRequestData
-    {
-        public int Id { get; set; }
-        public string marketplaceId { get; set; }
-        public string Error { get; set; }
-    }
+var groupedByMarketplace = erroredRequestRetry
+    .GroupBy(x => x.marketplaceId);
 
-List<CampaignErroredRequestData> erroredRequestRetry
+foreach (var group in groupedByMarketplace)
+{
+    var marketplaceId = group.Key;
+    var campaignsId = group.Select(x => x.Id).ToList();
+    var errorType = group.First().Error; // Asumiendo que todos tienen el mismo errorType en el grupo
 
-GetErroredRequests(List<int> campaignsId, string marketplaceId, string errorType)
+    var result = GetErroredRequests(campaignsId, marketplaceId, errorType);
+
+    // Puedes hacer algo con el resultado aquí
+}
