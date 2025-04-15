@@ -1,15 +1,28 @@
 ![image](https://github.com/user-attachments/assets/ad934da1-ac4b-4dac-800d-bcc76e1441c1)
 
-var groupedByMarketplace = erroredRequestRetry
-    .GroupBy(x => x.marketplaceId);
+            switch (errorType)
+            {
+                case "PublishingError":
+                    data = data.Where(s => s.CampaignGroupCountryDelegation.PublicationStatus == errorType
+                                            && s.Request.RequestType == RequestTypeEnum.SubmitCampaign);
 
-foreach (var group in groupedByMarketplace)
-{
-    var marketplaceId = group.Key;
-    var campaignsId = group.Select(x => x.Id).ToList();
-    var errorType = group.First().Error; // Asumiendo que todos tienen el mismo errorType en el grupo
+                    break;
+                case "CancelError":
+                    data = data.Where(s => s.CampaignGroupCountryDelegation.PublicationStatus == errorType
+                                            && s.Request.RequestType == RequestTypeEnum.CancelCampaign);
 
-    var result = GetErroredRequests(campaignsId, marketplaceId, errorType);
+                    break;
+                case "SoldWithError":
+                    data = data.Where(s => s.CampaignGroupCountryDelegation.SoldWithError);
+                    break;
+            }
 
-    // Puedes hacer algo con el resultado aquí
-}
+    public enum RequestErrorTypeEnum
+    {
+        PublishingError,
+        CancelError,
+        SoldWithError
+    }
+
+Severity	Code	Description	Project	File	Line	Suppression State
+Error (active)	CS0426	The type name 'PublishingError' does not exist in the type 'RequestErrorTypeEnum'	RepositorySQLServer	C:\Projects\Omega-API\Plasma2API\RepositorySQLServer\Repositories\RequestRepository.cs	72	
