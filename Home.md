@@ -1,66 +1,54 @@
-public class FakeSQLContext : SQLContext
-{
-    private readonly IQueryable<CampaignGroupCountryDelegationSQL> _cgcdData;
-    private readonly IQueryable<RequestSQL> _requestData;
+Vale, y si hago esto, el test se simplifica?
 
-    public FakeSQLContext(IQueryable<CampaignGroupCountryDelegationSQL> cgcdData, IQueryable<RequestSQL> requestData)
-        : base("FakeConnectionString")
+public CampaignErroredResultData SolveErroredRequest_WithContext(SQLContext _dbContext, RequestDataReview requestDataReview, RequestErrorTypeEnum errorType, string marketplaceId)
+{
+    var cgcd = GetCampaignGroupCountryDelegationSQLFromDatabase(_dbContext, requestDataReview.CampaignGroupId, requestDataReview.CountryDelegationId);
+
+    if (cgcd is null)
+        throw new InvalidOperationException($"Entity CampaignGroupCountryDelegation with CampaignGroupId={requestDataReview.CampaignGroupId} && CountryDelegationId={requestDataReview.CountryDelegationId} not found.");
+
+    var req = GetRequestSQLFromDatabase(_dbContext, requestDataReview.RequestId);
+
+    if (req is null)
+        throw new InvalidOperationException($"Entity Requests with Id={requestDataReview.RequestId} not found.");
+
+    switch (errorType)
     {
-        _cgcdData = cgcdData;
-        _requestData = requestData;
+        case RequestErrorTypeEnum.PublishingError:
+            cgcd.CorrectPublishingError();
+            break;
+
+        case RequestErrorTypeEnum.SoldWithError:
+            cgcd.CancelSoldWithError();
+            break;
+        case RequestErrorTypeEnum.CancelError:
+        default:
+            break;
     }
 
-    public override DbSet<CampaignGroupCountryDelegationSQL> CampaignGroupCountryDelegation =>
-        _cgcdData.BuildMockDbSet().Object;
+    req.Open();
 
-    public override DbSet<RequestSQL> Requests =>
-        _requestData.BuildMockDbSet().Object;
-}
+    _dbContext.SaveChanges();
 
-
-
-
-
-
-var request = new TestRequestSQL(); // hereda de RequestSQL, con Open virtual override
-var cgcd = new TestCampaignGroupCountryDelegationSQL(); // hereda de CampaignGroupCountryDelegationSQL
-
-var requests = new List<RequestSQL> { request }.AsQueryable();
-var cgcds = new List<CampaignGroupCountryDelegationSQL> { cgcd }.AsQueryable();
-
-var fakeContext = new FakeSQLContext(cgcds, requests);
-
-var repository = new RequestRepository(Mock.Of<IConfiguration>());
-
-var review = new RequestDataReview
-{
-    RequestId = request.Id,
-    CampaignGroupId = cgcd.CampaignGroup.Id,
-    CountryDelegationId = cgcd.CountryDelegation.Id,
-    EntityId = "123"
-};
-
-var result = repository.SolveErroredRequest_WithContext(
-    fakeContext, review, RequestErrorTypeEnum.SoldWithError, "mk");
-
-Assert.True(result.Result);
-
-
-
-
-
-
-
-
-public static class DbSetMocking
-{
-    public static Mock<DbSet<T>> BuildMockDbSet<T>(this IQueryable<T> data) where T : class
+    return new CampaignErroredResultData
     {
-        var mockSet = new Mock<DbSet<T>>();
-        mockSet.As<IQueryable<T>>().Setup(m => m.Provider).Returns(data.Provider);
-        mockSet.As<IQueryable<T>>().Setup(m => m.Expression).Returns(data.Expression);
-        mockSet.As<IQueryable<T>>().Setup(m => m.ElementType).Returns(data.ElementType);
-        mockSet.As<IQueryable<T>>().Setup(m => m.GetEnumerator()).Returns(() => data.GetEnumerator());
-        return mockSet;
-    }
+        Id = requestDataReview?.EntityId,
+        MarketplaceId = marketplaceId,
+        Result = true,
+        Error = string.Empty
+    };
 }
+
+private CampaignGroupCountryDelegationSQL GetCampaignGroupCountryDelegationSQLFromDatabase(SQLContext _dbContext, int campaignGroupId, int countryDelegationId)
+{
+    return _dbContext.CampaignGroupCountryDelegation.SingleOrDefault(x =>
+                                                            x.CampaignGroup.Id == campaignGroupId &&
+                                                            x.CountryDelegation.Id == countryDelegationId);
+}
+
+private RequestSQL GetRequestSQLFromDatabase(SQLContext _dbContext, int requestId)
+{
+    return _dbContext.Requests.SingleOrDefault(x => x.Id == requestId);
+}
+
+Cómo mockeo los métodos GetCampaignGroupCountryDelegationSQLFromDatabase y GetRequestSQLFromDatabase?
