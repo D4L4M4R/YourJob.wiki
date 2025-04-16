@@ -35,3 +35,20 @@ public class CampaignsErroredSolvingCommandValidator : AbstractValidator<Campaig
         return Enum.TryParse<RequestErrorTypeEnum>(error, ignoreCase: false, out _);
     }
 }
+
+public class CampaignsErroredSolvingCommandValidatorTests
+{
+    [Fact]
+    public void Should_Have_Error_When_CountryCode_Is_Empty()
+    {
+        var command = new CampaignsErroredSolvingCommand(new List<CampaignErroredRequestData>
+        {
+            new CampaignErroredRequestData { Id = 1, MarketplaceId = "Mk1", Error = "CancelError" }
+        }, "");
+
+        var validator = new CampaignsErroredSolvingCommandValidator();
+        var result = validator.TestValidate(command);
+
+        result.ShouldHaveValidationErrorFor(x => x.CountryCode);
+    }
+}
