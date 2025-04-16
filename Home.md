@@ -1,54 +1,43 @@
-Vale, y si hago esto, el test se simplifica?
-
-public CampaignErroredResultData SolveErroredRequest_WithContext(SQLContext _dbContext, RequestDataReview requestDataReview, RequestErrorTypeEnum errorType, string marketplaceId)
+[Fact]
+public void SolveErroredRequest_WithContext_ShouldSetFieldsCorrectly()
 {
-    var cgcd = GetCampaignGroupCountryDelegationSQLFromDatabase(_dbContext, requestDataReview.CampaignGroupId, requestDataReview.CountryDelegationId);
+    // Arrange
+    var mockRepo = new Mock<RequestRepository>(_configuration) { CallBase = true };
 
-    if (cgcd is null)
-        throw new InvalidOperationException($"Entity CampaignGroupCountryDelegation with CampaignGroupId={requestDataReview.CampaignGroupId} && CountryDelegationId={requestDataReview.CountryDelegationId} not found.");
+    var cgcdMock = new Mock<CampaignGroupCountryDelegationSQL>();
+    cgcdMock.Setup(x => x.CancelSoldWithError());
 
-    var req = GetRequestSQLFromDatabase(_dbContext, requestDataReview.RequestId);
+    var requestMock = new Mock<RequestSQL>();
+    requestMock.Setup(x => x.Open());
 
-    if (req is null)
-        throw new InvalidOperationException($"Entity Requests with Id={requestDataReview.RequestId} not found.");
-
-    switch (errorType)
+    var review = new RequestDataReview
     {
-        case RequestErrorTypeEnum.PublishingError:
-            cgcd.CorrectPublishingError();
-            break;
-
-        case RequestErrorTypeEnum.SoldWithError:
-            cgcd.CancelSoldWithError();
-            break;
-        case RequestErrorTypeEnum.CancelError:
-        default:
-            break;
-    }
-
-    req.Open();
-
-    _dbContext.SaveChanges();
-
-    return new CampaignErroredResultData
-    {
-        Id = requestDataReview?.EntityId,
-        MarketplaceId = marketplaceId,
-        Result = true,
-        Error = string.Empty
+        CampaignGroupId = 1,
+        CountryDelegationId = 2,
+        RequestId = 3,
+        EntityId = "123"
     };
-}
 
-private CampaignGroupCountryDelegationSQL GetCampaignGroupCountryDelegationSQLFromDatabase(SQLContext _dbContext, int campaignGroupId, int countryDelegationId)
-{
-    return _dbContext.CampaignGroupCountryDelegation.SingleOrDefault(x =>
-                                                            x.CampaignGroup.Id == campaignGroupId &&
-                                                            x.CountryDelegation.Id == countryDelegationId);
-}
+    var mockContext = new Mock<SQLContext>("FakeConnectionString");
+    mockContext.Setup(x => x.SaveChanges()).Returns(1);
 
-private RequestSQL GetRequestSQLFromDatabase(SQLContext _dbContext, int requestId)
-{
-    return _dbContext.Requests.SingleOrDefault(x => x.Id == requestId);
-}
+    mockRepo.Setup(x => x.GetCampaignGroupCountryDelegationSQLFromDatabase(mockContext.Object, 1, 2))
+            .Returns(cgcdMock.Object);
 
-Cómo mockeo los métodos GetCampaignGroupCountryDelegationSQLFromDatabase y GetRequestSQLFromDatabase?
+    mockRepo.Setup(x => x.GetRequestSQLFromDatabase(mockContext.Object, 3))
+            .Returns(requestMock.Object);
+
+    // Act
+    var result = mockRepo.Object.SolveErroredRequest_WithContext(
+        mockContext.Object, review, RequestErrorTypeEnum.SoldWithError, "mk"
+    );
+
+    // Assert
+    cgcdMock.Verify(x => x.CancelSoldWithError(), Times.Once);
+    requestMock.Verify(x => x.Open(), Times.Once);
+    mockContext.Verify(x => x.SaveChanges(), Times.Once);
+
+    result.Result.Should().BeTrue();
+    result.MarketplaceId.Should().Be("mk");
+    result.Id.Should().Be("123");
+}
