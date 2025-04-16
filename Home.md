@@ -63,3 +63,12 @@ public class TestRequestSQL : RequestSQL
         OpenCalled = true;
     }
 }
+
+
+private void SetupQueryableDbSet<T>(Mock<DbSet<T>> dbSetMock, IQueryable<T> data) where T : class
+{
+    dbSetMock.As<IQueryable<T>>().Setup(m => m.Provider).Returns(data.Provider);
+    dbSetMock.As<IQueryable<T>>().Setup(m => m.Expression).Returns(data.Expression);
+    dbSetMock.As<IQueryable<T>>().Setup(m => m.ElementType).Returns(data.ElementType);
+    dbSetMock.As<IQueryable<T>>().Setup(m => m.GetEnumerator()).Returns(data.GetEnumerator());
+}
