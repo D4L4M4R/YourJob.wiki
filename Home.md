@@ -34,4 +34,19 @@ public void SolveErroredRequest_WithContext_ShouldSetFieldsCorrectly()
 
     // Creamos los DbSets simulados
     var mockRequests = TestDbSetHelper.CreateMockDbSet(request);
-    var mockCgcd = TestDbSetHelper.CreateMockDbSet(c
+    var mockCgcd = TestDbSetHelper.CreateMockDbSet(cgcd);
+
+    // Simulamos el contexto
+    var context = new Mock<SQLContext>("FakeConnectionString");
+    context.Setup(c => c.Requests).Returns(mockRequests.Object);
+    context.Setup(c => c.CampaignGroupCountryDelegation).Returns(mockCgcd.Object);
+    context.Setup(c => c.SaveChanges()).Returns(1);
+
+    var result = _requestRepository.Object.SolveErroredRequest_WithContext(
+        context.Object, review, RequestErrorTypeEnum.SoldWithError, "mk");
+
+    // Assert
+    result.Result.Should().BeTrue();
+    result.Id.Should().Be("123");
+    result.MarketplaceId.Should().Be("mk");
+}
