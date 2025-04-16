@@ -89,3 +89,8 @@
         public string MarketplaceId { get; set; }
         public DateTime Date { get; set; }
     }
+
+
+Message: 
+  System.NotSupportedException : Unsupported expression: x => x.Id
+  Non-overridable members (here: BaseEntitySQL.get_Id) may not be used in setup / verification expressions.
