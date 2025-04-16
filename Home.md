@@ -1,6 +1,30 @@
-Por fin!!!
+internal IQueryable<RequestDataReview> ApplyErrorTypeFilterAndGroup(
+    IQueryable<RequestDataReview> data,
+    ErroredRequestsData requestData)
+{
+    switch (requestData.ErrorType)
+    {
+        case RequestErrorTypeEnum.PublishingError:
+            data = data.Where(s => s.PublicationStatus == requestData.ErrorType.ToString()
+                                    && s.RequestType == RequestTypeEnum.SubmitCampaign);
+            break;
 
-Ahora podríamos hacer un L0 para este método?
+        case RequestErrorTypeEnum.CancelError:
+            data = data.Where(s => s.PublicationStatus == requestData.ErrorType.ToString()
+                                    && s.RequestType == RequestTypeEnum.CancelCampaign);
+            break;
+
+        case RequestErrorTypeEnum.SoldWithError:
+            data = data.Where(s => s.SoldWithError
+                                    && s.RequestType == RequestTypeEnum.CampaignCloseOperation);
+            break;
+    }
+
+    return data.GroupBy(x => new { x.EntityId, x.MarketplaceId })
+               .Select(g => g.OrderByDescending(x => x.Date).FirstOrDefault())
+               .AsQueryable();
+}
+
 
 public async Task<List<RequestDataReview>> GetErroredRequests_WithContext(SQLContext _dbContext, ErroredRequestsData requestsData)
 {
@@ -22,7 +46,7 @@ public async Task<List<RequestDataReview>> GetErroredRequests_WithContext(SQLCon
                     && mkd2.MarketplaceId == requestsData.MarketplaceId
                     && requestsData.CampaignsId.Contains(c.Id)
                     && req.EntityType == EntityTypeEnum.Campaign
-                && owner.CountryCode == requestsData.CountryCode
+                    && owner.CountryCode == requestsData.CountryCode
                 orderby c.Id descending
                 select new RequestDataReview
                 {
@@ -31,34 +55,14 @@ public async Task<List<RequestDataReview>> GetErroredRequests_WithContext(SQLCon
                     RequestId = req.Id,
                     PublicationStatus = cgcd.PublicationStatus,
                     RequestType = req.RequestType,
+                    SoldWithError = cgcd.SoldWithError,
                     EntityId = req.EntityId,
                     MarketplaceId = mkd.MarketplaceId,
                     Date = req.Date,
                 }).AsQueryable();
 
-    switch (requestsData.ErrorType)
-    {
-        case RequestErrorTypeEnum.PublishingError:
-            data = data.Where(s => s.PublicationStatus == requestsData.ErrorType.ToString()
-                                    && s.RequestType == RequestTypeEnum.SubmitCampaign);
-
-            break;
-        case RequestErrorTypeEnum.CancelError:
-            data = data.Where(s => s.PublicationStatus == requestsData.ErrorType.ToString()
-                                    && s.RequestType == RequestTypeEnum.CancelCampaign);
-
-            break;
-        case RequestErrorTypeEnum.SoldWithError:
-            data = data.Where(s => s.SoldWithError
-                                    && s.RequestType == RequestTypeEnum.CampaignCloseOperation);
-            break;
-    }
-
-    var groupedRequest = await data.GroupBy(x => new { x.EntityId, x.MarketplaceId })
-                                     .Select(g => g.OrderByDescending(x => x.Date)
-                                                    .FirstOrDefault()
-                                            )
-                                     .ToListAsync();
+    // 🧠 Aquí delegas la lógica al método extraído
+    var groupedRequest = await ApplyErrorTypeFilterAndGroup(data, requestsData).ToListAsync();
 
     return groupedRequest.Select(x => new RequestDataReview
     {
@@ -67,23 +71,9 @@ public async Task<List<RequestDataReview>> GetErroredRequests_WithContext(SQLCon
         RequestId = x.RequestId,
         PublicationStatus = x.PublicationStatus,
         RequestType = x.RequestType,
+        SoldWithError = x.SoldWithError,
         EntityId = x.EntityId,
         MarketplaceId = x.MarketplaceId,
         Date = x.Date,
     }).ToList();
 }
-
-Acuérdate de:
-
-    public class RequestDataReview
-    {
-        public int CampaignGroupId { get; set; }
-        public int CountryDelegationId { get; set; }
-        public int RequestId { get; set; }
-        public string PublicationStatus { get; set; }
-        public RequestTypeEnum RequestType { get; set; }
-        public bool SoldWithError { get; set; }
-        public string EntityId { get; set; }
-        public string MarketplaceId { get; set; }
-        public DateTime Date { get; set; }
-    }
