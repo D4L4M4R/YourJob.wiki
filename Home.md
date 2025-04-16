@@ -1,50 +1,72 @@
-public class RequestRepositoryTest_L0
-{
-    private readonly Mock<SQLContext> _mockContext;
-    private readonly RequestRepository _repository;
-
-    public RequestRepositoryTest_L0()
-    {
-        _mockContext = new Mock<SQLContext>("FakeConnectionString"); // O usa constructor sin parámetros si lo tienes
-
-        var mockConfiguration = new Mock<IConfiguration>();
-        _repository = new RequestRepository(mockConfiguration.Object);
-    }
-}
 
 
-[Fact]
-public void SolveErroredRequest_WithContext_ShouldSetFieldsCorrectly()
-{
-    // Arrange
-    var request = new Mock<RequestSQL>();
-    var cgcd = new Mock<CampaignGroupCountryDelegationSQL>();
 
-    var review = new RequestDataReview
-    {
-        Request = request.Object,
-        CampaignGroupCountryDelegation = cgcd.Object
-    };
+        private readonly IConfiguration _configuration;
+        private readonly Mock<RequestRepository> _requestRepository;
 
-    var context = new Mock<SQLContext>("fake");
-    context.Setup(c => c.Attach(request.Object));
-    context.Setup(c => c.Attach(cgcd.Object));
-    context.Setup(c => c.SaveChanges()).Returns(1);
 
-    var repo = new RequestRepository(Mock.Of<IConfiguration>());
+        public RequestRepositoryTest_L0()
+        {
+            _requestRepository = new Mock<RequestRepository>(_configuration)
+            {
+                CallBase = true
+            };
+        }
 
-    // Act
-    var result = repo.SolveErroredRequest_WithContext(context.Object, review, RequestErrorTypeEnum.SoldWithError, "mp");
 
-    // Assert
-    cgcd.Verify(x => x.CancelSoldWithError(), Times.Once);
-    request.Verify(x => x.Open(), Times.Once);
-    context.Verify(x => x.SaveChanges(), Times.Once);
+        [Fact]
+        public void SolveErroredRequest_WithContext_ShouldSetFieldsCorrectly()
+        {
+            // Arrange
+            var request = new Mock<RequestSQL>();
+            var cgcd = new Mock<CampaignGroupCountryDelegationSQL>();
 
-    Assert.True(result.Result);
-    Assert.Equal("mp", result.MarketplaceId);
-    Assert.Equal(request.Object.EntityId, result.Id);
-}
+            RequestErrorTypeEnum errorType = RequestErrorTypeEnum.SoldWithError;
+
+            var context = new Mock<SQLContext>();
+
+            // Act
+            var result = _requestRepository.Object.SolveErroredRequest_WithContext(context.Object, It.IsAny<RequestDataReview>(), errorType, "mk");
+
+            // Assert
+            cgcd.Verify(x => x.CancelSoldWithError(), Times.Once);
+            request.Verify(x => x.Open(), Times.Once);
+            context.Verify(x => x.SaveChanges(), Times.Once);
+
+            Assert.True(result.Result);
+            Assert.Equal("mk", result.MarketplaceId);
+            Assert.Equal(request.Object.EntityId, result.Id);
+        }
+
+
+
+RepositorySQLServerTest.RequestRepositoryTest_L0.SolveErroredRequest_WithContext_ShouldSetFieldsCorrectly
+  Source: RequestRepositoryTest_L0.cs line 41
+  Duration: 63 ms
+
+ Message: 
+   System.ArgumentException : Can not instantiate proxy of class: RepositorySQLServer.SQLContext.
+   Could not find a parameterless constructor. (Parameter 'constructorArguments')
+   ---- System.MissingMethodException : Constructor on type 'Castle.Proxies.SQLContextProxy' not found.
+
+ Stack Trace: 
+   ProxyGenerator.CreateClassProxyInstance(Type proxyType, List`1 proxyArguments, Type classToProxy, Object[] constructorArguments)
+   ProxyGenerator.CreateClassProxy(Type classToProxy, Type[] additionalInterfacesToProxy, ProxyGenerationOptions options, Object[] constructorArguments, IInterceptor[] interceptors)
+   CastleProxyFactory.CreateProxy(Type mockType, IInterceptor interceptor, Type[] interfaces, Object[] arguments) line 62
+   Mock`1.InitializeInstance() line 309
+   Mock`1.OnGetObject() line 323
+   Mock.get_Object() line 181
+   Mock`1.get_Object() line 281
+   RequestRepositoryTest_L0.SolveErroredRequest_WithContext_ShouldSetFieldsCorrectly() line 52
+   RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+   ----- Inner Stack Trace -----
+   RuntimeType.CreateInstanceImpl(BindingFlags bindingAttr, Binder binder, Object[] args, CultureInfo culture)
+   ProxyGenerator.CreateClassProxyInstance(Type proxyType, List`1 proxyArguments, Type classToProxy, Object[] constructorArguments)
+
+
+
+------------------------------------------
 
 
 [Fact]
