@@ -1,3 +1,6 @@
-Message: 
-  System.NotSupportedException : Unsupported expression: x => x.EntityId
-  Non-overridable members (here: RequestSQL.get_EntityId) may not be used in setup / verification expressions.
+He quitado esa línea. Ahora tengo esto:
+
+ Message: 
+   System.ArgumentException : Can not instantiate proxy of class: Ald.Omega.Dispatcher.Domain.CampaignGroupCountryDelegationSQL.
+   Could not find a parameterless constructor. (Parameter 'constructorArguments')
+   ---- System.MissingMethodException : Constructor on type 'Castle.Proxies.CampaignGroupCountryDelegationSQLProxy' not found.
