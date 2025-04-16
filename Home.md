@@ -1,6 +1,9 @@
-He quitado esa línea. Ahora tengo esto:
+public class TestCampaignGroupCountryDelegationSQL : CampaignGroupCountryDelegationSQL
+{
+    public override void CancelSoldWithError()
+    {
+        CancelCalled = true;
+    }
 
- Message: 
-   System.ArgumentException : Can not instantiate proxy of class: Ald.Omega.Dispatcher.Domain.CampaignGroupCountryDelegationSQL.
-   Could not find a parameterless constructor. (Parameter 'constructorArguments')
-   ---- System.MissingMethodException : Constructor on type 'Castle.Proxies.CampaignGroupCountryDelegationSQLProxy' not found.
+    public bool CancelCalled { get; private set; }
+}
