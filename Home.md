@@ -50,3 +50,5 @@ public void SolveErroredRequest_WithContext_ShouldSetFieldsCorrectly()
     result.Id.Should().Be("123");
     result.MarketplaceId.Should().Be("mk");
 }
+
+fixture.Behaviors.Add(new OmitOnRecursionBehavior());
