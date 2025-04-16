@@ -1,27 +1,50 @@
-        [Fact]
-        public void SolveErroredRequest_WithContext_ShouldSetFieldsCorrectly()
-        {
-            // Arrange
-            var context = new Mock<SQLContext>("FakeConnectionString");
-            var request = new Mock<RequestDataReview>();
-            var cgcd = new Mock<CampaignGroupCountryDelegationSQL>();
-            string marketplaceId = "mk";
+var fixture = new Fixture();
+fixture.Customize<RequestSQL>(c => c.OmitAutoProperties());
+var mockCgcd = new Mock<CampaignGroupCountryDelegationSQL>();
+mockCgcd.Setup(x => x.CancelSoldWithError());
 
-            RequestErrorTypeEnum errorType = RequestErrorTypeEnum.SoldWithError;
+var review = fixture.Build<RequestDataReview>()
+    .With(r => r.CampaignGroupCountryDelegation, mockCgcd.Object)
+    .Create();
 
-            // Act
-            var result = _requestRepository.Object.SolveErroredRequest_WithContext(context.Object, request.Object, errorType, marketplaceId);
 
-            // Assert
-            cgcd.Verify(x => x.CancelSoldWithError(), Times.Once);
-            request.Verify(x => x.Request.Open(), Times.Once);
 
-            result.Result.Should().BeTrue();
-            result.MarketplaceId.Should().Be(marketplaceId);
-        }
+[Fact]
+public void SolveErroredRequest_WithContext_ShouldCallCancelSoldWithError_WhenSoldWithError()
+{
+    // Arrange
+    var fixture = new Fixture();
+    fixture.Customize(new AutoMoqCustomization { ConfigureMembers = true });
 
-    public class RequestDataReview
-    {
-        public RequestSQL Request { get; set; }
-        public CampaignGroupCountryDelegationSQL CampaignGroupCountryDelegation { get; set; }
-    }
+    var mockContext = new Mock<SQLContext>("FakeConnectionString");
+    mockContext.Setup(c => c.Attach(It.IsAny<object>()));
+    mockContext.Setup(c => c.SaveChanges()).Returns(1);
+
+    var mockCgcd = new Mock<CampaignGroupCountryDelegationSQL>();
+    mockCgcd.Setup(x => x.CancelSoldWithError());
+
+    var mockRequest = new Mock<RequestSQL>();
+    mockRequest.Setup(x => x.Open());
+    mockRequest.SetupGet(x => x.EntityId).Returns("123");
+
+    var review = fixture.Build<RequestDataReview>()
+        .With(x => x.CampaignGroupCountryDelegation, mockCgcd.Object)
+        .With(x => x.Request, mockRequest.Object)
+        .Create();
+
+    var errorType = RequestErrorTypeEnum.SoldWithError;
+    var marketplaceId = "mk";
+
+    // Act
+    var result = _requestRepository.Object.SolveErroredRequest_WithContext(
+        mockContext.Object, review, errorType, marketplaceId);
+
+    // Assert
+    mockCgcd.Verify(x => x.CancelSoldWithError(), Times.Once);
+    mockRequest.Verify(x => x.Open(), Times.Once);
+    mockContext.Verify(x => x.SaveChanges(), Times.Once);
+
+    result.Result.Should().BeTrue();
+    result.MarketplaceId.Should().Be(marketplaceId);
+    result.Id.Should().Be("123");
+}
