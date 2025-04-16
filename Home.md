@@ -1,5 +1,37 @@
-System.ArgumentException: 'Can not instantiate proxy of class: Ald.Omega.Dispatcher.Domain.CampaignGroupCountryDelegationSQL.
-Could not find a parameterless constructor. (Parameter 'constructorArguments')'
+[Fact]
+public void SolveErroredRequest_WithContext_ShouldSetFieldsCorrectly()
+{
+    // Arrange
+    var fixture = new Fixture();
 
-Inner exception:
-MissingMethodException: Constructor on type 'Castle.Proxies.CampaignGroupCountryDelegationSQLProxy' not found.
+    // Creamos el request
+    var request = fixture.Build<RequestSQL>()
+        .With(r => r.Id, 1)
+        .Create();
+
+    // Creamos el CampaignGroup y CountryDelegation
+    var campaignGroup = fixture.Build<CampaignGroupSQL>()
+        .With(cg => cg.Id, 100)
+        .Create();
+
+    var countryDelegation = fixture.Build<CountryDelegationSQL>()
+        .With(cd => cd.Id, 200)
+        .Create();
+
+    // Creamos el CampaignGroupCountryDelegation y le inyectamos las dependencias
+    var cgcd = fixture.Build<CampaignGroupCountryDelegationSQL>()
+        .With(x => x.CampaignGroup, campaignGroup)
+        .With(x => x.CountryDelegation, countryDelegation)
+        .Create();
+
+    var review = new RequestDataReview
+    {
+        CampaignGroupId = 100,
+        CountryDelegationId = 200,
+        RequestId = 1,
+        EntityId = "123"
+    };
+
+    // Creamos los DbSets simulados
+    var mockRequests = TestDbSetHelper.CreateMockDbSet(request);
+    var mockCgcd = TestDbSetHelper.CreateMockDbSet(c
