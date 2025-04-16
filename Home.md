@@ -1,27 +1,47 @@
-public void ValidateErroredRequestRetry(List<CampaignErroredRequestData> erroredRequestRetry)
-{
-    if (erroredRequestRetry == null || !erroredRequestRetry.Any())
-        throw new ArgumentException("La lista de errores está vacía o es nula.");
+        private void ValidateErroredRequest(List<CampaignErroredRequestData> erroredRequestRetry)
+        {
+            if (erroredRequestRetry == null || !erroredRequestRetry.Any())
+                throw new ArgumentException($"'{nameof(erroredRequestRetry)}' cannot be null or empty.", nameof(erroredRequestRetry));
 
-    var invalidErrors = erroredRequestRetry
-        .Where(x => !Enum.TryParse<RequestErrorTypeEnum>(x.Error, ignoreCase: false, out _))
-        .ToList();
+            var invalidErrors = erroredRequestRetry
+                .Where(x => !Enum.TryParse<RequestErrorTypeEnum>(x.Error, ignoreCase: false, out _))
+                .ToList();
 
-    if (invalidErrors.Any())
+            if (invalidErrors.Any())
+            {
+                var invalidValues = string.Join(", ", invalidErrors.Select(x => x.Error));
+                throw new ArgumentException($"The following errors are not valid: {invalidValues}");
+            }
+
+            var invalidIds = erroredRequestRetry.Where(x => x.Id <= 0).ToList();
+            if (invalidIds.Any())
+            {
+                throw new ArgumentException("There are invalid Ids.");
+            }
+
+            var invalidMarketplaces = erroredRequestRetry.Where(x => string.IsNullOrWhiteSpace(x.MarketplaceId)).ToList();
+            if (invalidMarketplaces.Any())
+            {
+                throw new ArgumentException("There are invalid marketplaceId.");
+            }
+        }
+
+    [Serializable]
+    public class CampaignsErroredSolvingCommand
     {
-        var invalidValues = string.Join(", ", invalidErrors.Select(x => x.Error));
-        throw new ArgumentException($"Los siguientes errores no son válidos: {invalidValues}");
+        public List<CampaignErroredRequestData> ErroredRequestData { get; }
+        public string CountryCode { get; }
+
+        public CampaignsErroredSolvingCommand(List<CampaignErroredRequestData> erroredRequestData, string countryCode)
+        {
+            ErroredRequestData = erroredRequestData;
+            CountryCode = countryCode;
+        }
     }
 
-    var invalidIds = erroredRequestRetry.Where(x => x.Id <= 0).ToList();
-    if (invalidIds.Any())
+    public class CampaignErroredRequestData
     {
-        throw new ArgumentException("Hay elementos con Id igual o menor que 0.");
+        public int Id { get; set; }
+        public string MarketplaceId { get; set; }
+        public string Error { get; set; }
     }
-
-    var invalidMarketplaces = erroredRequestRetry.Where(x => string.IsNullOrWhiteSpace(x.marketplaceId)).ToList();
-    if (invalidMarketplaces.Any())
-    {
-        throw new ArgumentException("Hay elementos con marketplaceId nulo o vacío.");
-    }
-}
