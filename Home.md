@@ -1,50 +1,22 @@
-[Fact]
-public void ApplyFiltersAndGroup_ShouldReturnCorrectlyGroupedRequests()
+internal IQueryable<RequestDataReview> ApplyFiltersAndGroup(IQueryable<RequestDataReview> data, ErroredRequestsData requestData)
 {
-    // Arrange
-    var fixture = new Fixture();
-    var errorType = RequestErrorTypeEnum.SoldWithError;
-
-    var requestList = new List<RequestDataReview>
+    switch (requestData.ErrorType)
     {
-        new RequestDataReview
-        {
-            EntityId = "1",
-            MarketplaceId = "mk1",
-            SoldWithError = true,
-            RequestType = RequestTypeEnum.CampaignCloseOperation,
-            Date = DateTime.Now.AddDays(-1)
-        },
-        new RequestDataReview
-        {
-            EntityId = "1",
-            MarketplaceId = "mk1",
-            SoldWithError = true,
-            RequestType = RequestTypeEnum.CampaignCloseOperation,
-            Date = DateTime.Now
-        },
-        new RequestDataReview
-        {
-            EntityId = "2",
-            MarketplaceId = "mk2",
-            SoldWithError = false,
-            RequestType = RequestTypeEnum.CampaignCloseOperation,
-            Date = DateTime.Now
-        }
-    }.AsQueryable();
+        case RequestErrorTypeEnum.PublishingError:
+            data = data.Where(s => s.PublicationStatus == requestData.ErrorType.ToString()
+                                    && s.RequestType == RequestTypeEnum.SubmitCampaign);
+            break;
+        case RequestErrorTypeEnum.CancelError:
+            data = data.Where(s => s.PublicationStatus == requestData.ErrorType.ToString()
+                                    && s.RequestType == RequestTypeEnum.CancelCampaign);
+            break;
+        case RequestErrorTypeEnum.SoldWithError:
+            data = data.Where(s => s.SoldWithError
+                                    && s.RequestType == RequestTypeEnum.CampaignCloseOperation);
+            break;
+    }
 
-    var requestData = new ErroredRequestsData
-    {
-        ErrorType = errorType
-    };
-
-    var repo = new RequestRepository(Mock.Of<IConfiguration>());
-
-    // Act
-    var result = repo.ApplyFiltersAndGroup(requestList, requestData).ToList();
-
-    // Assert
-    result.Should().HaveCount(1);
-    result.First().EntityId.Should().Be("1");
-    result.First().Date.Should().BeCloseTo(DateTime.Now, TimeSpan.FromSeconds(1));
+    return data.GroupBy(x => new { x.EntityId, x.MarketplaceId })
+               .Select(g => g.OrderByDescending(x => x.Date).FirstOrDefault())
+               .AsQueryable();
 }
