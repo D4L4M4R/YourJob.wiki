@@ -1,21 +1,37 @@
-Por qué si en el test tengo esto:
+Te recuerdo que el constructor de la clase de test es así:
 
-protected Mock<IValidator<CampaignsErroredSolvingCommand>> _campaignsErroredSolvingCommand;
-
-y a _campaignService le estoy pasando _campaignsErroredSolvingCommand en el constructor
-
-En el servicio me casca aquí:
-
-        private void ValidateErroredRequest(CampaignsErroredSolvingCommand command)
+        public CampaignServiceUnitTest_L0()
         {
-            var result = _campaignsErroredSolvingCommand.Validate(command);
-            if (!result.IsValid)
-            {
-                throw new Infrastructure.Exceptions.ValidationException(result);
-            }
-        }
+            _plasmaLogger = new Mock<IPlasmaLogger>();
+            _plasmaLogger.Setup(p => p.WriteLog(It.IsAny<string>(), It.IsAny<LogCodes>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()));//.Returns(true);
 
-diciendo que _campaignsErroredSolvingCommand es nulo?
+            _campaignRepository = new Mock<RepositorySQLServer.Repositories.ICampaignRepository>();
+            _campaignParentRepository = new Mock<ICampaignParentRepository>();
+            _mapper = new Mock<IMapper>();
+            _entityEvolutionRepository = new Mock<IEntityEvolutionRepository>();
+            _orderRepository = new Mock<IOrderRepository>();
+            _batchRepository = new Mock<IBatchRepository>();
+            _batchCampaignRepository = new Mock<IBatchCampaignRepository>();
+            _campaignGroupRepository = new Mock<ICampaignGroupRepository>();
+            _campaignOfferRepository = new Mock<ICampaignOfferRepository>();
+            _campaignGroupCountryDelegationRepository = new Mock<ICampaignGroupCountryDelegationRepository>();
+            _campaignGroupQueries = new Mock<ICampaignGroupQueries>();
+            _carSearchersQueryValidator = new Mock<IValidator<CarSearchersQueryCommand>>();
+            _campaignsErroredQueryValidator = new Mock<IValidator<CampaignsErroredQueryCommand>>();
+            _campaignsErroredSolvingCommand = new Mock<IValidator<CampaignsErroredSolvingCommand>>();
+            _requestRepository = new Mock<IRequestRepository>();
+
+            _campaignService = new Mock<OmegaAdminAPI.Services.CampaignService>(_campaignRepository.Object, _campaignParentRepository.Object,
+                                _mapper.Object, _entityEvolutionRepository.Object, _orderRepository.Object,
+                                _batchRepository.Object, _batchCampaignRepository.Object,
+                                _campaignGroupRepository.Object, _plasmaLogger.Object, _campaignOfferRepository.Object,
+                                _campaignGroupCountryDelegationRepository.Object, _campaignGroupQueries.Object,
+                                _carSearchersQueryValidator.Object, _campaignsErroredQueryValidator.Object, _campaignsErroredSolvingCommand.Object, _requestRepository.Object)
+            {
+                CallBase = true
+            };
+            _campaignService.Setup(p => p.GetCampaignASINInfo(It.IsAny<string>(), It.IsAny<string>())).Returns((1, 1));
+        }
 
 
 
