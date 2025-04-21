@@ -1,3 +1,11 @@
+Por qué si en el test tengo esto:
+
+protected Mock<IValidator<CampaignsErroredSolvingCommand>> _campaignsErroredSolvingCommand;
+
+y a _campaignService le estoy pasando _campaignsErroredSolvingCommand en el constructor
+
+En el servicio me casca aquí:
+
         private void ValidateErroredRequest(CampaignsErroredSolvingCommand command)
         {
             var result = _campaignsErroredSolvingCommand.Validate(command);
@@ -7,44 +15,7 @@
             }
         }
 
-_campaignsErroredSolvingCommand.Setup(x=> x.Validate(It.IsAny<CampaignsErroredSolvingCommand>())).Returns();
-
-
-
-
-
-
-
-
-
-
-[Fact]
-public async Task RetryRequestsErrored_WithInvalidErrorType_ShouldThrowArgumentException()
-{
-    // Arrange
-    var command = new CampaignsErroredSolvingCommand
-    {
-        CountryCode = "ES",
-        ErroredRequestData = new List<ErroredRequestData>
-        {
-            new ErroredRequestData
-            {
-                Id = "123",
-                Error = "UnknownError",
-                MarketplaceId = "bI9zPY4iQPI="
-            }
-        }
-    };
-
-    // Act
-    Func<Task> act = async () => await _campaignService.Object.RetryRequestsErrored(command);
-
-    // Assert
-    await act.Should().ThrowAsync<ArgumentException>();
-}
-
-
-
+diciendo que _campaignsErroredSolvingCommand es nulo?
 
 
 
