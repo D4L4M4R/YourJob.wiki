@@ -1,55 +1,13 @@
-[Fact]
-public async Task RetryRequestsErrored_WithValidData_ShouldReturnResults()
-{
-    // Arrange
-    var command = new CampaignsErroredSolvingCommand
-    {
-        CountryCode = "ES",
-        ErroredRequestData = new List<ErroredRequestData>
+        private void ValidateErroredRequest(CampaignsErroredSolvingCommand command)
         {
-            new ErroredRequestData
+            var result = _campaignsErroredSolvingCommand.Validate(command);
+            if (!result.IsValid)
             {
-                Id = "123",
-                Error = "PublishingError",
-                MarketplaceId = "bI9zPY4iQPI="
+                throw new Infrastructure.Exceptions.ValidationException(result);
             }
         }
-    };
 
-    var erroredRequests = new List<RequestDataReview>
-    {
-        new RequestDataReview
-        {
-            CampaignGroupId = 1,
-            CountryDelegationId = 2,
-            RequestId = 3,
-            PublicationStatus = "PublishingError",
-            RequestType = RequestTypeEnum.SubmitCampaign,
-            EntityId = "123",
-            MarketplaceId = "bI9zPY4iQPI=",
-            Date = DateTime.UtcNow
-        }
-    };
-
-    _requestRepository.Setup(x => x.GetErroredRequests(It.IsAny<ErroredRequestsData>()))
-                      .ReturnsAsync(erroredRequests);
-
-    _campaignService.Setup(x => x.CheckErrorsRequestCount(It.IsAny<List<RequestDataReview>>(), It.IsAny<List<string>>(), It.IsAny<string>()))
-                    .Returns(new List<CampaignErroredResultData>());
-
-    _campaignService.Setup(x => x.SolveErroredRequests(It.IsAny<List<CampaignErroredResultData>>(), It.IsAny<string>(), It.IsAny<RequestErrorTypeEnum>(), It.IsAny<List<RequestDataReview>>()));
-
-    // Act
-    var result = await _campaignService.Object.RetryRequestsErrored(command);
-
-    // Assert
-    result.Should().NotBeNull();
-    result.Should().BeOfType<List<CampaignErroredResultData>>();
-    _requestRepository.Verify(x => x.GetErroredRequests(It.IsAny<ErroredRequestsData>()), Times.Once);
-    _campaignService.Verify(x => x.SolveErroredRequests(It.IsAny<List<CampaignErroredResultData>>(), "bI9zPY4iQPI=", RequestErrorTypeEnum.PublishingError, erroredRequests), Times.Once);
-}
-
-
+_campaignsErroredSolvingCommand.Setup(x=> x.Validate(It.IsAny<CampaignsErroredSolvingCommand>())).Returns();
 
 
 
