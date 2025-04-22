@@ -1,154 +1,134 @@
-Vale, al final ha quedado así y el test pasa:
+[Theory]
+[MemberData(nameof(GetMandatoryUnitPairsToValidate))]
+public async Task ValidateMandatoryUnitPairs_Should_Return_ExpectedErrors(
+    VehicleCommand vehicleCommand,
+    ValidateValue validationValues,
+    int itemsExpected,
+    string reason)
+{
+    // Arrange
+    var sut = new VehicleCommandValidatorHandler();
 
-        [Theory]
-        [MemberData(nameof(GetMandatoryValuesToValidate))]
-        public async Task ValidateMandatoryValues_Should_Return_ExpectedErrors(
-                                        VehicleCommand vehicleCommand,
-                                        ValidateValue validationValues,
-                                        int itemsExpected,
-                                        string reason)
+    // Act
+    var result = await sut.ValidateMandatoryUnitPairs(vehicleCommand, validationValues);
+
+    // Assert
+    result.Count.Should().Be(itemsExpected, reason);
+}
+
+
+
+
+
+
+
+
+public static IEnumerable<object[]> GetMandatoryUnitPairsToValidate()
+{
+    var vehicle = VehicleCommandFactory.GetVehicleCommand();
+
+    var validateValue = new ValidateValue(new MappingDictionary("ES", "CMS", new List<MappingDictionary.MappingValue>
+    {
+        new MappingDictionary.MappingValue
         {
-            // Arrange
-            var sut = new VehicleCommandValidatorHandler();
-
-            // Act
-            var result = await sut.ValidateMandatoryValues(vehicleCommand, validationValues);
-
-            // Assert
-            result.Count.Should().Be(itemsExpected, reason);
+            Field = FieldType.location,
+            OriginValue = "57713",
+            Value = "MADRID_LEGANES"
         }
+    }));
 
-        public static IEnumerable<object[]> GetMandatoryValuesToValidate()
-        {
-            var vehicleSKUCommand = new VehicleSKUCommand(vehicleId: "0", vin: "-", plateNumber: null);
+    // ItemDimensions (OK)
+    var itemDimensionsOK = VehicleCommandFactory.GetVehicleCommand();
+    itemDimensionsOK.ItemHeight = 1;
+    itemDimensionsOK.ItemDimensionsUnitOfMeasure = "mm";
+    yield return new object[]
+    {
+        itemDimensionsOK, validateValue, 0, "Should pass when ItemHeight has valid unit"
+    };
 
-            var mapping = new List<MappingDictionary.MappingValue>
-            {
-                new MappingDictionary.MappingValue
-                {
-                    Field = FieldType.body_style,
-                    OriginValue = "bodyStyle",
-                    Value = "bd_CMS"
-                },
-                new MappingDictionary.MappingValue
-                {
-                    Field = FieldType.brand,
-                    OriginValue = "FORD",
-                    Value = "FORD"
-                }
-            };
+    // ItemDimensions (KO)
+    var itemDimensionsKO = VehicleCommandFactory.GetVehicleCommand();
+    itemDimensionsKO.ItemHeight = 1;
+    itemDimensionsKO.ItemDimensionsUnitOfMeasure = null;
+    yield return new object[]
+    {
+        itemDimensionsKO, validateValue, 1, "Should fail when ItemHeight has no unit"
+    };
 
-            var validateValue = new ValidateValue(new MappingDictionary("ES", "CMS", mapping));
+    // ItemWeight (OK)
+    var itemWeightOK = VehicleCommandFactory.GetVehicleCommand();
+    itemWeightOK.ItemWeight = 10;
+    itemWeightOK.ItemWeightUnitOfMeasure = "kg";
+    yield return new object[]
+    {
+        itemWeightOK, validateValue, 0, "Should pass when ItemWeight has valid unit"
+    };
 
-            // bodyStyle OK
-            var validBodyStyleVehicle = VehicleCommandFactory.GetVehicleCommand();
-            validBodyStyleVehicle.BodyStyle = "bodyStyle";
-            yield return new object[]
-            {
-                validBodyStyleVehicle,
-                validateValue,
-                0,
-                "Should return no errors when BodyStyle is valid"
-            };
+    // ItemWeight (KO)
+    var itemWeightKO = VehicleCommandFactory.GetVehicleCommand();
+    itemWeightKO.ItemWeight = 10;
+    itemWeightKO.ItemWeightUnitOfMeasure = null;
+    yield return new object[]
+    {
+        itemWeightKO, validateValue, 1, "Should fail when ItemWeight has no unit"
+    };
 
-            // bodyStyle KO
-            var invalidBodyStyleVehicle = VehicleCommandFactory.GetVehicleCommand();
-            invalidBodyStyleVehicle.BodyStyle = "fake";
-            yield return new object[]
-            {
-                invalidBodyStyleVehicle,
-                validateValue,
-                1,
-                "Should return error when BodyStyle is invalid"
-            };
+    // CO2Emission (OK)
+    var co2OK = VehicleCommandFactory.GetVehicleCommand();
+    co2OK.CO2Emission = 95;
+    co2OK.CO2EmissionUnitOfMeasure = "gkm";
+    yield return new object[]
+    {
+        co2OK, validateValue, 0, "Should pass when CO2Emission has valid unit"
+    };
 
-            // Brand OK
-            var validBrandVehicle = VehicleCommandFactory.GetVehicleCommand();
-            validBrandVehicle.BodyStyle = "bodyStyle";
-            validBrandVehicle.Brand = "FORD";
-            yield return new object[]
-            {
-                validBrandVehicle,
-                validateValue,
-                0,
-                "Should return no errors when Brand is valid"
-            };
+    // CO2Emission (KO)
+    var co2KO = VehicleCommandFactory.GetVehicleCommand();
+    co2KO.CO2Emission = 95;
+    co2KO.CO2EmissionUnitOfMeasure = null;
+    yield return new object[]
+    {
+        co2KO, validateValue, 1, "Should fail when CO2Emission has no unit"
+    };
 
-            // Brand KO
-            var invalidBrandVehicle = VehicleCommandFactory.GetVehicleCommand();
-            invalidBrandVehicle.BodyStyle = "bodyStyle";
-            invalidBrandVehicle.Brand = "fakeBrand";
-            yield return new object[]
-            {
-                invalidBrandVehicle,
-                validateValue,
-                1,
-                "Should return error when Brand is invalid"
-            };
-        }
+    // FuelEconomyCity (KO)
+    var fuelCityKO = VehicleCommandFactory.GetVehicleCommand();
+    fuelCityKO.FuelEconomyCity = 5;
+    fuelCityKO.FuelEconomyCityUnitOfMeasure = null;
+    yield return new object[]
+    {
+        fuelCityKO, validateValue, 1, "Should fail when FuelEconomyCity has no unit"
+    };
 
+    // FuelEconomyCombined (KO)
+    var fuelCombinedKO = VehicleCommandFactory.GetVehicleCommand();
+    fuelCombinedKO.FuelEconomyCombined = 4.5M;
+    fuelCombinedKO.FuelEconomyCombinedUnitOfMeasure = null;
+    yield return new object[]
+    {
+        fuelCombinedKO, validateValue, 1, "Should fail when FuelEconomyCombined has no unit"
+    };
 
-Me puedes hacer algo parecido para comprobar cada valor de:
+    // FuelEconomyHighway (KO)
+    var fuelHighwayKO = VehicleCommandFactory.GetVehicleCommand();
+    fuelHighwayKO.FuelEconomyHighway = 4.0M;
+    fuelHighwayKO.FuelEconomyHighwayUnitOfMeasure = null;
+    yield return new object[]
+    {
+        fuelHighwayKO, validateValue, 1, "Should fail when FuelEconomyHighway has no unit"
+    };
 
-        internal async Task<Dictionary<string, List<string>>> ValidateMandatoryUnitPairs(VehicleCommand command, ValidateValue validationValues)
-        {
-            var result = new Dictionary<string, List<string>>();
+    // ServiceHistory (OK)
+    var serviceHistoryOK = VehicleCommandFactory.GetVehicleCommand();
+    serviceHistoryOK.ServiceHistory = "57713";
+    yield return new object[]
+    {
+        serviceHistoryOK, validateValue, 0, "Should pass when ServiceHistory is valid location"
+    };
 
-            if (command.ItemHeight.HasValue || command.ItemLength.HasValue || command.ItemWidth.HasValue)
-            {
-                if (string.IsNullOrWhiteSpace(command.ItemDimensionsUnitOfMeasure))
-                {
-                    result.AddItem(nameof(command.ItemDimensionsUnitOfMeasure), "ItemDimensionsUnitOfMeasure is required when any of ItemHeight, ItemLength or ItemWidth are defined.");
-                }
-            }
-
-            if (command.ItemWeight.HasValue)
-            {
-                if (string.IsNullOrWhiteSpace(command.ItemWeightUnitOfMeasure))
-                {
-                    result.AddItem(nameof(command.ItemWeightUnitOfMeasure), "ItemWeightUnitOfMeasure is required when ItemWeight is defined.");
-                }
-            }
-
-            if (command.CO2Emission.HasValue)
-            {
-                if (string.IsNullOrWhiteSpace(command.CO2EmissionUnitOfMeasure))
-                {
-                    result.AddItem(nameof(command.CO2EmissionUnitOfMeasure), "CO2EmissionUnitOfMeasure is required when CO2Emission is defined.");
-                }
-            }
-
-            if (command.FuelEconomyCity.HasValue)
-            {
-                if (string.IsNullOrWhiteSpace(command.FuelEconomyCityUnitOfMeasure))
-                {
-                    result.AddItem(nameof(command.FuelEconomyCityUnitOfMeasure), "FuelEconomyCityUnitOfMeasure is required when FuelEconomyCity is defined.");
-                }
-            }
-
-            if (command.FuelEconomyCombined.HasValue)
-            {
-                if (string.IsNullOrWhiteSpace(command.FuelEconomyCombinedUnitOfMeasure))
-                {
-                    result.AddItem(nameof(command.FuelEconomyCombinedUnitOfMeasure), "FuelEconomyCombinedUnitOfMeasure is required when FuelEconomyCombined is defined.");
-                }
-            }
-
-            if (command.FuelEconomyHighway.HasValue)
-            {
-                if (string.IsNullOrWhiteSpace(command.FuelEconomyHighwayUnitOfMeasure))
-                {
-                    result.AddItem(nameof(command.FuelEconomyHighwayUnitOfMeasure), "FuelEconomyHighwayUnitOfMeasure is required when FuelEconomyHighway is defined.");
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(command.ServiceHistory))
-            {
-                if (!validationValues.IsValid(FieldType.location, command.ServiceHistory, out var error))
-                {
-                    result.AddItem(nameof(command.ServiceHistory), error);
-                }
-            }
-
-            return await Task.FromResult(result);
-        }
+    // ServiceHistory (KO)
+    var serviceHistoryKO = VehicleCommandFactory.GetVehicleCommand();
+    serviceHistoryKO.ServiceHistory = "InvalidLocation";
+    yield return new object[]
+    {
+        serviceHistoryKO, validateValue, 1, "Should fail when
