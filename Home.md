@@ -193,4 +193,6 @@ namespace Ald.Omega.Dispatcher.Application.Campaigns.CampaignValidation
 
 Lo que me dice mi jefe con respecto a la propiedad location es lo siguiente:
 
-En las validaciones, miras que si el locations está como obligatorio en las restricciones, miras si el location de la campaña está vacío, entonces el validador devuelve el error
+En las validaciones, miras que si el locations está como obligatorio en las restricciones, miras si el location de la campaña está vacío, entonces el validador devuelve el error.
+
+¿Cómo miro el location de la campaña? No tengo ni idea.
