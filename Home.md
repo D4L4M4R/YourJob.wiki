@@ -1,38 +1,4 @@
-using Ald.Omega.Dispatcher.Application.Campaigns.CommandValidation;
-using Ald.Omega.Dispatcher.Application.Tests.Factories;
-using FluentAssertions;
-using Omega.Business.Filters;
-using Omega.Business.Validation;
-using System.Collections.Generic;
-using Xunit;
-
-namespace Ald.Omega.Dispatcher.Application.Tests.CommandValidators
-{
-    public class CommandValidValuesTest_L0
-    {
-        [Fact]
-        public void ValidateMandatoryValues_With_ValidMetadata_ShouldReturnNoErrors()
-        {
-            var command = CampaignCommandsFactory.GetCampaignCreateCommandToValidateValidValues();
-
-            var validateValue = new ValidateValue(new MappingDictionary("ES", "CMS", new List<MappingDictionary.MappingValue>
-            {
-                new MappingDictionary.MappingValue
-                {
-                    Field = FieldType.offering_condition,
-                    OriginValue = "oc_source",
-                    Value = "oc_destination"
-                }
-            }));
-
-            var sut = new MetadataCommandValidatorHandler(null); // ya no usamos Mediator aquí
-
-            // act
-            var result = sut.ValidateMandatoryValues(command.Metadata.Vehicle, validateValue);
-
-            // assert
-            result.Should().BeEmpty();
-        }
+Me adaptas el método que me has pasado:
 
         [Fact]
         public void ValidateMandatoryValues_With_InvalidBodyStyle_ShouldReturnError()
@@ -61,5 +27,27 @@ namespace Ald.Omega.Dispatcher.Application.Tests.CommandValidators
             result = sut.ValidateMandatoryValues(command.Metadata.Vehicle, validateValue);
             result.Should().ContainKey(nameof(command.Metadata.Vehicle.BodyStyle));
         }
-    }
-}
+
+Para que se adapte al que estoy haciendo:
+
+        [Theory]
+        [MemberData(nameof(GetMandatoryValuesToValidate))]
+        public async Task ValidateMandatoryValues_With_InvalidBodyStyle_ShouldReturnError(VehicleCommand vehicleCommand, ValidateValue validationValues, int itemsSpected, string reason)
+        {
+            //Arrange
+            var sut = new VehicleCommandValidatorHandler();
+
+            // Act
+            var result = await sut.ValidateMandatoryValues(vehicleCommand, validationValues);
+            
+            //Assert
+            result.Count.Should().Be(itemsSpected, reason);
+        }
+
+        public static IEnumerable<object[]> GetMandatoryValuesToValidate()
+        {
+            
+        }
+
+Y poder pasarle un caso OK y uno KO de cada tipo?
+Necesitaría modificar también el nombre del método para que vaya acorde a lo que hace
