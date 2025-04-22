@@ -1,205 +1,262 @@
-Aquí se están comprobando unas restricciones genéricas que se traen de BD. Estas restricciones se obtienen por Marketplace y cada una tiene el MarketplaceId al que pertenece, el código de la restricción y un campo Required para saber si es requerida.
-Están en una tabla en BD porque podría crecer y así será más fácil de mantener.
-Únicamente es ampliar un enum que hay en Angular, con las nuevas restricciones que se añadan.
-Por eso mi compañero Javier ha añadido la clase RestrictionCommandValidator a las validaciones de MetadataCommandValidator.
+Te amplío información:
 
-
-using Ald.Omega.Dispatcher.Domain;
 using Ald.Omega.Dispatcher.Domain.Enums;
-using FluentValidation;
-using Microsoft.EntityFrameworkCore.Metadata.Internal;
-using Omega.Business.Base.Enums;
-using System;
+using Ald.Omega.Dispatcher.Domain.Views;
+using DocumentFormat.OpenXml.Drawing;
+using PartnerCommunicator.Abstractions.Enums;
 using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
 
-namespace Ald.Omega.Dispatcher.Application.Campaigns.CampaignValidation
+namespace Ald.Omega.Dispatcher.Application.Campaigns
 {
-    public class MetadataCommandValidator : AbstractValidator<MetadataCommand>
+    /// <summary>
+    /// Campaign and I18NItems fields used in both creation and modification
+    /// </summary>
+    public class MetadataCommand
     {
-        protected const string prefix = "I18NItems[0].";
-
-        public MetadataCommandValidator(IMarketplaceDelegationRepository marketplaceDelegationRepository)
+        public class RestrictionCommand
         {
-            // Vehicle Fluent Validator
-            RuleFor(p => p.Vehicle).SetValidator(new VehicleCommandValidator());
-            // Restrictions Fluent Validator
-            RuleFor(p => p.Restrictions).SetValidator(new RestrictionCommandValidator(marketplaceDelegationRepository)).When(p => !p.IsDraft??false);
 
-            RuleFor(p => new { p.Location, p.CountrySource })
-                .Must(p => p.Location != "0")
-                .When(p => p.CountrySource == CountryCodeEnum.ES.ToString())
-                .WithErrorCode("Location")
-                .WithMessage("The 'Location': '{PropertyValue}' is not valid.");
-            
-            RuleFor(p => p.VehicleType)               
-               .Must(p => !(string.IsNullOrWhiteSpace(p)) && (p.Equals("Car") || p.Equals("Bike")))
-               .WithErrorCode($"{prefix}Type")
-               .WithMessage("With vehicle type car/bike a car/bike information must be included");              
+            public RestrictionCommand(List<string> marketplaces, Dictionary<FieldTypeRestrictionValuesEnum, string> restrictionsToCheck, string owner)
+            {
+                this.Marketplaces = marketplaces;
+                this.RestrictionsToCheck = restrictionsToCheck;
+                this.Owner = owner;
+            }
 
-            // If ConditionType is "new", don´t include ConditionNote
-            RuleFor(p => p.ConditionNote)
-                .Must(p => string.IsNullOrWhiteSpace(p))
-                .When(p => p.ConditionType?.Trim().ToLower() != EnumConditionType.Used.ToString().ToLower())
-                .WithErrorCode($"{prefix}ConditionNote")
-                .WithMessage("'ConditionNote' is not accepted for products with a new condition type.");
-
-            // ConditionType required
-            RuleFor(p => p.ConditionType)
-                .NotEmpty()
-                .WithErrorCode("ConditionType")
-                .WithMessage("The 'ConditionType' field is required.");            
-
-            // Currency required
-            RuleFor(p => p.Currency)
-                .NotEmpty()
-                .WithErrorCode("Currency")
-                .WithMessage("The 'Currency' field is required.");
-
-            // Vat value between 0 and 1
-            RuleFor(p => p.Vat)
-                .InclusiveBetween(0, 1)
-                .WithErrorCode($"{prefix}Vat")
-                .WithMessage("'Vat' value between 0 and 1.");
-
-            // CountrySource  required
-            RuleFor(p => p.Vat)
-                .NotNull()
-                .WithErrorCode("Vat")
-                .WithMessage("The 'Vat' field is required.");
-
-            // FirstRegistrationDate: validate correct format (not required value)
-            RuleFor(p => p.FirstRegistrationDate)
-                .Must(p => FactoryValidatorBase.ValidateDate(p))
-                .When(p => !string.IsNullOrEmpty(p.FirstRegistrationDate))
-                .WithErrorCode("FirstRegistrationDate")
-                .WithMessage("The field 'FirstRegistrationDate' must be between 1/1/2000 12:00:00 AM and 12/31/2500 12:00:00 AM.");
-
-            // Mileage value between 0 and int maxValue
-            RuleFor(p => p.Mileage)
-                .InclusiveBetween(0, int.MaxValue)
-                .When(p => p.Mileage.HasValue)
-                .WithErrorCode("Mileage")
-                .WithMessage($"The 'Mileage' field must be between 0 and {int.MaxValue}.");            
-
-            // PreviousOwnerCount value between 0 and int maxValue (not required value)
-            RuleFor(p => p.PreviousOwnerCount)
-                .InclusiveBetween(0, int.MaxValue)
-                .When(p => p.PreviousOwnerCount != null)
-                .WithErrorCode("PreviousOwnerCount")
-                .WithMessage($"The field 'PreviousOwnerCount' must be between 0 and {int.MaxValue}.");
-
-            // If ConditionType is Used, SubconditionType is required            
-            RuleFor(p => p.SubconditionType)
-                .Must(p => !(string.IsNullOrEmpty(p)))
-                .When(p => p.ConditionType?.Trim().ToLower() == EnumConditionType.Used.ToString().ToLower())
-                .WithErrorCode("SubconditionType")
-                .WithMessage("'SubconditionType' is required when ConditionType is Used.");
-
-            // If ConditionType is New, SubconditionType only could be new
-            RuleFor(p => p.SubconditionType)
-                .Must(p => string.IsNullOrEmpty(p) || p.Trim().ToLower() == EnumConditionType.New.ToString().ToLower())
-                .When(p => p.ConditionType?.Trim().ToLower() == EnumConditionType.New.ToString().ToLower())
-                .WithErrorCode("SubconditionType")
-                .WithMessage("'SubconditionType' cannot be '{PropertyValue}'.");
-
-            // **Data annotations validations**
-
-            // Locale required
-            RuleFor(p => p.Locale)
-                .NotEmpty()
-                .WithErrorCode($"{prefix}Locale")
-                .WithMessage("The 'Locale' field is required.");
-
-            // ConditionNote MaxLength(2000)
-            RuleFor(p => p.ConditionNote)
-               .MaximumLength(2000)
-               .When(p => !string.IsNullOrEmpty(p.ConditionNote))
-               .WithErrorCode($"{prefix}ConditionNote")
-               .WithMessage("The 'ConditionNote' field must not exceed 2000 characters.");
-
-            // LegalNotice MaxLength(2500)
-            RuleFor(p => p.LegalNotice)
-               .MaximumLength(2500)
-               .When(p => !string.IsNullOrEmpty(p.LegalNotice))
-               .WithErrorCode($"{prefix}LegalNotice")
-               .WithMessage("The 'LegalNotice' field must not exceed 2500 characters.");
-
-            // Description required
-            RuleFor(p => p.Description)
-                .NotEmpty()
-                .WithErrorCode($"{prefix}Description")
-                .WithMessage("The 'Description' field is required.");
-
-            // Description MaxLength(2500)
-            RuleFor(p => p.Description)
-               .MaximumLength(2500)
-               .When(p => !string.IsNullOrEmpty(p.Description) && p.Vehicle.IsAmz)
-               .WithErrorCode($"{prefix}Description")
-               .WithMessage("The 'Description' field must not exceed 2500 characters.");
-
-            // Title required
-            RuleFor(p => p.Title)
-                .NotEmpty()
-                .WithErrorCode($"{prefix}Title")
-                .WithMessage("The 'Title' field is required.");
-
-            // Title MaxLength(200)
-            RuleFor(p => p.Title)
-               .MaximumLength(200)
-               .When(p => !string.IsNullOrEmpty(p.Title))
-               .WithErrorCode($"{prefix}Title")
-               .WithMessage("The 'Title' field must not exceed 200 characters.");
-
-            //RuleFor(x => x).Custom(ValidateRequiredFields);
+            public List<string> Marketplaces { get; }
+            public Dictionary<FieldTypeRestrictionValuesEnum, string> RestrictionsToCheck { get; }
+            public string Owner { get; }
         }
-        public class RestrictionCommandValidator : AbstractValidator<MetadataCommand.RestrictionCommand>
+        /// <summary>
+        /// Parametless constructor
+        /// </summary>
+        public MetadataCommand() { }
+        /// <summary>
+        /// Constructor
+        /// </summary>
+        /// <param name="partnerBrand"></param>
+        /// <param name="partnerLogo"></param>
+        /// <param name="currency"></param>
+        /// <param name="vat"></param>
+        /// <param name="firstRegistrationDate"></param>
+        /// <param name="mileage"></param>
+        /// <param name="mileageUnitOfMeasure"></param>
+        /// <param name="previousOwnerCount"></param>
+        /// <param name="yearFirstRegistration"></param>
+        /// <param name="conditionType"></param>
+        /// <param name="subconditionType"></param>
+        /// <param name="category"></param>
+        /// <param name="warrantyDuration"></param>
+        /// <param name="warrantyDurationUnitOfMeasure"></param>
+        /// <param name="location"></param>
+        /// <param name="vehicle"></param>        
+        /// <param name="multimediaFunctionality"></param>
+        /// <param name="locale"></param>
+        /// <param name="services"></param>
+        /// <param name="legalNotice"></param>
+        /// <param name="description"></param>
+        /// <param name="title"></param>
+        /// <param name="conditionNote"></param>
+        /// <param name="financialInfo"></param>
+        /// <param name="vehicleType"></param>
+        /// <param name="countrySource"></param>
+        public MetadataCommand(string partnerBrand,
+                               string partnerLogo,
+                               string currency,
+                               double? vat,
+                               string firstRegistrationDate,
+                               int? mileage,
+                               string mileageUnitOfMeasure,
+                               int? previousOwnerCount,
+                               string yearFirstRegistration,
+                               string conditionType,
+                               string subconditionType,
+                               string category,
+                               int? warrantyDuration,
+                               string warrantyDurationUnitOfMeasure,
+                               string location,
+                               VehicleCommand vehicle,                               
+                               string multimediaFunctionality,
+                               string locale,
+                               string[] services,
+                               string legalNotice,
+                               string description,
+                               string title,
+                               string conditionNote,
+                               FinancialInfoCommand financialInfo,
+                               string vehicleType,
+                               string countrySource,
+                               bool? isDraft,
+                               string owner)
         {
-            protected const string prefix = "I18NItems[0].Car.";
-            private readonly IMarketplaceDelegationRepository _marketplaceDelegationRepository;
+            PartnerBrand = partnerBrand;
+            PartnerLogo = partnerLogo;
+            Currency = currency;
+            Vat = vat;
+            FirstRegistrationDate = firstRegistrationDate;
+            Mileage = mileage;
+            MileageUnitOfMeasure = mileageUnitOfMeasure;
+            PreviousOwnerCount = previousOwnerCount;
+            YearFirstRegistration = yearFirstRegistration;
+            ConditionType = conditionType;
+            SubconditionType = subconditionType;
+            Category = category;
+            WarrantyDuration = warrantyDuration;
+            WarrantyDurationUnitOfMeasure = warrantyDurationUnitOfMeasure;
+            Location = location;
+            Vehicle = vehicle ?? throw new System.ArgumentNullException(nameof(vehicle));            
+            MultimediaFunctionality = multimediaFunctionality;
+            Locale = locale;
+            Services = services;
+            LegalNotice = legalNotice;
+            Description = description;
+            Title = title;
+            ConditionNote = conditionNote;
+            FinancialInfo = financialInfo;
+            VehicleType = vehicleType;
+            CountrySource = countrySource;
+            this.Restrictions = new RestrictionCommand(Vehicle.AllMarketplaces, Utils.GetEnumPropertyValues(vehicle), owner);
+            IsDraft = isDraft;
+            Owner = owner;
+        }
 
-            public RestrictionCommandValidator(IMarketplaceDelegationRepository marketplaceDelegationRepository)
-            {
-                _marketplaceDelegationRepository = marketplaceDelegationRepository;
+        /// <summary>
+        /// Whitelabelling - In case the campaign has to be whitelabeled, the name of the partner
+        /// </summary>
+        public string PartnerBrand { get; internal set; }
 
-                RuleFor(p => p).Custom(ValidateRequiredFields);
-            }
-            private void ValidateRequiredFields(MetadataCommand.RestrictionCommand command, ValidationContext<MetadataCommand.RestrictionCommand> context)
-            {
-                var requiredFields = _marketplaceDelegationRepository.GetMarketplaceRestrictions(command.Marketplaces, command.Owner);
+        /// <summary>
+        /// Whitelabelling - In case the campaign has to be whitelabeled, the URL for a logo of the partner
+        /// </summary>
+        public string PartnerLogo { get; internal set; }
 
-                foreach(var requiredFieldsByMk in requiredFields)
-                {
-                    var requiredButNull = command.RestrictionsToCheck.Keys.Where(x => requiredFieldsByMk.Value.Select(x => x.Name).ToList().Contains(x.ToString()) && command.RestrictionsToCheck[x] == null);
-                    if (requiredButNull?.Any()??false)
-                    {
-                        foreach(var requiredField in requiredButNull)
-                        {
-                            context.AddFailure(new FluentValidation.Results.ValidationFailure(
-                                $"{prefix}{requiredField.ToString()}",
-                                $"{requiredField.ToString()} is required for marketplace {requiredFieldsByMk.Key}")
-                            {
-                                ErrorCode = $"{prefix}{requiredField.ToString()}"
-                            });
-                        }
-                    }
-                }
-            }
-        }        
+        /// <summary>
+        /// Currency of the offer
+        /// </summary>        
+        public string Currency { get; internal set; }
+
+        /// <summary>
+        /// % of the VAT applied. Must be a value between 0 and 1
+        /// </summary>        
+        public double? Vat { get; internal set; }
+
+        /// <summary>
+        /// Last day the campaign must be active. No required if there is no end date
+        /// </summary>        
+        public string FirstRegistrationDate { get; internal set; }
+
+        /// <summary>
+        /// Mileage of the offer in km or miles. Can be 0 if new
+        /// </summary>        
+        public int? Mileage { get; internal set; }
+
+        /// <summary>
+        /// Odometer Unit - km or miles.
+        /// </summary>        
+        public string MileageUnitOfMeasure { get; internal set; }
+
+        /// <summary>
+        /// Used cars. Number of previous owner when used car. 
+        /// Information grabbed from car history using VIN number
+        /// </summary>        
+        public int? PreviousOwnerCount { get; internal set; }
+
+        /// <summary>
+        /// Used/Stock cars. Registration date provided by car history using VIN number. Can be country specific
+        /// </summary>
+        public string YearFirstRegistration { get; internal set; }
+
+        /// <summary>
+        /// The condition of the item when used. From an Amazon given list. 
+        /// Select from the list of valid values: New, Used or Refurbished        
+        /// </summary>                 
+        public string ConditionType { get; internal set; }
+
+        /// <summary>
+        /// Subcondition of vehicle.
+        /// Select from the list of valid values: New, Like New, Very Good, Good, Acceptable, Refurbished
+        /// </summary>
+        public string SubconditionType { get; internal set; }
+
+        /// <summary>
+        /// Category of the cars included into the campaign
+        /// </summary>
+        public string Category { get; internal set; }
+
+        /// <summary>
+		/// Warranty duration in month or year
+		/// </summary>		        
+        public int? WarrantyDuration { get; internal set; }
+
+        /// <summary>
+        /// Warranty Duration Unit Of Measure - month, year
+        /// </summary>        
+        public string WarrantyDurationUnitOfMeasure { get; internal set; }
+        
+        /// <summary>
+        /// The location code where the vehicle is.
+        /// </summary>
+        /// <value>The location code where the vehicle is.</value>
+        public string Location { get; internal set; }
+        
+        /// <summary>
+        /// Vehicle data
+        /// </summary>
+        public VehicleCommand Vehicle { get; internal set; }
+        
+        /// <summary>
+        /// Multimedia system onboard
+        /// </summary>		   
+        public string MultimediaFunctionality { get; internal set; }       
+
+        /// <summary>
+        ///  Language code in ISO 639-1 
+        ///  Represented by the Microsoft Windows Language Code Identifier LCID to represent country and language.
+        /// </summary>                
+        public string Locale { get; internal set; }
+
+        /// <summary>
+        /// Item description. Array of services included in the campaign
+        /// </summary>        
+        public string[] Services { get; internal set; }
+
+        /// <summary>
+        /// Any legal text that has to be shown in the marketplace item description
+        /// 2.5000 chars maximun length
+        /// </summary>        
+        public string LegalNotice { get; internal set; }
+
+        /// <summary>
+        /// Description of the campaign
+        /// </summary>		                
+        public string Description { get; internal set; }
+
+        /// <summary>
+        /// Title of the campaign
+        /// </summary>		        
+        public string Title { get; internal set; }
+
+        /// <summary>
+        /// Descriptive text explaining the item’s condition
+        /// </summary>        
+        public string ConditionNote { get; internal set; }
+
+        /// <summary>
+        /// Financial information
+        /// </summary>        
+        public FinancialInfoCommand FinancialInfo { get; internal set; }
+
+        /// <summary>
+        /// Vehicle type: Car/Bike
+        /// </summary>        
+        public string VehicleType { get; internal set; }
+
+        /// <summary>
+        /// Country Source
+        /// </summary>        
+        public string CountrySource { get; internal set; }
+        public RestrictionCommand Restrictions { get; private set; }
+        public bool? IsDraft { get; internal set; }
+        public string Owner { get; internal set; }
     }
 }
-
-
-Lo que me dice mi jefe con respecto a la propiedad location es lo siguiente:
-
-En las validaciones, miras que si el locations está como obligatorio en las restricciones, miras si el location de la campaña está vacío, entonces el validador devuelve el error.
-
-¿Cómo miro el location de la campaña? No tengo ni idea. Entiendo que será el valor location que hay en MetadataCommand. Pero cómo compruebo esto:
-
-RuleFor(p=> p.Location)
-    .NotEmpty()
-
-Y que además, location exista y esté como Required en las restricciones devueltas por:
-
-_marketplaceDelegationRepository.GetMarketplaceRestrictions(command.Marketplaces, command.Owner);
