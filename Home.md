@@ -43,4 +43,23 @@ namespace Ald.Omega.Dispatcher.Application.Tests.CommandValidators
             {
                 new MappingDictionary.MappingValue
                 {
-                    Field
+                    Field = FieldType.body_style,
+                    OriginValue = "bodyStyle",
+                    Value = "bd_CMS"
+                }
+            }));
+
+            var sut = new VehicleCommandValidatorHandler();
+
+            // valid first
+            var result = sut.ValidateMandatoryValues(command.Metadata.Vehicle, validateValue);
+            result.Should().BeEmpty();
+
+            // now make invalid
+            command.Metadata.Vehicle.BodyStyle = "fake";
+
+            result = sut.ValidateMandatoryValues(command.Metadata.Vehicle, validateValue);
+            result.Should().ContainKey(nameof(command.Metadata.Vehicle.BodyStyle));
+        }
+    }
+}
