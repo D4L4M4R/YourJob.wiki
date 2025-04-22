@@ -1,134 +1,204 @@
-[Theory]
-[MemberData(nameof(GetMandatoryUnitPairsToValidate))]
-public async Task ValidateMandatoryUnitPairs_Should_Return_ExpectedErrors(
-    VehicleCommand vehicleCommand,
-    ValidateValue validationValues,
-    int itemsExpected,
-    string reason)
+Ves lo que hemos estado haciendo hasta ahora de las validaciones? Pues no sirve. Lo he deshecho.
+
+Por lo visto es ampliar esto:
+
+using Ald.Omega.Dispatcher.Domain;
+using Ald.Omega.Dispatcher.Domain.Enums;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore.Metadata.Internal;
+using Omega.Business.Base.Enums;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+
+namespace Ald.Omega.Dispatcher.Application.Campaigns.CampaignValidation
 {
-    // Arrange
-    var sut = new VehicleCommandValidatorHandler();
+    public class MetadataCommandValidator : AbstractValidator<MetadataCommand>
+    {
+        protected const string prefix = "I18NItems[0].";
 
-    // Act
-    var result = await sut.ValidateMandatoryUnitPairs(vehicleCommand, validationValues);
+        public MetadataCommandValidator(IMarketplaceDelegationRepository marketplaceDelegationRepository)
+        {
+            // Vehicle Fluent Validator
+            RuleFor(p => p.Vehicle).SetValidator(new VehicleCommandValidator());
+            // Restrictions Fluent Validator
+            RuleFor(p => p.Restrictions).SetValidator(new RestrictionCommandValidator(marketplaceDelegationRepository)).When(p => !p.IsDraft??false);
 
-    // Assert
-    result.Count.Should().Be(itemsExpected, reason);
+            RuleFor(p => new { p.Location, p.CountrySource })
+                .Must(p => p.Location != "0")
+                .When(p => p.CountrySource == CountryCodeEnum.ES.ToString())
+                .WithErrorCode("Location")
+                .WithMessage("The 'Location': '{PropertyValue}' is not valid.");
+            
+            RuleFor(p => p.VehicleType)               
+               .Must(p => !(string.IsNullOrWhiteSpace(p)) && (p.Equals("Car") || p.Equals("Bike")))
+               .WithErrorCode($"{prefix}Type")
+               .WithMessage("With vehicle type car/bike a car/bike information must be included");              
+
+            // If ConditionType is "new", don´t include ConditionNote
+            RuleFor(p => p.ConditionNote)
+                .Must(p => string.IsNullOrWhiteSpace(p))
+                .When(p => p.ConditionType?.Trim().ToLower() != EnumConditionType.Used.ToString().ToLower())
+                .WithErrorCode($"{prefix}ConditionNote")
+                .WithMessage("'ConditionNote' is not accepted for products with a new condition type.");
+
+            // ConditionType required
+            RuleFor(p => p.ConditionType)
+                .NotEmpty()
+                .WithErrorCode("ConditionType")
+                .WithMessage("The 'ConditionType' field is required.");            
+
+            // Currency required
+            RuleFor(p => p.Currency)
+                .NotEmpty()
+                .WithErrorCode("Currency")
+                .WithMessage("The 'Currency' field is required.");
+
+            // Vat value between 0 and 1
+            RuleFor(p => p.Vat)
+                .InclusiveBetween(0, 1)
+                .WithErrorCode($"{prefix}Vat")
+                .WithMessage("'Vat' value between 0 and 1.");
+
+            // CountrySource  required
+            RuleFor(p => p.Vat)
+                .NotNull()
+                .WithErrorCode("Vat")
+                .WithMessage("The 'Vat' field is required.");
+
+            // FirstRegistrationDate: validate correct format (not required value)
+            RuleFor(p => p.FirstRegistrationDate)
+                .Must(p => FactoryValidatorBase.ValidateDate(p))
+                .When(p => !string.IsNullOrEmpty(p.FirstRegistrationDate))
+                .WithErrorCode("FirstRegistrationDate")
+                .WithMessage("The field 'FirstRegistrationDate' must be between 1/1/2000 12:00:00 AM and 12/31/2500 12:00:00 AM.");
+
+            // Mileage value between 0 and int maxValue
+            RuleFor(p => p.Mileage)
+                .InclusiveBetween(0, int.MaxValue)
+                .When(p => p.Mileage.HasValue)
+                .WithErrorCode("Mileage")
+                .WithMessage($"The 'Mileage' field must be between 0 and {int.MaxValue}.");            
+
+            // PreviousOwnerCount value between 0 and int maxValue (not required value)
+            RuleFor(p => p.PreviousOwnerCount)
+                .InclusiveBetween(0, int.MaxValue)
+                .When(p => p.PreviousOwnerCount != null)
+                .WithErrorCode("PreviousOwnerCount")
+                .WithMessage($"The field 'PreviousOwnerCount' must be between 0 and {int.MaxValue}.");
+
+            // If ConditionType is Used, SubconditionType is required            
+            RuleFor(p => p.SubconditionType)
+                .Must(p => !(string.IsNullOrEmpty(p)))
+                .When(p => p.ConditionType?.Trim().ToLower() == EnumConditionType.Used.ToString().ToLower())
+                .WithErrorCode("SubconditionType")
+                .WithMessage("'SubconditionType' is required when ConditionType is Used.");
+
+            // If ConditionType is New, SubconditionType only could be new
+            RuleFor(p => p.SubconditionType)
+                .Must(p => string.IsNullOrEmpty(p) || p.Trim().ToLower() == EnumConditionType.New.ToString().ToLower())
+                .When(p => p.ConditionType?.Trim().ToLower() == EnumConditionType.New.ToString().ToLower())
+                .WithErrorCode("SubconditionType")
+                .WithMessage("'SubconditionType' cannot be '{PropertyValue}'.");
+
+            // **Data annotations validations**
+
+            // Locale required
+            RuleFor(p => p.Locale)
+                .NotEmpty()
+                .WithErrorCode($"{prefix}Locale")
+                .WithMessage("The 'Locale' field is required.");
+
+            // ConditionNote MaxLength(2000)
+            RuleFor(p => p.ConditionNote)
+               .MaximumLength(2000)
+               .When(p => !string.IsNullOrEmpty(p.ConditionNote))
+               .WithErrorCode($"{prefix}ConditionNote")
+               .WithMessage("The 'ConditionNote' field must not exceed 2000 characters.");
+
+            // LegalNotice MaxLength(2500)
+            RuleFor(p => p.LegalNotice)
+               .MaximumLength(2500)
+               .When(p => !string.IsNullOrEmpty(p.LegalNotice))
+               .WithErrorCode($"{prefix}LegalNotice")
+               .WithMessage("The 'LegalNotice' field must not exceed 2500 characters.");
+
+            // Description required
+            RuleFor(p => p.Description)
+                .NotEmpty()
+                .WithErrorCode($"{prefix}Description")
+                .WithMessage("The 'Description' field is required.");
+
+            // Description MaxLength(2500)
+            RuleFor(p => p.Description)
+               .MaximumLength(2500)
+               .When(p => !string.IsNullOrEmpty(p.Description) && p.Vehicle.IsAmz)
+               .WithErrorCode($"{prefix}Description")
+               .WithMessage("The 'Description' field must not exceed 2500 characters.");
+
+            // Title required
+            RuleFor(p => p.Title)
+                .NotEmpty()
+                .WithErrorCode($"{prefix}Title")
+                .WithMessage("The 'Title' field is required.");
+
+            // Title MaxLength(200)
+            RuleFor(p => p.Title)
+               .MaximumLength(200)
+               .When(p => !string.IsNullOrEmpty(p.Title))
+               .WithErrorCode($"{prefix}Title")
+               .WithMessage("The 'Title' field must not exceed 200 characters.");
+
+            //RuleFor(x => x).Custom(ValidateRequiredFields);
+        }
+        public class RestrictionCommandValidator : AbstractValidator<MetadataCommand.RestrictionCommand>
+        {
+            protected const string prefix = "I18NItems[0].Car.";
+            private readonly IMarketplaceDelegationRepository _marketplaceDelegationRepository;
+
+            public RestrictionCommandValidator(IMarketplaceDelegationRepository marketplaceDelegationRepository)
+            {
+                _marketplaceDelegationRepository = marketplaceDelegationRepository;
+
+                RuleFor(p => p).Custom(ValidateRequiredFields);
+            }
+            private void ValidateRequiredFields(MetadataCommand.RestrictionCommand command, ValidationContext<MetadataCommand.RestrictionCommand> context)
+            {
+                var requiredFields = _marketplaceDelegationRepository.GetMarketplaceRestrictions(command.Marketplaces, command.Owner);
+
+                foreach(var requiredFieldsByMk in requiredFields)
+                {
+                    var requiredButNull = command.RestrictionsToCheck.Keys.Where(x => requiredFieldsByMk.Value.Select(x => x.Name).ToList().Contains(x.ToString()) && command.RestrictionsToCheck[x] == null);
+                    if (requiredButNull?.Any()??false)
+                    {
+                        foreach(var requiredField in requiredButNull)
+                        {
+                            context.AddFailure(new FluentValidation.Results.ValidationFailure(
+                                $"{prefix}{requiredField.ToString()}",
+                                $"{requiredField.ToString()} is required for marketplace {requiredFieldsByMk.Key}")
+                            {
+                                ErrorCode = $"{prefix}{requiredField.ToString()}"
+                            });
+                        }
+
+
+                    }
+                    
+                }
+            }
+        }        
+    }
 }
 
 
+Mi jefe ha dicho esto:
+
+"Pero si es que no hay que cambiar nada, es evolucionar lo que hizo Javier.
+Ya te digo que es una tontería, al menos añadir la validación... esa tarea es, migración, ver dónde mira campos, test y ya... si te lleva más de 1 hora, es porque algo raro estás haciendo.
+Y en la consola meter en el enum los campos nuevos.
+ 
+Para la parte de custom attributes que va después, cuando tengas claro esto... verás que tampoco tiene mucho"
 
 
-
-
-
-
-public static IEnumerable<object[]> GetMandatoryUnitPairsToValidate()
-{
-    var vehicle = VehicleCommandFactory.GetVehicleCommand();
-
-    var validateValue = new ValidateValue(new MappingDictionary("ES", "CMS", new List<MappingDictionary.MappingValue>
-    {
-        new MappingDictionary.MappingValue
-        {
-            Field = FieldType.location,
-            OriginValue = "57713",
-            Value = "MADRID_LEGANES"
-        }
-    }));
-
-    // ItemDimensions (OK)
-    var itemDimensionsOK = VehicleCommandFactory.GetVehicleCommand();
-    itemDimensionsOK.ItemHeight = 1;
-    itemDimensionsOK.ItemDimensionsUnitOfMeasure = "mm";
-    yield return new object[]
-    {
-        itemDimensionsOK, validateValue, 0, "Should pass when ItemHeight has valid unit"
-    };
-
-    // ItemDimensions (KO)
-    var itemDimensionsKO = VehicleCommandFactory.GetVehicleCommand();
-    itemDimensionsKO.ItemHeight = 1;
-    itemDimensionsKO.ItemDimensionsUnitOfMeasure = null;
-    yield return new object[]
-    {
-        itemDimensionsKO, validateValue, 1, "Should fail when ItemHeight has no unit"
-    };
-
-    // ItemWeight (OK)
-    var itemWeightOK = VehicleCommandFactory.GetVehicleCommand();
-    itemWeightOK.ItemWeight = 10;
-    itemWeightOK.ItemWeightUnitOfMeasure = "kg";
-    yield return new object[]
-    {
-        itemWeightOK, validateValue, 0, "Should pass when ItemWeight has valid unit"
-    };
-
-    // ItemWeight (KO)
-    var itemWeightKO = VehicleCommandFactory.GetVehicleCommand();
-    itemWeightKO.ItemWeight = 10;
-    itemWeightKO.ItemWeightUnitOfMeasure = null;
-    yield return new object[]
-    {
-        itemWeightKO, validateValue, 1, "Should fail when ItemWeight has no unit"
-    };
-
-    // CO2Emission (OK)
-    var co2OK = VehicleCommandFactory.GetVehicleCommand();
-    co2OK.CO2Emission = 95;
-    co2OK.CO2EmissionUnitOfMeasure = "gkm";
-    yield return new object[]
-    {
-        co2OK, validateValue, 0, "Should pass when CO2Emission has valid unit"
-    };
-
-    // CO2Emission (KO)
-    var co2KO = VehicleCommandFactory.GetVehicleCommand();
-    co2KO.CO2Emission = 95;
-    co2KO.CO2EmissionUnitOfMeasure = null;
-    yield return new object[]
-    {
-        co2KO, validateValue, 1, "Should fail when CO2Emission has no unit"
-    };
-
-    // FuelEconomyCity (KO)
-    var fuelCityKO = VehicleCommandFactory.GetVehicleCommand();
-    fuelCityKO.FuelEconomyCity = 5;
-    fuelCityKO.FuelEconomyCityUnitOfMeasure = null;
-    yield return new object[]
-    {
-        fuelCityKO, validateValue, 1, "Should fail when FuelEconomyCity has no unit"
-    };
-
-    // FuelEconomyCombined (KO)
-    var fuelCombinedKO = VehicleCommandFactory.GetVehicleCommand();
-    fuelCombinedKO.FuelEconomyCombined = 4.5M;
-    fuelCombinedKO.FuelEconomyCombinedUnitOfMeasure = null;
-    yield return new object[]
-    {
-        fuelCombinedKO, validateValue, 1, "Should fail when FuelEconomyCombined has no unit"
-    };
-
-    // FuelEconomyHighway (KO)
-    var fuelHighwayKO = VehicleCommandFactory.GetVehicleCommand();
-    fuelHighwayKO.FuelEconomyHighway = 4.0M;
-    fuelHighwayKO.FuelEconomyHighwayUnitOfMeasure = null;
-    yield return new object[]
-    {
-        fuelHighwayKO, validateValue, 1, "Should fail when FuelEconomyHighway has no unit"
-    };
-
-    // ServiceHistory (OK)
-    var serviceHistoryOK = VehicleCommandFactory.GetVehicleCommand();
-    serviceHistoryOK.ServiceHistory = "57713";
-    yield return new object[]
-    {
-        serviceHistoryOK, validateValue, 0, "Should pass when ServiceHistory is valid location"
-    };
-
-    // ServiceHistory (KO)
-    var serviceHistoryKO = VehicleCommandFactory.GetVehicleCommand();
-    serviceHistoryKO.ServiceHistory = "InvalidLocation";
-    yield return new object[]
-    {
-        serviceHistoryKO, validateValue, 1, "Should fail when
+A ver qué se cree mi jefe? que yo me sé dónde está cada cosa?
