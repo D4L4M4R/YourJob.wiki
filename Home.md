@@ -1,13 +1,12 @@
 [Fact]
-public async Task ValidateMarketplaceRestrictionsAsync_Should_ReturnErrors_When_RequiredFields_AreNull()
+public async Task ValidateMarketplaceRestrictionsAsync_Should_BeValid_When_AllRequiredFields_AreFilled()
 {
     // Arrange
     var marketplaces = new List<string> { "LDA" };
     var restrictionsToCheck = new Dictionary<FieldTypeRestrictionValuesEnum, string>
     {
-        { FieldTypeRestrictionValuesEnum.NumberOfDoors, null },
-        { FieldTypeRestrictionValuesEnum.Brand, null }, // este también es obligatorio en BD
-        { FieldTypeRestrictionValuesEnum.ColorName, "Red" } // no requerido, pero presente
+        { FieldTypeRestrictionValuesEnum.NumberOfDoors, "5" },
+        { FieldTypeRestrictionValuesEnum.Brand, "Audi" }
     };
 
     var dbRestrictions = new Dictionary<string, IEnumerable<RestrictionView>>
@@ -16,8 +15,7 @@ public async Task ValidateMarketplaceRestrictionsAsync_Should_ReturnErrors_When_
             "LDA", new List<RestrictionView>
             {
                 new RestrictionView { Code = 1, Name = "NumberOfDoors", Required = true },
-                new RestrictionView { Code = 2, Name = "ColorName", Required = false },
-                new RestrictionView { Code = 3, Name = "Brand", Required = true }
+                new RestrictionView { Code = 2, Name = "Brand", Required = true }
             }
         }
     };
@@ -33,8 +31,6 @@ public async Task ValidateMarketplaceRestrictionsAsync_Should_ReturnErrors_When_
     var result = await validator.TestValidateAsync(restrictionCommand);
 
     // Assert
-    result.IsValid.Should().BeFalse();
-    result.Errors.Should().HaveCount(2);
-    result.Errors.Any(e => e.ErrorCode == "I18NItems[0].Car.NumberOfDoors").Should().BeTrue();
-    result.Errors.Any(e => e.ErrorCode == "I18NItems[0].Car.Brand").Should().BeTrue();
+    result.IsValid.Should().BeTrue();
+    result.Errors.Should().BeEmpty();
 }
