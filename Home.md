@@ -1,10 +1,3 @@
-get isCustomAttributes(): boolean {
-  return this.formGroup.get('name')?.value === 'CustomAttributes';
-}
+src/app/marketplaceDelegations/marketplaceDelegations/restrictions/restrictions.component.html:24:21 - error NG5002: @for loop must have a "track" expression
 
-get customAttributesList(): string[] {
-  const value = this.formGroup.get('customAttributes')?.value;
-  return value
-    ? value.split(',').map((attr: string) => attr.trim()).filter(Boolean)
-    : [];
-}
+24                     @for(c of customAttributesList){
