@@ -1,4 +1,87 @@
-Lo estoy copiando de otro componente que ya funciona y tiene un comportamiento parecido, pero no consigo que termine de funcionar. Esto es como lo tengo ahora:
+Hay algo que no termina de funcionar bien. Cuando tengo valores en CustomAttributes y añado otro, desaparecen los que ya había y se queda el que acabo de añadir.
+
+Esto es como lo tengo ahora:
+
+<div [formGroup]="formGroup">
+    <dl class="row">
+        <dt class="col-sm-1 text-right">
+            <label attr.for="{{'name' + i}}">Name</label>
+        </dt>
+        <dd class="col-sm-6">
+            <select class="form-control"
+                    id="{{'name' + i}}"
+                    formControlName="name">
+                <option [ngValue]="null">-- Select --</option>
+                <option *ngFor="let option of restrictionsOptions"
+                        [value]="option.key">
+                    @if(option.key === 'CustomAttributes'){
+                    * {{ friendlyRestrictionNames[option.key] }}
+                    }
+                    @else {
+                    {{ friendlyRestrictionNames[option.key] }}
+                    }
+                </option>
+            </select>
+            <div class="row">
+                <div *ngIf="isCustomAttributesSelected && !formGroup.get('name')?.hasError('duplicate')">
+                    <div class="col">
+                        <h4>Custom Attributes Keys</h4>
+                        <mat-form-field>
+                            <mat-chip-grid #chipListModel>
+                                <mat-chip-row *ngFor="let ca of customAttributesList; let i=index"
+                                              [editable]="true"
+                                              [removable]="true"
+                                              (removed)="onRemoveCA(i)">
+                                    {{ca}}
+                                    <button matChipRemove
+                                            [attr.aria-label]="'remove ' + ca">
+                                        <mat-icon>cancel</mat-icon>
+                                    </button>
+                                </mat-chip-row>
+                                <input [matChipInputFor]="chipListModel"
+                                       placeholder="Write a new key..."
+                                       [matChipInputSeparatorKeyCodes]="separatorKeysCodes"
+                                       [matChipInputAddOnBlur]="true"
+                                       (matChipInputTokenEnd)="onAddCA($event)">
+                            </mat-chip-grid>
+                        </mat-form-field>
+                        <input type="hidden"
+                               formControlName="customAttributes" />
+                    </div>
+                </div>
+            </div>
+            <div *ngIf="formGroup.get('name')?.hasError('duplicate')"
+                 class="text-danger">
+                This restriction value is duplicated
+            </div>
+            <div *ngIf="formGroup.get('name')?.hasError('required') && formGroup.get('name')?.touched"
+                 class="text-danger">
+                This value is required
+            </div>
+        </dd>
+        <dt class="col-sm-2 text-right">
+            <label attr.for="{{'required' + i}}">Required</label>
+        </dt>
+        <dd class="col-sm-1">
+            <div class="checkbox">
+                <label>
+                    <input type="checkbox"
+                           formControlName="required"
+                           id="{{'required' + i}}" />
+                </label>
+            </div>
+        </dd>
+        <dd class="col-sm-1 text-right">
+            <a id="btnRemove"
+               class="btn btn-toolbar"
+               (click)="removeRestriction(i)">
+                <span class="bi bi-x"></span>
+            </a>
+        </dd>
+    </dl>
+</div>
+
+
 
 import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { Form, FormArray, FormGroup } from '@angular/forms';
@@ -39,7 +122,8 @@ export class RestrictionsComponent implements OnInit {
       }
     }
 
-    //this.formGroup.get(this.formCAKeysName)?.setValue('uno,dos,tres');
+    //Inicializo con valores de prueba
+    this.formGroup.get(this.formCAKeysName)?.setValue('uno,dos,tres');
 
     this.formGroup.get('name')?.valueChanges.subscribe((selectedKey: string) => {
       this.validateDuplicateName();
@@ -67,7 +151,7 @@ export class RestrictionsComponent implements OnInit {
         array.push(value);
         this.formGroup.patchValue(
           {
-            customAttributesKeys: array.join(',')
+            customAttributes: array.join(',')
           }
         );
         this.updateArray();
@@ -84,7 +168,7 @@ export class RestrictionsComponent implements OnInit {
       let newValue = newArray.join(',');
       this.formGroup.patchValue(
         {
-          customAttributesKeys: newValue
+          customAttributes: newValue
         }
       );
       this.updateArray();
@@ -147,85 +231,3 @@ export class RestrictionsComponent implements OnInit {
     }
   }
 }
-
-
-<div [formGroup]="formGroup">
-    <dl class="row">
-        <dt class="col-sm-1 text-right">
-            <label attr.for="{{'name' + i}}">Name</label>
-        </dt>
-        <dd class="col-sm-6">
-            <select class="form-control"
-                    id="{{'name' + i}}"
-                    formControlName="name">
-                <option [ngValue]="null">-- Select --</option>
-                <option *ngFor="let option of restrictionsOptions"
-                        [value]="option.key">
-                    @if(option.key === 'CustomAttributes'){
-                    * {{ friendlyRestrictionNames[option.key] }}
-                    }
-                    @else {
-                    {{ friendlyRestrictionNames[option.key] }}
-                    }
-                </option>
-            </select>
-            <div class="row">
-                <div *ngIf="isCustomAttributesSelected">
-                    <div class="col">
-                        <h4>Custom Attributes Keys</h4>
-                        <mat-form-field>
-                            <mat-chip-grid #chipListModel>
-                                <mat-chip-row *ngFor="let ca of customAttributesList; let i=index"
-                                              [editable]="true"
-                                              [removable]="true"
-                                              (removed)="onRemoveCA(i)">
-                                    {{ca}}
-                                    <button matChipRemove
-                                            [attr.aria-label]="'remove ' + ca">
-                                        <mat-icon>cancel</mat-icon>
-                                    </button>
-                                </mat-chip-row>
-                                <input [matChipInputFor]="chipListModel"
-                                       placeholder="Write a new key..."
-                                       [matChipInputSeparatorKeyCodes]="separatorKeysCodes"
-                                       [matChipInputAddOnBlur]="true"
-                                       (matChipInputTokenEnd)="onAddCA($event)">
-                            </mat-chip-grid>
-                        </mat-form-field>
-                        <input type="hidden"
-                               formControlName="customAttributes" />
-                    </div>
-                </div>
-            </div>
-            <div *ngIf="formGroup.get('name')?.hasError('duplicate')"
-                 class="text-danger">
-                This restriction value is duplicated
-            </div>
-            <div *ngIf="formGroup.get('name')?.hasError('required') && formGroup.get('name')?.touched"
-                 class="text-danger">
-                This value is required
-            </div>
-        </dd>
-        <dt class="col-sm-2 text-right">
-            <label attr.for="{{'required' + i}}">Required</label>
-        </dt>
-        <dd class="col-sm-1">
-            <div class="checkbox">
-                <label>
-                    <input type="checkbox"
-                           formControlName="required"
-                           id="{{'required' + i}}" />
-                </label>
-            </div>
-        </dd>
-        <dd class="col-sm-1 text-right">
-            <a id="btnRemove"
-               class="btn btn-toolbar"
-               (click)="removeRestriction(i)">
-                <span class="bi bi-x"></span>
-            </a>
-        </dd>
-    </dl>
-</div>
-
-El problema es que cuando escribo un valor y le doy a la coma o al enter, este desaparece
