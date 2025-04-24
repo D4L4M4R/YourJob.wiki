@@ -1,5 +1,5 @@
 [Fact]
-public async Task ValidateMarketplaceRestrictionsAsync_Should_ReturnError_When_RequiredCustomAttribute_IsMissing()
+public async Task ValidateMarketplaceRestrictionsAsync_Should_ReturnError_When_RequiredCustomAttribute_IsEmpty()
 {
     var marketplaces = new List<string> { "LDA" };
     var dbRestrictions = new Dictionary<string, IEnumerable<RestrictionView>>
@@ -20,7 +20,8 @@ public async Task ValidateMarketplaceRestrictionsAsync_Should_ReturnError_When_R
 
     _mkDelegationRepository.Setup(x => x.GetMarketplaceRestrictions(marketplaces, _defaultOwner)).Returns(dbRestrictions);
 
-    var command = new RestrictionCommand(marketplaces, new(), _defaultOwner, _defaultLocation, new());
+    var customAttrs = new List<CustomAttributeCommand> { new("FuelType", "") };
+    var command = new RestrictionCommand(marketplaces, new(), _defaultOwner, _defaultLocation, customAttrs);
 
     var result = await _restrictionCommandValidator.TestValidateAsync(command);
 
