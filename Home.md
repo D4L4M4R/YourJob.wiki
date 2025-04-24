@@ -1,136 +1,243 @@
-Tengo este componente:
+En el formulario padre tengo esto:
 
-<div [formGroup]="formGroup">
-    <dl class="row">
-        <dt class="col-sm-1 text-right">
-            <label attr.for="{{'name' + i}}">Name</label>
-        </dt>
-        <dd class="col-sm-6">
-            <select class="form-control"
-                    id="{{'name' + i}}"
-                    formControlName="name">
-                <option [ngValue]="null">-- Select --</option>
-                <option *ngFor="let option of restrictionsOptions"
-                        [value]="option.key">
-                        @if(option.key === 'CustomAttributes'){
-                            * {{ friendlyRestrictionNames[option.key] }}        
-                        }
-                        @else {
-                            {{ friendlyRestrictionNames[option.key] }}
-                        }
-                </option>
-            </select>
-            <div *ngIf="formGroup.get('name')?.hasError('duplicate')" class="text-danger">
-                This restriction value is duplicated
-            </div>
-            <div *ngIf="formGroup.get('name')?.hasError('required') && formGroup.get('name')?.touched" class="text-danger">
-                This value is required
-            </div>
-        </dd>
-        <dt class="col-sm-2 text-right">
-            <label attr.for="{{'required' + i}}">Required</label>
-        </dt>
-        <dd class="col-sm-1">
-            <div class="checkbox">
-                <label>
-                    <input type="checkbox"
-                           formControlName="required"
-                           id="{{'required' + i}}" />
-                </label>
-            </div>
-        </dd>
-        <dd class="col-sm-1 text-right">
-            <a id="btnRemove"
-               class="btn btn-toolbar"
-               (click)="removeRestriction(i)">
-                <span class="bi bi-x"></span>
-            </a>
-        </dd>
-    </dl>
-</div>
+                       <div id="field-list">
+                            <ng-container formArrayName="restrictions"
+                                          *ngFor="let restriction of marketplaceRestrictions.controls; let i=index">
+                                <pm-restrictions [i]="i"
+                                                 [formGroup]="getFormGroup(restriction)"
+                                                 (onRestrictionDeleted)="onRestrictionDeleted(i)"></pm-restrictions>
+                            </ng-container>
+                        </div>
 
+y esto:
 
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
-import { Form, FormArray, FormGroup } from '@angular/forms';
-import { EnumRestrictions } from '../../marketpalce-delegation';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { FormArray, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { Subscription } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
+import { ActivatedRoute, Router } from '@angular/router';
+import { EnumRestrictions, MarketplaceDelegation, Restriction } from '../marketpalce-delegation';
+import { MarketplaceDelegationService } from '../marketplaceDelegation.service';
+import { ComponentBase } from "src/app/core/componentBase";
+import { uniqueRestrictionNamesValidator } from './unique-restriction-names-validator';
 
 @Component({
-  selector: 'pm-restrictions',
-  templateUrl: './restrictions.component.html',
+  selector: 'pm-marketplaceDelegations',
+  templateUrl: './marketplaceDelegations.component.html'
 })
-export class RestrictionsComponent implements OnInit {
-  @Input() i: number = 0;
-  @Input() formGroup!: FormGroup;
-  @Output() onRestrictionDeleted = new EventEmitter();
+export class MarketplaceDelegationsComponent extends ComponentBase implements OnInit, OnDestroy {
+  pageTitle: string = 'Marketplace Delegation Management';
+  marketplaceDelegation: MarketplaceDelegation | undefined;
+  private sub: Subscription | undefined;
+  marketplaceDelegationForm!: FormGroup;
+  errorMessage: any;
+  create: boolean = false;
 
-  restrictionsOptions: { key: string, value: number }[] = [];
-  friendlyRestrictionNames: { [key: string]: string } = {};
+  selectedCarMarketplaceId: string = '';
+  selectedMarketplaceId: string = '';
+  saveSub: Subscription | undefined;
+  updateSub: Subscription | undefined;
+  getSub: Subscription | undefined;
 
-  constructor() { }
+  restrictions = Object.keys(EnumRestrictions).filter(key => isNaN(+key));
+
+  constructor(dialog: MatDialog, private fb: FormBuilder, private marketplaceDelegationService: MarketplaceDelegationService,
+    private route: ActivatedRoute, private router: Router) { super(dialog); }
 
   ngOnInit(): void {
-    this.restrictionsOptions = Object.keys(EnumRestrictions)
-      .filter(key => isNaN(Number(key)))
-      .map(key => ({ key: key, value: EnumRestrictions[key as keyof typeof EnumRestrictions] }));
-
-    this.friendlyRestrictionNames = {};
-
-    for (const key in EnumRestrictions) {
-      if (isNaN(Number(key))) {
-        this.friendlyRestrictionNames[key] = this.addSpaces(key);
+    this.initReactiveForm();
+    this.sub = this.route.paramMap.subscribe(
+      params => {
+        const id = params.get('id');
+        const mkId = params.get('mkId');
+        this.getMarketplaceDelegation(id!, mkId!);
       }
-    }
+    );
+  }
 
-    this.formGroup.get('name')?.valueChanges.subscribe((selectedKey: string) => {
-      this.validateDuplicateName();
+  ngOnDestroy(): void {
+    if (this.sub != undefined)
+      this.sub.unsubscribe();
+    if (this.updateSub != undefined)
+      this.updateSub.unsubscribe();
+    if (this.saveSub != undefined)
+      this.saveSub.unsubscribe();
+    if (this.getSub != undefined)
+      this.getSub.unsubscribe();
+  }
 
-      const code = EnumRestrictions[selectedKey as keyof typeof EnumRestrictions];
-      this.formGroup.get('code')?.setValue(code);
+  initReactiveForm() {
+    this.marketplaceDelegationForm = this.fb.group(
+      {
+        Id: '',
+        ApiUrl: ['', [Validators.required]],
+        Name: ['', [Validators.required]],
+        RecomendedBrowseNodes: ['', [Validators.required]],
+        CarMarketplaceId: '',
+        CarMarketplaceName: '',
+        MarketplaceId: '',
+        MarketplaceType: '',
+        LogoUrl: ['', [Validators.required]],
+        restrictions: this.fb.array([], [uniqueRestrictionNamesValidator]),
+      }
+    )
+  }
+
+  buildRestriction(code: number | undefined = undefined, name: string = '', required: boolean = false, customAttributes: string = ""): FormGroup {
+    return this.fb.group({
+      code: [code],
+      name: [name, Validators.required],
+      required,
+      customAttributes
     });
   }
 
-  removeRestriction(index: number): void {
-    this.onRestrictionDeleted.next(index);
+  addRestriction(): void {
+    this.marketplaceRestrictions.push(this.buildRestriction());
   }
 
-  private addSpaces(text: string): string {
-    return text.replace(/([a-z])([A-Z])/g, '$1 $2');
+  onRestrictionDeleted(index: number) {
+    this.removeRestriction(index);
   }
 
-  private validateDuplicateName(): void {
-    const parentArray = this.formGroup.parent as FormArray;
-    if (!parentArray) return;
+  getFormGroup(control: any): FormGroup {
+    return control as FormGroup;
+  }
 
-    const currentValue = this.formGroup.get('name')?.value;
-    const ocurrences = parentArray.controls.filter(group =>
-      group.get('name')?.value === currentValue
-    );
+  private removeRestriction(index: number): void {
+    this.marketplaceRestrictions.removeAt(index);
+  }
 
-    if (ocurrences.length > 1) {
-      this.formGroup.get('name')?.setErrors({ duplicate: true });
+  get marketplaceRestrictions(): FormArray {
+    return this.marketplaceDelegationForm.get('restrictions') as FormArray;
+  }
+
+  get isDirty(): boolean {
+    return this.marketplaceDelegationForm.dirty;
+  }
+
+  newCriteria(data: any) {
+    this.selectedCarMarketplaceId = data.carmarketplaceId;
+    this.selectedMarketplaceId = data.marketplaceId;
+  }
+
+  onSubmit() {
+    let keepGoing: Boolean = true;
+
+    this.marketplaceDelegationForm.markAllAsTouched();
+
+    if (this.create) {
+      this.marketplaceDelegationForm.value.CarMarketplaceId = this.selectedCarMarketplaceId.split("$")[0];
+      this.marketplaceDelegationForm.value.MarketplaceId = this.selectedMarketplaceId;
     }
-    else {
-      const errors = this.formGroup.get('name')?.errors;
-      if (errors && errors['duplicate']) {
-        delete errors['duplicate'];
-        if (Object.keys(errors).length === 0) {
-          this.formGroup.get('name')?.setErrors(null);
-        }
-        else {
-          this.formGroup.get('name')?.setErrors(errors);
-        }
+
+    if (this.marketplaceDelegationForm.value.CarMarketplaceId == '' || this.marketplaceDelegationForm.value.MarketplaceId == '') {
+      keepGoing = false;
+    }
+
+    if (keepGoing && this.marketplaceDelegationForm.valid) {
+      let newMarketplaceDelegation = new MarketplaceDelegation(
+        this.marketplaceDelegation ? this.marketplaceDelegation.Id : 0,
+        this.marketplaceDelegationForm.value['ApiUrl'],
+        this.marketplaceDelegationForm.value['Name'],
+        this.marketplaceDelegationForm.value['RecomendedBrowseNodes'],
+        this.marketplaceDelegationForm.value['CarMarketplaceId'],
+        this.marketplaceDelegationForm.value['CarMarketplaceName'],
+        this.marketplaceDelegationForm.value['MarketplaceId'],
+        this.marketplaceDelegationForm.value['MarketplaceType'],
+        this.marketplaceDelegationForm.value['LogoUrl'],
+        [],
+      );
+
+      let restrictions = this.marketplaceRestrictions.getRawValue();
+
+      newMarketplaceDelegation.restrictions = restrictions;
+
+      if (this.marketplaceDelegation!.Id === 0) {
+        this.saveSub = this.marketplaceDelegationService.saveMarketplaceDelegation(newMarketplaceDelegation).subscribe(
+          {
+            next: (data: MarketplaceDelegation | EntityTrackerError) => this.onSaveComplete(<MarketplaceDelegation>data),
+            error: (error: EntityTrackerError) => this.onSaveError(error)
+          }
+        );
+      }
+      else {
+        newMarketplaceDelegation.Id = this.marketplaceDelegation!.Id;
+        this.updateSub = this.marketplaceDelegationService.updateMarketplaceDelegation(newMarketplaceDelegation).subscribe(
+          {
+            next: (data: MarketplaceDelegation | EntityTrackerError) => this.onSaveComplete(<MarketplaceDelegation>data),
+            error: (error: EntityTrackerError) => this.onSaveError(error)
+          }
+        );
       }
     }
+    else {
+      this.openDialog('Review the parameters. Some value are invalid.');
+    }
+  }
+
+  getMarketplaceDelegation(id: string, mkId: string) {
+    this.getSub = this.marketplaceDelegationService.getMarketplaceDelegation(id, mkId)
+      .subscribe(
+        {
+          next: (marketplaceDelegation) => this.displayMarketplaceDelegation(<MarketplaceDelegation>marketplaceDelegation),
+          error: (error: EntityTrackerError) => this.onSaveError(error)
+        }
+      );
+  }
+
+  displayMarketplaceDelegation(marketplaceDelegation: MarketplaceDelegation): void {
+    if (this.marketplaceDelegationForm) {
+      this.marketplaceDelegationForm.reset();
+    }
+    this.marketplaceDelegation = marketplaceDelegation;
+
+    if (this.marketplaceDelegation.Id === 0) {
+      this.pageTitle = 'Add Marketplace Delegation';
+    } else {
+      this.pageTitle = `Edit Marketplace Delegation: ${this.marketplaceDelegation.Name}`;
+    }
+
+    // Update the data on the form -> reset to manage the disabled
+    if (this.marketplaceDelegation.Id === 0)//create
+    {
+      this.create = true;
+    }
+
+    this.marketplaceDelegationForm.reset({
+      Id: this.marketplaceDelegation.Id,
+      ApiUrl: this.marketplaceDelegation.ApiUrl,
+      Name: this.marketplaceDelegation.Name,
+      RecomendedBrowseNodes: this.marketplaceDelegation.RecomendedBrowseNodes,
+      CarMarketplaceId: this.marketplaceDelegation.CarMarketplaceId,
+      CarMarketplaceName: this.marketplaceDelegation.CarMarketplaceName,
+      MarketplaceId: this.marketplaceDelegation.MarketplaceId,
+      MarketplaceType: this.marketplaceDelegation.MarketplaceType,
+      LogoUrl: this.marketplaceDelegation.LogoUrl,
+      restrictions: this.marketplaceDelegation.restrictions,
+    });
+
+    this.marketplaceDelegationForm.setControl('restrictions', this.fb.array(this.buildRestrictionsFromMarketplaceDelegation(this.marketplaceDelegation.restrictions)));
+  }
+
+  private buildRestrictionsFromMarketplaceDelegation(restrictions: Restriction[] | undefined): FormGroup[] {
+    let formGroups: FormGroup[] = [];
+
+    if (restrictions != undefined) {
+      for (let restriction of restrictions) {
+        formGroups.push(this.buildRestriction(restriction.code, restriction.name, restriction.required, restriction.customAttributes));
+      }
+    };
+    return formGroups;
+  }
+
+  onSaveComplete(data: MarketplaceDelegation) {
+    this.marketplaceDelegationForm.reset();
+    this.router.navigate(['/marketplaceDelegations']);
+    this.openDialog(`Marketplace Delegation ${data.Id} saved correctly`);
   }
 }
 
-Lo que necesito en principio es que cuando se seleccione la opción "CustomAttributes", aparezca debajo de las restricciones un div con un mat-chip-listbox parecido a esto:
 
-        <mat-chip-listbox aria-label="Custom Attributes Keys"
-                          *ngIf="customAttributes">
-          <ng-container *ngFor="let c of customAttributes">
-            <mat-chip-option>{{c}}</mat-chip-option>
-          </ng-container>
-        </mat-chip-listbox>
-
-Entiendo que con las validaciones que hay ahora no deja agregar dos veces el valor "CustomAttributes"
+Ahora en el componente RestrictionsComponent necesito mostrar en el mat-chip-listbox los CustomAttributes (que vendrán separados por comas)
