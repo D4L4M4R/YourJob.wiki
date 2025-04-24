@@ -1,233 +1,186 @@
-Hay algo que no termina de funcionar bien. Cuando tengo valores en CustomAttributes y añado otro, desaparecen los que ya había y se queda el que acabo de añadir.
+Tengo este componente donde se listan las restricciones en modo lectura:
 
-Esto es como lo tengo ahora:
+<div class="row omega-search-nav">
+       <div class="col">
+              <h2>Marketplace Delegation Detail</h2>
+       </div>
+</div>
+<div class="grid-content"
+     *ngIf="marketplaceDelegation">
+       <div class="row">
+              <div class="col-md-4">
+                     <div class="card card-default">
+                            <div class="card-body">
+                                   <div asp-validation-summary="ModelOnly"
+                                        class="text-danger"></div>
+                                   <div class="form-group">
+                                          <label for="Code"
+                                                 class="control-label">Id</label>
+                                          <label class="form-control"
+                                                 id="Code">{{marketplaceDelegation.Id}}</label>
+                                   </div>
+                                   <div class="form-group">
+                                          <label for="Name"
+                                                 class="control-label">Api Url</label>
+                                          <label class="form-control"
+                                                 id="Name">{{marketplaceDelegation.ApiUrl}}</label>
 
-<div [formGroup]="formGroup">
-    <dl class="row">
-        <dt class="col-sm-1 text-right">
-            <label attr.for="{{'name' + i}}">Name</label>
-        </dt>
-        <dd class="col-sm-6">
-            <select class="form-control"
-                    id="{{'name' + i}}"
-                    formControlName="name">
-                <option [ngValue]="null">-- Select --</option>
-                <option *ngFor="let option of restrictionsOptions"
-                        [value]="option.key">
-                    @if(option.key === 'CustomAttributes'){
-                    * {{ friendlyRestrictionNames[option.key] }}
-                    }
-                    @else {
-                    {{ friendlyRestrictionNames[option.key] }}
-                    }
-                </option>
-            </select>
-            <div class="row">
-                <div *ngIf="isCustomAttributesSelected && !formGroup.get('name')?.hasError('duplicate')">
-                    <div class="col">
-                        <h4>Custom Attributes Keys</h4>
-                        <mat-form-field>
-                            <mat-chip-grid #chipListModel>
-                                <mat-chip-row *ngFor="let ca of customAttributesList; let i=index"
-                                              [editable]="true"
-                                              [removable]="true"
-                                              (removed)="onRemoveCA(i)">
-                                    {{ca}}
-                                    <button matChipRemove
-                                            [attr.aria-label]="'remove ' + ca">
-                                        <mat-icon>cancel</mat-icon>
-                                    </button>
-                                </mat-chip-row>
-                                <input [matChipInputFor]="chipListModel"
-                                       placeholder="Write a new key..."
-                                       [matChipInputSeparatorKeyCodes]="separatorKeysCodes"
-                                       [matChipInputAddOnBlur]="true"
-                                       (matChipInputTokenEnd)="onAddCA($event)">
-                            </mat-chip-grid>
-                        </mat-form-field>
-                        <input type="hidden"
-                               formControlName="customAttributes" />
-                    </div>
-                </div>
-            </div>
-            <div *ngIf="formGroup.get('name')?.hasError('duplicate')"
-                 class="text-danger">
-                This restriction value is duplicated
-            </div>
-            <div *ngIf="formGroup.get('name')?.hasError('required') && formGroup.get('name')?.touched"
-                 class="text-danger">
-                This value is required
-            </div>
-        </dd>
-        <dt class="col-sm-2 text-right">
-            <label attr.for="{{'required' + i}}">Required</label>
-        </dt>
-        <dd class="col-sm-1">
-            <div class="checkbox">
-                <label>
-                    <input type="checkbox"
-                           formControlName="required"
-                           id="{{'required' + i}}" />
-                </label>
-            </div>
-        </dd>
-        <dd class="col-sm-1 text-right">
-            <a id="btnRemove"
-               class="btn btn-toolbar"
-               (click)="removeRestriction(i)">
-                <span class="bi bi-x"></span>
-            </a>
-        </dd>
-    </dl>
+                                   </div>
+                                   <div class="form-group">
+                                          <label for="CountrySource"
+                                                 class="control-label">Name</label>
+                                          <label class="form-control"
+                                                 id="CountrySource">{{marketplaceDelegation.Name}}</label>
+
+                                   </div>
+                                   <div class="form-group">
+                                          <label for="Locale"
+                                                 class="control-label">Marketplace Id</label>
+                                          <label class="form-control"
+                                                 id="Locale">{{marketplaceDelegation.MarketplaceId}}</label>
+
+                                   </div>
+                                   <div class="form-group">
+                                          <label for="CountryURL"
+                                                 class="control-label">Recomended Browse Nodes</label>
+                                          <label class="form-control"
+                                                 id="CountryURL">{{marketplaceDelegation.RecomendedBrowseNodes}}</label>
+                                   </div>
+                                   <div class="form-group">
+                                          <label for="Tenant"
+                                                 class="control-label">Marketplace Type</label>
+                                          <label class="form-control"
+                                                 id="Tenant">{{marketplaceDelegation.MarketplaceType}}</label>
+
+                                   </div>
+                                   <div class="form-group">
+                                          <label for="Tenant"
+                                                 class="control-label">Logo Url</label>
+                                          <label class="form-control"
+                                                 id="Tenant">{{marketplaceDelegation.LogoUrl}}</label>
+                                          <img class="img-circle elevation-2"
+                                               src={{marketplaceDelegation.LogoUrl}}
+                                               style="border: 3px solid #fff;
+							height: auto; width: 120px; background-color: white; box-shadow: 0 3px 6px rgba(0,0,0,.16),0 3px 6px rgba(0,0,0,.23)!important; ">
+
+                                   </div>
+                            </div>
+                     </div>
+              </div>
+              <div class="col-md-6">
+                     <div class="card card-default">
+                            <div class="card-body">
+                                   <ng-container
+                                                 *ngIf="marketplaceDelegation.restrictions === undefined || marketplaceDelegation.restrictions.length == 0">
+                                          <span>There are no restrictions</span>
+                                   </ng-container>
+                                   <ng-container *ngIf="marketplaceDelegation.restrictions !== undefined">
+                                          <div id="field-list">
+                                                 <div *ngFor="let restriction of marketplaceDelegation.restrictions">
+                                                        <dl class="row">
+                                                               <dt class="col-sm-2 text-right">
+                                                                      <label>Restriction</label>
+                                                               </dt>
+                                                               <dd class="col-sm">
+                                                                      <label
+                                                                             class="form-control">{{restriction.name}}</label>
+                                                               </dd>
+                                                               <dd class="col">
+                                                                      <label>
+                                                                             @if(restriction.required){
+                                                                             <span>
+                                                                                    Required
+                                                                                    <mat-icon color="warn"
+                                                                                              class="ml-1">error_outline</mat-icon>
+                                                                             </span>
+                                                                             }
+                                                                             @else {
+                                                                             <span>Not required</span>
+                                                                             }
+                                                                      </label>
+                                                               </dd>
+                                                        </dl>
+                                                 </div>
+                                          </div>
+                                   </ng-container>
+                            </div>
+                     </div>
+              </div>
+              <div class="col-md-12">
+                     <br />
+                     <a [routerLink]="['/marketplaceDelegations']"
+                        class="btn btn-outline-secondary">Back to List</a>
+              </div>
+       </div>
 </div>
 
 
 
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
-import { Form, FormArray, FormGroup } from '@angular/forms';
-import { EnumRestrictions } from '../../marketpalce-delegation';
-import { COMMA, ENTER } from '@angular/cdk/keycodes';
-import { MatChipInputEvent } from '@angular/material/chips';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
+import { SimpleDialogComponent } from 'src/app/shared/simple-dialog/simple-dialog.component';
+import { ActivatedRoute, Router } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
+import { MarketplaceDelegationService } from '../marketplaceDelegation.service';
+import { MarketplaceDelegation } from '../marketpalce-delegation';
+import { Subscription } from 'rxjs';
+import { ComponentBase } from "src/app/core/componentBase";
 
 @Component({
-  selector: 'pm-restrictions',
-  templateUrl: './restrictions.component.html',
+  selector: 'pm-marketplaceDelegations-detail',
+  templateUrl: './marketplaceDelegations-detail.component.html'
 })
-export class RestrictionsComponent implements OnInit {
-  @Input() i: number = 0;
-  @Input() formGroup!: FormGroup;
-  @Output() onRestrictionDeleted = new EventEmitter();
+export class MarketplaceDelegationsDetailComponent extends ComponentBase implements OnInit, OnDestroy {
 
-  restrictionsOptions: { key: string, value: number }[] = [];
-  friendlyRestrictionNames: { [key: string]: string } = {};
+  marketplaceDelegation: MarketplaceDelegation | undefined;
+  getSub: Subscription|undefined;
 
-  readonly separatorKeysCodes: number[] = [ENTER, COMMA];
-  isCustomAttributesSelected: boolean = false;
-  customAttributesKeysArray: string[] = [];
-
-  private formCAKeysName: string = 'customAttributes';
-
-  constructor() { }
-
+  constructor(private route: ActivatedRoute, private router: Router, dialog: MatDialog, private marketplaceDelegationService: MarketplaceDelegationService) {
+    super(dialog);
+   }
+  
   ngOnInit(): void {
-    this.restrictionsOptions = Object.keys(EnumRestrictions)
-      .filter(key => isNaN(Number(key)))
-      .map(key => ({ key: key, value: EnumRestrictions[key as keyof typeof EnumRestrictions] }));
+    let id: string = this.route.snapshot.params['id'];
+    let mkId: string = this.route.snapshot.params['mkId'];
 
-    this.friendlyRestrictionNames = {};
+    this.getMarketplaceDelegation(id, mkId);
+  }
+  getMarketplaceDelegation(id: string, mkId: string) {
+    this.getSub = this.marketplaceDelegationService.getMarketplaceDelegation(id, mkId).subscribe(
+      {
+        next: marketplaceDelegation => {
+          this.marketplaceDelegation = <MarketplaceDelegation>marketplaceDelegation;
 
-    for (const key in EnumRestrictions) {
-      if (isNaN(Number(key))) {
-        this.friendlyRestrictionNames[key] = this.addSpaces(key);
+          console.log(this.marketplaceDelegation);
+        },
+        error: (error: EntityTrackerError) => this.onSaveError(error)
       }
-    }
-
-    //Inicializo con valores de prueba
-    this.formGroup.get(this.formCAKeysName)?.setValue('uno,dos,tres');
-
-    this.formGroup.get('name')?.valueChanges.subscribe((selectedKey: string) => {
-      this.validateDuplicateName();
-
-      const code = EnumRestrictions[selectedKey as keyof typeof EnumRestrictions];
-      this.formGroup.get('code')?.setValue(code);
-
-      console.log(selectedKey);
-
-      this.isCustomAttributesSelected = selectedKey === 'CustomAttributes';
-
-      console.log(this.isCustomAttributesSelected);
-    });
-  }
-
-  removeRestriction(index: number): void {
-    this.onRestrictionDeleted.next(index);
-  }
-
-  onAddCA(event: MatChipInputEvent): void {
-    const value = (event.value || '').trim();
-    if (value && value !== '') {
-      let array = [...this.customAttributesKeysArray];
-      if (array.find(p => p === value) === undefined) {
-        array.push(value);
-        this.formGroup.patchValue(
-          {
-            customAttributes: array.join(',')
-          }
-        );
-        this.updateArray();
-      }
-    }
-    // Clear the input value
-    event.chipInput!.clear();
-  }
-
-  onRemoveCA(index: number): void {
-    if (index >= 0) {
-      let newArray = [...this.customAttributesKeysArray];
-      newArray.splice(index, 1);
-      let newValue = newArray.join(',');
-      this.formGroup.patchValue(
-        {
-          customAttributes: newValue
-        }
-      );
-      this.updateArray();
-    }
-  }
-
-  updateArray() {
-    if (this.formGroup.get(this.formCAKeysName)?.value)
-      this.customAttributesKeysArray = this.splitCustomAttributes(this.formGroup.get(this.formCAKeysName)?.value);
-    else
-      this.customAttributesKeysArray = [];
-  }
-
-  splitCustomAttributes(customAttributes: string): string[] {
-    const result: string[] = [];
-    if (customAttributes) {
-      let parts = customAttributes.split(',');
-      parts.forEach((p) => {
-        if (p && p !== '')
-          result.push(p);
-      });
-    }
-    return result;
-  }
-
-  get customAttributesList(): string[] {
-    const value = this.formGroup.get(this.formCAKeysName)?.value;
-    return value
-      ? value.split(',').map((attr: string) => attr.trim()).filter(Boolean)
-      : [];
-  }
-
-  private addSpaces(text: string): string {
-    return text.replace(/([a-z])([A-Z])/g, '$1 $2');
-  }
-
-  private validateDuplicateName(): void {
-    const parentArray = this.formGroup.parent as FormArray;
-    if (!parentArray) return;
-
-    const currentValue = this.formGroup.get('name')?.value;
-    const ocurrences = parentArray.controls.filter(group =>
-      group.get('name')?.value === currentValue
     );
+  }
 
-    if (ocurrences.length > 1) {
-      this.formGroup.get('name')?.setErrors({ duplicate: true });
-    }
-    else {
-      const errors = this.formGroup.get('name')?.errors;
-      if (errors && errors['duplicate']) {
-        delete errors['duplicate'];
-        if (Object.keys(errors).length === 0) {
-          this.formGroup.get('name')?.setErrors(null);
-        }
-        else {
-          this.formGroup.get('name')?.setErrors(errors);
-        }
-      }
-    }
+
+
+  ngOnDestroy(): void {
+    if (this.getSub!=undefined)
+      this.getSub.unsubscribe();
   }
 }
+
+
+Siguiendo la línea de lo que estabamos haciendo antes, me puedes añadir en modo lectura los CustomAttributes debajo de las restricciones?
+
+En otro componente utiliza lo siguiente:
+
+      <div class="col-md-12 col-lg-8"
+           style="max-height: 200px;overflow-y:auto">
+        <h4>Custom Attributes Keys</h4>
+        <mat-chip-listbox aria-label="Custom Attributes Keys"
+                          *ngIf="customAttributes">
+          <ng-container *ngFor="let c of customAttributes">
+            <mat-chip-option>{{c}}</mat-chip-option>
+          </ng-container>
+        </mat-chip-listbox>
+        <label class="badge text-primary"
+               *ngIf="!customAttributes || customAttributes.length===0">There are no custom attributes defined for this
+          owner</label>
+      </div>
