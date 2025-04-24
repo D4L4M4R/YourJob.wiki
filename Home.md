@@ -394,3 +394,4 @@ Estos son los command:
         public string Value { get; internal set; }
     }
 
+![image](https://github.com/user-attachments/assets/98bf5d69-6467-48b8-9cd9-41b77f3e9a82)
