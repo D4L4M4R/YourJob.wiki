@@ -394,4 +394,12 @@ Estos son los command:
         public string Value { get; internal set; }
     }
 
+La idea es en ValidateRequiredFields validar las propiedades que trae la campaña (Location es de la campaña, las otras son del vehículo), y si alguna está en la tabla CarMarketplaceFieldTypeRestriction y está marcada como Required, hay que comprobar si tiene valor, y si no es así, devolver mensaje de error.
+
+Ahora además se ha añadido un nuevo tipo en FieldTypeRestriction que es CustomAttributesRestriction (con Code=10) y un campo nuevo a la tabla CarMarketplaceFieldTypeRestriction llamado CustomAttributes, que será de tipo string y ahí vendrán los keys de los CustomAttributes que serán obligatorios.
+
+Con lo cual, la idea es, además de la comprobación actual del campo required, hay que devolver en el repository los CustomAttributes y comprobar que existan todos los CustomAttributes devueltospor el repositorio y que estos tengan valor (estarían en command.CustomAttributes).
+
+Te paso una foto con el esquema de BD
+
 ![image](https://github.com/user-attachments/assets/98bf5d69-6467-48b8-9cd9-41b77f3e9a82)
