@@ -1,66 +1,10 @@
-Para que te hagas una idea, tengo esto:
-
-<div [formGroup]="formGroup">
-    <dl class="row">
-        <dt class="col-sm-1 text-right">
-            <label attr.for="{{'name' + i}}">Name</label>
-        </dt>
-        <dd class="col-sm-6">
-            <select class="form-control"
-                    id="{{'name' + i}}"
-                    formControlName="name">
-                <option [ngValue]="null">-- Select --</option>
-                <option *ngFor="let option of restrictionsOptions"
-                        [value]="option.key">
-                    @if(option.key === 'CustomAttributes'){
-                    * {{ friendlyRestrictionNames[option.key] }}
-                    }
-                    @else {
-                    {{ friendlyRestrictionNames[option.key] }}
-                    }
-                </option>
-            </select>
-            <div *ngIf="isCustomAttributesSelected">
-                <mat-chip-listbox aria-label="Custom Attributes Keys">
-                    @for(c of customAttributesList; track c){
-                        <mat-chip-option>{{c}}</mat-chip-option>
-                    }
-                </mat-chip-listbox>
-            </div>
-            <div *ngIf="formGroup.get('name')?.hasError('duplicate')"
-                 class="text-danger">
-                This restriction value is duplicated
-            </div>
-            <div *ngIf="formGroup.get('name')?.hasError('required') && formGroup.get('name')?.touched"
-                 class="text-danger">
-                This value is required
-            </div>
-        </dd>
-        <dt class="col-sm-2 text-right">
-            <label attr.for="{{'required' + i}}">Required</label>
-        </dt>
-        <dd class="col-sm-1">
-            <div class="checkbox">
-                <label>
-                    <input type="checkbox"
-                           formControlName="required"
-                           id="{{'required' + i}}" />
-                </label>
-            </div>
-        </dd>
-        <dd class="col-sm-1 text-right">
-            <a id="btnRemove"
-               class="btn btn-toolbar"
-               (click)="removeRestriction(i)">
-                <span class="bi bi-x"></span>
-            </a>
-        </dd>
-    </dl>
-</div>
+Lo estoy copiando de otro componente que ya funciona y tiene un comportamiento parecido, pero no consigo que termine de funcionar. Esto es como lo tengo ahora:
 
 import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { Form, FormArray, FormGroup } from '@angular/forms';
 import { EnumRestrictions } from '../../marketpalce-delegation';
+import { COMMA, ENTER } from '@angular/cdk/keycodes';
+import { MatChipInputEvent } from '@angular/material/chips';
 
 @Component({
   selector: 'pm-restrictions',
@@ -74,7 +18,11 @@ export class RestrictionsComponent implements OnInit {
   restrictionsOptions: { key: string, value: number }[] = [];
   friendlyRestrictionNames: { [key: string]: string } = {};
 
+  readonly separatorKeysCodes: number[] = [ENTER, COMMA];
   isCustomAttributesSelected: boolean = false;
+  customAttributesKeysArray: string[] = [];
+
+  private formCAKeysName: string = 'customAttributes';
 
   constructor() { }
 
@@ -91,13 +39,19 @@ export class RestrictionsComponent implements OnInit {
       }
     }
 
+    //this.formGroup.get(this.formCAKeysName)?.setValue('uno,dos,tres');
+
     this.formGroup.get('name')?.valueChanges.subscribe((selectedKey: string) => {
       this.validateDuplicateName();
 
       const code = EnumRestrictions[selectedKey as keyof typeof EnumRestrictions];
       this.formGroup.get('code')?.setValue(code);
 
-      this.isCustomAttributesSelected = selectedKey === EnumRestrictions.CustomAttributes.toString();
+      console.log(selectedKey);
+
+      this.isCustomAttributesSelected = selectedKey === 'CustomAttributes';
+
+      console.log(this.isCustomAttributesSelected);
     });
   }
 
@@ -105,12 +59,59 @@ export class RestrictionsComponent implements OnInit {
     this.onRestrictionDeleted.next(index);
   }
 
-  // get isCustomAttributes(): boolean {
-  //   return this.formGroup.get('name')?.value === 'CustomAttributes';
-  // }
+  onAddCA(event: MatChipInputEvent): void {
+    const value = (event.value || '').trim();
+    if (value && value !== '') {
+      let array = [...this.customAttributesKeysArray];
+      if (array.find(p => p === value) === undefined) {
+        array.push(value);
+        this.formGroup.patchValue(
+          {
+            customAttributesKeys: array.join(',')
+          }
+        );
+        this.updateArray();
+      }
+    }
+    // Clear the input value
+    event.chipInput!.clear();
+  }
+
+  onRemoveCA(index: number): void {
+    if (index >= 0) {
+      let newArray = [...this.customAttributesKeysArray];
+      newArray.splice(index, 1);
+      let newValue = newArray.join(',');
+      this.formGroup.patchValue(
+        {
+          customAttributesKeys: newValue
+        }
+      );
+      this.updateArray();
+    }
+  }
+
+  updateArray() {
+    if (this.formGroup.get(this.formCAKeysName)?.value)
+      this.customAttributesKeysArray = this.splitCustomAttributes(this.formGroup.get(this.formCAKeysName)?.value);
+    else
+      this.customAttributesKeysArray = [];
+  }
+
+  splitCustomAttributes(customAttributes: string): string[] {
+    const result: string[] = [];
+    if (customAttributes) {
+      let parts = customAttributes.split(',');
+      parts.forEach((p) => {
+        if (p && p !== '')
+          result.push(p);
+      });
+    }
+    return result;
+  }
 
   get customAttributesList(): string[] {
-    const value = this.formGroup.get('customAttributes')?.value;
+    const value = this.formGroup.get(this.formCAKeysName)?.value;
     return value
       ? value.split(',').map((attr: string) => attr.trim()).filter(Boolean)
       : [];
@@ -146,3 +147,85 @@ export class RestrictionsComponent implements OnInit {
     }
   }
 }
+
+
+<div [formGroup]="formGroup">
+    <dl class="row">
+        <dt class="col-sm-1 text-right">
+            <label attr.for="{{'name' + i}}">Name</label>
+        </dt>
+        <dd class="col-sm-6">
+            <select class="form-control"
+                    id="{{'name' + i}}"
+                    formControlName="name">
+                <option [ngValue]="null">-- Select --</option>
+                <option *ngFor="let option of restrictionsOptions"
+                        [value]="option.key">
+                    @if(option.key === 'CustomAttributes'){
+                    * {{ friendlyRestrictionNames[option.key] }}
+                    }
+                    @else {
+                    {{ friendlyRestrictionNames[option.key] }}
+                    }
+                </option>
+            </select>
+            <div class="row">
+                <div *ngIf="isCustomAttributesSelected">
+                    <div class="col">
+                        <h4>Custom Attributes Keys</h4>
+                        <mat-form-field>
+                            <mat-chip-grid #chipListModel>
+                                <mat-chip-row *ngFor="let ca of customAttributesList; let i=index"
+                                              [editable]="true"
+                                              [removable]="true"
+                                              (removed)="onRemoveCA(i)">
+                                    {{ca}}
+                                    <button matChipRemove
+                                            [attr.aria-label]="'remove ' + ca">
+                                        <mat-icon>cancel</mat-icon>
+                                    </button>
+                                </mat-chip-row>
+                                <input [matChipInputFor]="chipListModel"
+                                       placeholder="Write a new key..."
+                                       [matChipInputSeparatorKeyCodes]="separatorKeysCodes"
+                                       [matChipInputAddOnBlur]="true"
+                                       (matChipInputTokenEnd)="onAddCA($event)">
+                            </mat-chip-grid>
+                        </mat-form-field>
+                        <input type="hidden"
+                               formControlName="customAttributes" />
+                    </div>
+                </div>
+            </div>
+            <div *ngIf="formGroup.get('name')?.hasError('duplicate')"
+                 class="text-danger">
+                This restriction value is duplicated
+            </div>
+            <div *ngIf="formGroup.get('name')?.hasError('required') && formGroup.get('name')?.touched"
+                 class="text-danger">
+                This value is required
+            </div>
+        </dd>
+        <dt class="col-sm-2 text-right">
+            <label attr.for="{{'required' + i}}">Required</label>
+        </dt>
+        <dd class="col-sm-1">
+            <div class="checkbox">
+                <label>
+                    <input type="checkbox"
+                           formControlName="required"
+                           id="{{'required' + i}}" />
+                </label>
+            </div>
+        </dd>
+        <dd class="col-sm-1 text-right">
+            <a id="btnRemove"
+               class="btn btn-toolbar"
+               (click)="removeRestriction(i)">
+                <span class="bi bi-x"></span>
+            </a>
+        </dd>
+    </dl>
+</div>
+
+El problema es que cuando escribo un valor y le doy a la coma o al enter, este desaparece
