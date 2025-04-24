@@ -1,5 +1,5 @@
 [Fact]
-public async Task ValidateMarketplaceRestrictionsAsync_Should_ReturnError_When_RequiredCustomAttribute_IsEmpty()
+public async Task ValidateMarketplaceRestrictionsAsync_Should_BeValid_When_AllRequiredCustomAttributes_AreFilled()
 {
     var marketplaces = new List<string> { "LDA" };
     var dbRestrictions = new Dictionary<string, IEnumerable<RestrictionView>>
@@ -20,11 +20,11 @@ public async Task ValidateMarketplaceRestrictionsAsync_Should_ReturnError_When_R
 
     _mkDelegationRepository.Setup(x => x.GetMarketplaceRestrictions(marketplaces, _defaultOwner)).Returns(dbRestrictions);
 
-    var customAttrs = new List<CustomAttributeCommand> { new("FuelType", "") };
+    var customAttrs = new List<CustomAttributeCommand> { new("FuelType", "Diesel") };
     var command = new RestrictionCommand(marketplaces, new(), _defaultOwner, _defaultLocation, customAttrs);
 
     var result = await _restrictionCommandValidator.TestValidateAsync(command);
 
-    result.IsValid.Should().BeFalse();
-    result.Errors.Should().ContainSingle(e => e.ErrorMessage.Contains("FuelType is required"));
+    result.IsValid.Should().BeTrue();
+    result.Errors.Should().BeEmpty();
 }
