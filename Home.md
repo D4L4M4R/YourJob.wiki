@@ -1,57 +1,40 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { EntityTrackerError } from 'src/app/core/entityTrackerError';
-import { SimpleDialogComponent } from 'src/app/shared/simple-dialog/simple-dialog.component';
-import { ActivatedRoute, Router } from '@angular/router';
-import { MatDialog } from '@angular/material/dialog';
-import { MarketplaceDelegationService } from '../marketplaceDelegation.service';
-import { MarketplaceDelegation, Restriction } from '../marketpalce-delegation';
-import { Subscription } from 'rxjs';
-import { ComponentBase } from "src/app/core/componentBase";
+Cómo puedo en Entity Framework parsear el campo CustomAttributes que en SQL es un string a una lista de strings cuando en SQL está separado por comas?
 
-@Component({
-  selector: 'pm-marketplaceDelegations-detail',
-  templateUrl: './marketplaceDelegations-detail.component.html'
-})
-export class MarketplaceDelegationsDetailComponent extends ComponentBase implements OnInit, OnDestroy {
+        public MarketplaceDelegationDetail GetMarketplaceDelegationByIdQuery_WithContext(int id, int mkId, SQLContext _dbContext)
+        {
+            var result = (_dbContext.MarketplaceDelegations
+                    .Where(m => m.CarMarketplace.Id == id && m.Id == mkId)
+                    .Select(m => new MarketplaceDelegationDetail()
+                    {
+                        ApiUrl = m.ApiUrl,
+                        CarMarketplaceId = m.CarMarketplace.Id,
+                        CarMarketplaceName = m.CarMarketplace.Name,
+                        MarketplaceId = m.MarketplaceId,
+                        MarketplaceType = m.CarMarketplace.MarketplaceType,
+                        Name = m.Name,
+                        RecomendedBrowseNodes = m.RecomendedBrowseNodes,
+                        Id = m.Id,
+                        LogoUrl = m.LogoUrl,
+                        Restrictions = m.CarMarketplaceFieldTypeRestrictions.Select(x => new RestrictionView
+                        {
+                            Code = x.FieldTypeRestriction.Code,
+                            Name = x.FieldTypeRestriction.Description,
+                            Required = x.Required,
+                            CustomAttributes = x.CustomAttributes.Split(',').ToList() //ESTO
+                        }).ToList(),
+                    })).AsNoTracking().FirstOrDefault();
+            if (result != null)
+                result.MarketplaceId = Encrypter.Decrytp(result.MarketplaceId);
+            return result;
+        }
 
-  marketplaceDelegation: MarketplaceDelegation | undefined;
-  getSub: Subscription|undefined;
 
-  constructor(private route: ActivatedRoute, private router: Router, dialog: MatDialog, private marketplaceDelegationService: MarketplaceDelegationService) {
-    super(dialog);
-   }
-  
-  ngOnInit(): void {
-    let id: string = this.route.snapshot.params['id'];
-    let mkId: string = this.route.snapshot.params['mkId'];
+Este es el objeto destino:
 
-    this.getMarketplaceDelegation(id, mkId);
-  }
-  getMarketplaceDelegation(id: string, mkId: string) {
-    this.getSub = this.marketplaceDelegationService.getMarketplaceDelegation(id, mkId).subscribe(
-      {
-        next: marketplaceDelegation => {
-          this.marketplaceDelegation = <MarketplaceDelegation>marketplaceDelegation;
-        },
-        error: (error: EntityTrackerError) => this.onSaveError(error)
-      }
-    );
-  }
-
-  getCustomAttributesList(): string[] {
-    if (!this.marketplaceDelegation?.restrictions) return [];
-  
-    return this.marketplaceDelegation.restrictions
-      .flatMap(r =>
-        r.customAttributes
-          ? r.customAttributes.split(',').map(attr => attr.trim()).filter(Boolean)
-          : []
-      );
-  }
-
-  ngOnDestroy(): void {
-    if (this.getSub!=undefined)
-      this.getSub.unsubscribe();
-  }
-}
-
+    public class RestrictionView
+    {
+        public int Code { get; set; }
+        public string Name { get; set; }
+        public bool Required { get; set; }
+        public List<string> CustomAttributes { get; set; }
+    }
