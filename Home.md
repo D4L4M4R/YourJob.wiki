@@ -1,88 +1,115 @@
-Por qué si tengo esto:
+Si antes tenía esto en el servicio:
 
-export class CampaignEdit extends CampaignBase {
-  constructor(
-    public countrySource: string,
-    campaignId: string,
-    launchDate: string,
-    dueDate: string,
-    draft: boolean,
-    location: string,
-    public i18NItems: I18Nitem[],
-    partnerBrand: string | undefined,
-    partnerLogo: string | undefined,
-    currency: string,
-    vat: number,
-    firstRegistrationDate: string | undefined,
-    mileage: number,
-    mileageUnitOfMeasure: string,
-    previousOwnerCount: number | undefined,
-    yearFirstRegistration: string | undefined,
-    conditionType: string,
-    subconditionType: string,
-    category: string | undefined) {
-    super(campaignId, launchDate, dueDate, draft, location, partnerBrand, partnerLogo,
-      currency, vat, firstRegistrationDate, mileage, mileageUnitOfMeasure, previousOwnerCount,
-      yearFirstRegistration, conditionType, subconditionType, category);
+  updateCampaignAllInfo(
+    campaign: CampaignEdit,
+    pricings: PricingDetail[] | undefined,
+    loanPricings: LoanDetail[] | undefined,
+    salePrices: SalePriceDetail[] | undefined,
+    images: ImageDetail[],
+    modifications: TabType[]
+  ): Observable<{ campaign: any, images: any, lease: any, sale: any, loan: any } | EntityTrackerError> {
+
+    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
+
+    const campaignHasChanged = modifications.includes(TabType.Metadata);
+    const leasingPricingHasChanged = modifications.includes(TabType.LeasingPrices);
+    const salePricesHasChanged = modifications.includes(TabType.SalePrices);
+    const loanPricingHasChanged = modifications.includes(TabType.LoanPrices);
+    const imagesHasChanged = modifications.includes(TabType.Images);
+    console.log("draft:"+this.isDraft);
+    return forkJoin({
+      campaign: this.updateCampaignMetadata(campaign, campaignHasChanged, headers),
+      lease: this.storeLeasePricing(pricings, campaign.campaignId, campaign.countrySource, leasingPricingHasChanged, headers),
+      sale: this.storeSalePricing(salePrices, campaign.campaignId, campaign.countrySource, salePricesHasChanged, headers),
+      loan: this.storeLoanPricing(loanPricings, campaign.campaignId, campaign.countrySource, loanPricingHasChanged, headers),
+      images: this.updateImages(images, campaign.campaignId, campaign.countrySource, imagesHasChanged, headers),
+    });
   }
-}
 
-export class I18Nitem extends I18NitemBase {
-  constructor(
-    type: string,
-    locale: string,
-    services: string[] | undefined,
-    legalNotice: string | undefined,
-    description: string,
-    title: string,
-    conditionNote: string | undefined,
-    public car: Car) {
-    super(type, locale, services, legalNotice, description, title, conditionNote)
+y hacía esta comprobación:
+
+  private ProcessPublishedCampaign(currentDataToSave: CampaignModificationEntity, campaign: CampaignDetail, modifications: TabType[]) {
+    let campaignEdit = this.campaignModificationMapperService.mapDataToCampaignEdit(currentDataToSave, campaign);
+    if (campaignEdit && currentDataToSave?.images) {
+      this.subModify = this.campaignModificationService.updateCampaignAllInfo(campaignEdit,
+        [...currentDataToSave.leasingPrices ?? []],
+        [...currentDataToSave.loanPrices ?? []],
+        [...currentDataToSave.salePrices ?? []],
+        [...currentDataToSave.images ?? []],
+        modifications).subscribe(
+          {
+            next: (data: { campaign: any; images: any; lease: any; sale: any; loan: any; } | EntityTrackerError) => {
+              if ('campaign' in data && 'images' in data && 'lease' in data && 'sale' in data && 'loan' in data) {
+                if (data.campaign.status == EnumStatusApiCall.OK &&
+                  data.images.status == EnumStatusApiCall.OK &&
+                  data.lease.status == EnumStatusApiCall.OK &&
+                  data.sale.status == EnumStatusApiCall.OK &&
+                  data.loan.status == EnumStatusApiCall.OK) {
+                  this.onSaveComplete();
+                }
+              }
+              this.resetCalls(data);
+              this.openResumeCallApiDialog(data);
+              if (this.campaignDetailResolved && this.campaignDetailResolved.campaignModificationEntity && this.campaignDetailResolved.campaignDetail) {
+                //Persist changes to campaignDetail
+                this.campaignModificationMapperService.mapCampaignModificationEntityToCampaignDetail(this.campaignDetailResolved.campaignModificationEntity, this.campaignDetailResolved.campaignDetail);
+              }
+            },
+            error: (error: EntityTrackerError) => this.onSaveErrorSummary(error)
+          }
+        );
+    }
+    else {
+      this.openDialog('No data to store. Ask support for assistance');
+    }
   }
-}
 
-export class Car extends CarBase {
-}
 
-Y yo quiero añadir la clase CampaignCreation que herede de CampaignEdit y tenga las propiedades que me faltan, si hago esto:
+Si yo quiero llamar a este método:
 
-export class CampaignCreation extends CampaignEdit {
-  constructor(
-    public asin: any | undefined,
-    public actualStock: number | undefined,
-    public actualCountryStock: number | undefined,
-    public marketplaceId: string | undefined,
-    public secondaryMarketplaces: string[] | undefined,
-    public pricings: PricingDetail[] | undefined,
-    public salePrices: SalePriceDetail[] | undefined,
-    public loanPrices: LoanDetail[] | undefined,
-    public initialStock: number | undefined,
-    public defaultPricingId: string | undefined,
-    public warrantyDuration: any | undefined,
-    public warrantyDurationUnitOfMeasure: any | undefined,
-    countrySource: string,
-    campaignId: string,
-    launchDate: string,
-    dueDate: string,
-    draft: boolean,
-    location: string,
-    i18NItems: I18Nitem[],
-    partnerBrand: string | undefined,
-    partnerLogo: string | undefined,
-    currency: string,
-    vat: number,
-    firstRegistrationDate: string | undefined,
-    mileage: number,
-    mileageUnitOfMeasure: string,
-    previousOwnerCount: number | undefined,
-    yearFirstRegistration: string | undefined,
-    conditionType: string,
-    subconditionType: string,
-    category: string | undefined) {
-    super(countrySource, campaignId, launchDate, dueDate, draft, location, i18NItems, partnerBrand, partnerLogo,
-      currency, vat, firstRegistrationDate, mileage, mileageUnitOfMeasure, previousOwnerCount,
-      yearFirstRegistration, conditionType, subconditionType, category);
+  updateCampaignDetail(
+    campaign: CampaignCreation
+  ): Observable<any | EntityTrackerError> {
+    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
+
+    let url = `${environment.uriOmega}Campaigns/${campaign.campaignId}?countrySource=${campaign.countrySource}`;
+
+    return this.http.put(url, campaign, { headers: headers, responseType: 'text' as 'json' }).pipe(
+      map(response => this.handleResponse(response)), catchError(this.handleHttpErrorWithNoError));
   }
-}
 
-Me dice esto Class 'CampaignEdit' used before its declaration.ts(2449)
+desde aquí:
+
+  private ProcessPublishingErrorCampaign(currentDataToSave: CampaignModificationEntity, campaign: CampaignDetail) {
+    let campaignCreation = this.campaignModificationMapperService.mapDataToCampaignCreation(currentDataToSave, campaign);
+    
+    if (campaignCreation) {
+      this.subModify = this.campaignModificationService.updateCampaignDetail(campaignCreation).subscribe(
+        {
+          next: (data: { campaign: any; images: any; lease: any; sale: any; loan: any; } | EntityTrackerError) => {
+            if ('campaign' in data && 'images' in data && 'lease' in data && 'sale' in data && 'loan' in data) {
+              if (data.campaign.status == EnumStatusApiCall.OK &&
+                data.images.status == EnumStatusApiCall.OK &&
+                data.lease.status == EnumStatusApiCall.OK &&
+                data.sale.status == EnumStatusApiCall.OK &&
+                data.loan.status == EnumStatusApiCall.OK) {
+                this.onSaveComplete();
+              }
+            }
+            this.resetCalls(data);
+            this.openResumeCallApiDialog(data);
+            if (this.campaignDetailResolved && this.campaignDetailResolved.campaignModificationEntity && this.campaignDetailResolved.campaignDetail) {
+              //Persist changes to campaignDetail
+              this.campaignModificationMapperService.mapCampaignModificationEntityToCampaignDetail(this.campaignDetailResolved.campaignModificationEntity, this.campaignDetailResolved.campaignDetail);
+            }
+          },
+          error: (error: EntityTrackerError) => this.onSaveErrorSummary(error)
+        }
+      );
+    }
+    else {
+      this.openDialog('No data to store. Ask support for assistance');
+    }
+  }
+
+Cómo adapto el método para comprobar que la respuesta ha sido ok?
