@@ -1,191 +1,76 @@
-He convertido un json en un typescript para revisar las propiedades que tengo que pasar a la api y este es el typescript que me ha generado:
+Necesito saber si en la clase CampaignEdit me falta algun campo del typescript que me ha generado la herramienta a partir del json:
 
-export interface Root {
-  i18NItems: I18Nitem[]
-  campaignId: string
-  asin: any
-  countrySource: string
-  actualStock: number
-  actualCountryStock: number
-  launchDate: string
-  dueDate: string
-  marketplaceId: string
-  secondaryMarketplaces: string[]
-  pricings: any[]
-  salePrices: SalePrice[]
-  loanPrices: any[]
-  initialStock: number
-  defaultPricingId: string
-  draft: boolean
-  location: string
-  partnerBrand: any
-  partnerLogo: any
-  currency: string
-  vat: number
-  firstRegistrationDate: string
-  mileage: number
-  mileageUnitOfMeasure: string
-  previousOwnerCount: any
-  yearFirstRegistration: any
-  conditionType: string
-  subconditionType: string
-  category: any
-  warrantyDuration: any
-  warrantyDurationUnitOfMeasure: any
+import { CampaignBase, CarBase, ConditionMaintenanceInfoDetail, CustomAttributeDetail, I18NitemBase, OptionDetail, VehicleSkuDetail } from "./campaign-detail";
+
+export class CampaignEdit extends CampaignBase {
+  constructor(
+    public countrySource:string,
+    campaignId: string,
+    launchDate: string,
+    dueDate: string,
+    draft: boolean,
+    location: string,
+    public i18NItems: I18Nitem[],
+    partnerBrand: string | undefined,
+    partnerLogo: string | undefined,
+    currency: string,
+    vat: number,
+    firstRegistrationDate: string | undefined,
+    mileage: number,
+    mileageUnitOfMeasure: string,
+    previousOwnerCount: number | undefined,
+    yearFirstRegistration: string | undefined,
+    conditionType: string,
+    subconditionType: string,
+    category: string | undefined)
+    {
+        super(campaignId,launchDate,dueDate,draft,location,partnerBrand,partnerLogo,
+          currency,vat,firstRegistrationDate,mileage,mileageUnitOfMeasure,previousOwnerCount,
+          yearFirstRegistration,conditionType,subconditionType,category);
+    }
+  }
+  
+  export class I18Nitem extends I18NitemBase {
+    constructor(
+      type:string,
+      locale:string,
+      services:string[] | undefined,
+      legalNotice:string | undefined,
+      description:string,
+      title:string,
+      conditionNote:string | undefined,
+      public car: Car){
+        super(type,locale,services,legalNotice,description,title,conditionNote)
+      }
+  }
+  
+  export class Car extends CarBase {   
+  }  
+  
+  
+export class CampaignBase {
+  constructor(
+    public campaignId: string,
+    public launchDate: string,
+    public dueDate: string,
+    public draft: boolean,
+    public location: string,
+    public partnerBrand: string | undefined,
+    public partnerLogo: string | undefined,
+    public currency: string,
+    public vat: number,
+    public firstRegistrationDate: string | undefined,
+    public mileage: number,
+    public mileageUnitOfMeasure: string,
+    public previousOwnerCount: number | undefined,
+    public yearFirstRegistration: string | undefined,
+    public conditionType: string,
+    public subconditionType: string,
+    public category: string | undefined)
+    {
+
+    } 
 }
-
-export interface I18Nitem {
-  type: string
-  car: Car
-  bike: any
-  locale: string
-  services: any[]
-  legalNotice: string
-  description: string
-  title: string
-  conditionNote: any
-  financialInfo: any
-}
-
-export interface Car {
-  multimediaFunctionality: any
-  images: Image[]
-  otherImages: OtherImage[]
-  vehicleSKU: VehicleSku
-  acceleration: number
-  accelerationUnitOfMeasure: string
-  bodyStyle: string
-  brand: string
-  bulletPoints: string[]
-  colorName: string
-  colorMap: string
-  configuration: string
-  cO2Emission: any
-  cO2EmissionUnitOfMeasure: string
-  driveSystem: string
-  engineDisplacement: number
-  engineDisplacementUnitOfMeasure: string
-  engineType: string
-  environmentalDescription: string
-  fuelCapacity: number
-  fuelCapacityUnitOfMeasure: string
-  fuelEconomyCity: number
-  fuelEconomyCityUnitOfMeasure: string
-  fuelEconomyHighway: number
-  fuelEconomyHighwayUnitOfMeasure: string
-  fuelEconomyCombined: number
-  fuelEconomyCombinedUnitOfMeasure: string
-  fuelType: string
-  genericKeywords: string[]
-  includedFeature: string
-  indications: any
-  insuranceGroup: string
-  interiorColor: string
-  interiorColorName: string
-  itemDimensionsUnitOfMeasure: string
-  itemWeightUnitOfMeasure: string
-  itemHeight: number
-  itemLength: number
-  itemWidth: number
-  itemWeight: number
-  maximumCompatibleNumberSeats: number
-  maximumHorsepower: number
-  maximumHorsepowerUnitOfMeasure: string
-  maximumOperatingDistance: number
-  maximumOutputPower: string
-  maximumSpeed: number
-  maximumSpeedUnitOfMeasure: string
-  model: string
-  modelName: string
-  modelYearRange: string
-  numberOfDoors: number
-  paymentSchedule: string
-  seatMaterial: string
-  specialFeatures: any
-  storageVolume: number
-  storageVolumeUnitOfMeasure: string
-  tireType: string
-  transmissionType: string
-  wheels: string
-  wheelMaterial: string
-  wheelBase: any
-  wheelBaseUnitOfMeasure: any
-  year: number
-  partNumber: any
-  productTaxCode: any
-  euEnergyLabelEfficiencyClass: string
-  customAttributes: CustomAttribute[]
-  options: Option[]
-  cylinderCount: any
-  torqueValue: any
-  torqueUnit: any
-  maxTorqueRpm: any
-  gearCount: any
-  grossCombinationMass: any
-  grossVehicleMass: any
-  serviceHistory: any
-  batteryInformation: any
-  conditionMaintenanceInfo: any
-  taxHorsepower: any
-  taxHorsepowerUnitOfMeasure: any
-}
-
-export interface Image {
-  id: string
-  urlStorage: string
-  date: string
-  statusImage: string
-  countrySource: string
-  index: any
-  countryImageId: string
-  description: string
-  view: string
-  urlCountry: string
-  tags: any[]
-}
-
-export interface OtherImage {
-  id: string
-  urlStorage: string
-  date: string
-  statusImage: string
-  countrySource: string
-  index: any
-  countryImageId: string
-  description: string
-  view: string
-  urlCountry: string
-  tags: any[]
-}
-
-export interface VehicleSku {
-  vehicleId: string
-  vin: string
-  plateNumber: any
-}
-
-export interface CustomAttribute {
-  key: string
-  value: string
-}
-
-export interface Option {
-  category: string
-  isAffectingPrice: boolean
-  isStandardEquipment: boolean
-  name: string
-  parentUniqueId: any
-  uniqueId: string
-}
-
-export interface SalePrice {
-  pricingId: string
-  price: number
-  priceExcludingTaxes: any
-}
-
-
-Por otra parte ya tenía en un fichero esta estructura (Root equivaldría a CampaignDetail):
 
 import { PricingType } from "../enums/pricingType"
 import { FormStatus } from "../images-modification/ImagesModificationEntity"
@@ -485,5 +370,3 @@ export interface FormStatusByType {
   formStatus: FormStatus;
   type: PricingType
 }
-
-Necesito saber si me falta algún campo del typescript que me ha generado la herramienta a partir del json que me falte en lo que ya tenía yo.
