@@ -1,4 +1,4 @@
-Cómo puedo refactorizar las funciones de aquí:
+Cómo puedo refactorizar las funciones mapDataToCampaignEdit, mapDataToCampaignCreation, mapI18NItems, mapI18NItemsCreation, mapCar y mapCarCreation de aquí:
 
 import { Injectable } from "@angular/core";
 import { OmegaServiceBase } from "src/app/core/omegaServiceBase.service";
