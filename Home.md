@@ -1,13 +1,3 @@
-En la función createCarBase, en la línea
-const vehicleSkuObj: VehicleSkuDetail = { ...carOriginal.vehicleSKU };
-Me subraya vehicleSkuObj y me da este error:
-
-Type '{ vehicleId?: string | undefined; vin?: string | undefined; plateNumber?: string | undefined; }' is not assignable to type 'VehicleSkuDetail'.
-  Property 'vehicleId' is optional in type '{ vehicleId?: string | undefined; vin?: string | undefined; plateNumber?: string | undefined; }' but required in type 'VehicleSkuDetail'.ts(2322)
-
-
-
-
 import { Injectable } from "@angular/core";
 import { OmegaServiceBase } from "src/app/core/omegaServiceBase.service";
 import { CampaignDetail, CarDetail, ConditionMaintenanceInfoDetail, I18NitemDetail, ImageDetail, OptionDetail, VehicleSkuDetail } from "./campaign-detail";
@@ -147,7 +137,13 @@ export class CampaignModificationMapperService extends OmegaServiceBase {
       secondary && main && optionsTab
     ) {
       const carOriginal = campaignDetail.i18NItems[0].car;
-      const vehicleSkuObj: VehicleSkuDetail = { ...carOriginal.vehicleSKU };
+      const vehicleSku = carOriginal.vehicleSKU;
+      const vehicleSkuObj = new VehicleSkuDetail(
+        vehicleSku.vehicleId,
+        vehicleSku.vin,
+        vehicleSku.plateNumber
+      );
+
       const customAttributes = entity.customAttributes ?? [];
       const options = optionsTab.options ?? [];
       const maintenance = entity.maintenanceInformation?.maintenanceInfo ?? [];
