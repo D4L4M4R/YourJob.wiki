@@ -1,186 +1,209 @@
-import { Injectable } from "@angular/core";
-import { OmegaServiceBase } from "src/app/core/omegaServiceBase.service";
-import { CampaignDetail, CarDetail, ConditionMaintenanceInfoDetail, I18NitemDetail, ImageDetail, OptionDetail, VehicleSkuDetail } from "./campaign-detail";
-import { I18Nitem, CampaignEdit, Car, CampaignCreation } from "./campaign-edit";
-import { CampaignModificationEntity } from "./campaign-modification-entity";
-import { MapperCampaignDataService } from "./mapper-campaign-data-service";
+Por qué en este componente, cuando estoy editando y meto dos restricciones iguales, no me aparece el mensaje de error debajo de la restricción duplicada?
 
-@Injectable({
-  providedIn: 'root'
+import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { Form, FormArray, FormGroup, Validators } from '@angular/forms';
+import { EnumRestrictions } from '../../marketplace-delegation';
+import { COMMA, ENTER } from '@angular/cdk/keycodes';
+import { MatChipInputEvent } from '@angular/material/chips';
+
+@Component({
+  selector: 'pm-restrictions',
+  templateUrl: './restrictions.component.html',
 })
-export class CampaignModificationMapperService extends OmegaServiceBase {
+export class RestrictionsComponent implements OnInit {
+  @Input() i: number = 0;
+  @Input() formGroup!: FormGroup;
+  @Output() onRestrictionDeleted = new EventEmitter();
 
-  constructor(private undoService: MapperCampaignDataService) {
-    super();
-  }
+  restrictionsOptions: { key: string, value: number }[] = [];
+  friendlyRestrictionNames: { [key: string]: string } = {};
 
-  mapDataToCampaignEdit(entity: CampaignModificationEntity | undefined, campaignDetail: CampaignDetail): CampaignEdit | undefined {
-    const main = entity?.mainData;
-    const secondary = entity?.secondaryData;
-    const i18nItems = this.mapI18NItems(entity, campaignDetail);
-    if (main && secondary && i18nItems) {
-      return new CampaignEdit(
-        campaignDetail.countrySource ?? '',
-        campaignDetail.campaignId,
-        campaignDetail.launchDate,
-        campaignDetail.dueDate,
-        campaignDetail.draft,
-        main.location,
-        i18nItems,
-        secondary.partnerBrand,
-        secondary.partnerLogo,
-        main.currency,
-        main.vat,
-        secondary.firstRegistrationDate,
-        secondary.mileageValue,
-        secondary.mileageUnit,
-        secondary.previousOwnerCount,
-        secondary.yearFirstRegistration,
-        campaignDetail.conditionType,
-        campaignDetail.subconditionType,
-        secondary.category
-      );
+  readonly separatorKeysCodes: number[] = [ENTER, COMMA];
+
+  constructor() { }
+
+  ngOnInit(): void {
+    this.restrictionsOptions = Object.keys(EnumRestrictions)
+      .filter(key => isNaN(Number(key)))
+      .map(key => ({ key: key, value: EnumRestrictions[key as keyof typeof EnumRestrictions] }));
+
+    this.friendlyRestrictionNames = {};
+
+    for (const key in EnumRestrictions) {
+      if (isNaN(Number(key))) {
+        this.friendlyRestrictionNames[key] = this.addSpaces(key);
+      }
     }
-    return undefined;
-  }
 
-  mapDataToCampaignCreation(entity: CampaignModificationEntity | undefined, campaignDetail: CampaignDetail): CampaignCreation | undefined {
-    const main = entity?.mainData;
-    const secondary = entity?.secondaryData;
-    const i18nItems = this.mapI18NItemsCreation(entity, campaignDetail);
-    if (main && secondary && i18nItems) {
-      return new CampaignCreation(
-        campaignDetail.asin,
-        campaignDetail.actualStock,
-        campaignDetail.actualCountryStock,
-        campaignDetail.marketplaceId,
-        campaignDetail.secondaryMarketplaces,
-        entity?.leasingPrices,
-        entity?.salePrices,
-        entity?.loanPrices,
-        campaignDetail.initialStock,
-        campaignDetail.defaultPricingId,
-        campaignDetail.warrantyDuration,
-        campaignDetail.warrantyDurationUnitOfMeasure,
-        campaignDetail.countrySource ?? '',
-        i18nItems,
-        campaignDetail.campaignId,
-        campaignDetail.launchDate,
-        campaignDetail.dueDate,
-        campaignDetail.draft,
-        main.location,
-        secondary.partnerBrand,
-        secondary.partnerLogo,
-        main.currency,
-        main.vat,
-        secondary.firstRegistrationDate,
-        secondary.mileageValue,
-        secondary.mileageUnit,
-        secondary.previousOwnerCount,
-        secondary.yearFirstRegistration,
-        campaignDetail.conditionType,
-        campaignDetail.subconditionType,
-        secondary.category
-      );
-    }
-    return undefined;
-  }
+    this.formGroup.get('code')?.valueChanges.subscribe((selectedCode: number) => {
+      this.validateDuplicateCode();
 
-  private mapI18NItems(entity: CampaignModificationEntity | undefined, campaignDetail: CampaignDetail): I18Nitem[] | undefined {
-    const car = this.mapCar(entity, campaignDetail);
-    return this.mapI18NItemsBase(I18Nitem, car, campaignDetail, entity);
-  }
+      const selectedKey = Object.keys(EnumRestrictions)
+        .find(key => EnumRestrictions[key as keyof typeof EnumRestrictions] === selectedCode);
 
-  private mapI18NItemsCreation(entity: CampaignModificationEntity | undefined, campaignDetail: CampaignDetail): I18NitemDetail[] | undefined {
-    const car = this.mapCarCreation(entity, campaignDetail);
-    return this.mapI18NItemsBase(I18NitemDetail, car, campaignDetail, entity);
-  }
-
-  private mapI18NItemsBase<T extends I18Nitem | I18NitemDetail>(
-    i18nClass: new (...args: any[]) => T,
-    car: Car | CarDetail | undefined,
-    campaignDetail: CampaignDetail,
-    entity: CampaignModificationEntity | undefined
-  ): T[] | undefined {
-    const secondary = entity?.secondaryData;
-    const main = entity?.mainData;
-    if (car && campaignDetail?.i18NItems?.length && main) {
-      const base = campaignDetail.i18NItems[0];
-      const item = new i18nClass(
-        base.type,
-        base.locale,
-        secondary?.services,
-        secondary?.legalNotice,
-        main.description,
-        main.title,
-        secondary?.conditionNote
-      );
-      if ('car' in item) (item as I18NitemDetail).car = car as CarDetail;
-      else (item as I18Nitem).car = car as Car;
-      return [item];
-    }
-    return undefined;
-  }
-
-  private createCarBase<T extends Car | CarDetail>(
-    carClass: new (...args: any[]) => T,
-    entity: CampaignModificationEntity,
-    campaignDetail: CampaignDetail
-  ): T | undefined {
-    const secondary = entity.secondaryData;
-    const main = entity.mainData;
-    const optionsTab = entity.options;
-
-    if (
-      campaignDetail?.i18NItems?.[0]?.car &&
-      campaignDetail.i18NItems[0].car.vehicleSKU &&
-      secondary && main && optionsTab
-    ) {
-      const carOriginal = campaignDetail.i18NItems[0].car;
-      const vehicleSkuObj: VehicleSkuDetail = { ...carOriginal.vehicleSKU };
-      const customAttributes = entity.customAttributes ?? [];
-      const options = optionsTab.options ?? [];
-      const maintenance = entity.maintenanceInformation?.maintenanceInfo ?? [];
-      const conditionMaintenanceInfo = maintenance.length > 0 ? new ConditionMaintenanceInfoDetail([...maintenance]) : undefined;
-
-      const args = [
-        optionsTab.multimediaFunctionality, vehicleSkuObj, main.accelerationValue, main.accelerationUnit, main.bodyStyle,
-        main.brand, main.colorName, main.colorMap, main.configuration, main.cO2EmissionValue, main.cO2EmissionUnit,
-        main.driveSystem, main.engineDisplacementValue, main.engineDisplacementUnit, main.engineType,
-        main.environmentalDescription, main.fuelCapacityValue, main.fuelCapacityUnit, main.fuelEconomyCityValue,
-        main.fuelEconomyCityUnit, main.fuelEconomyHighwayValue, main.fuelEconomyHighwayUnit, main.fuelEconomyCombinedValue,
-        main.fuelEconomyCombinedUnit, main.fuelType, main.insuranceGroup, main.interiorColor, main.interiorColorName,
-        main.itemDimensions, main.itemWeightUnit, main.itemHeight, main.itemLength, main.itemWidth, main.itemWeightValue,
-        main.maximumCompatibleNumberSeats, main.maximumHorsepowerValue, main.maximumHorsepowerUnit, main.maximumOutputPower,
-        main.maximumSpeedValue, main.maximumSpeedUnit, main.model, main.modelName, main.modelYearRange, main.numberOfDoors,
-        main.seatMaterial, secondary.tireType, main.transmissionType, secondary.wheels, secondary.wheelBase,
-        secondary.bulletPoints, secondary.genericKeyWords, optionsTab.includedFeature, secondary.indications,
-        secondary.maximumOperatingDistance, secondary.paymentSchedule, optionsTab.specialFeatures,
-        secondary.storageVolumeValue, secondary.storageVolumeUnit, secondary.wheelMaterial, secondary.wheelBaseUnitOfMeasure,
-        main.year, main.euEnergyLabelEfficiencyClass, [...customAttributes], [...options],
-        secondary.cylinderCount, secondary.gearCount, secondary.grossCombinationMass, secondary.grossVehicleMass,
-        secondary.serviceHistory, conditionMaintenanceInfo, carOriginal.partNumber, carOriginal.productTaxCode,
-        carOriginal.torqueValue, carOriginal.torqueUnit, carOriginal.maxTorqueRpm
-      ];
-
-      const car = new carClass(...args);
-
-      if (car instanceof CarDetail) {
-        const images = [...(entity.images ?? [])];
-        car.images = images.length ? [images[0]] : [];
-        car.otherImages = images.slice(1);
+      if (selectedKey) {
+        this.formGroup.get('name')?.setValue(selectedKey);
       }
 
-      return car;
+      const customAttrCtrl = this.formGroup.get('customAttributes');
+
+      if (selectedKey === 'CustomAttributes') {
+        customAttrCtrl?.setValidators([Validators.required]);
+      } else {
+        customAttrCtrl?.clearValidators();
+        customAttrCtrl?.setValue([]);
+      }
+
+      customAttrCtrl?.updateValueAndValidity();
+    });
+
+  }
+
+  removeRestriction(index: number): void {
+    this.onRestrictionDeleted.next(index);
+  }
+
+  onAddCA(event: MatChipInputEvent): void {
+    const value = (event.value || '').trim();
+    const currentList = this.customAttributesList;
+
+    if (value && !currentList.includes(value)) {
+      const updated = [...currentList, value];
+      this.formGroup.patchValue({ customAttributes: updated });
     }
-    return undefined;
+
+    event.chipInput!.clear();
   }
 
-  private mapCar(entity: CampaignModificationEntity | undefined, campaignDetail: CampaignDetail): Car | undefined {
-    return entity ? this.createCarBase(Car, entity, campaignDetail) : undefined;
+  onRemoveCA(index: number): void {
+    const currentList = this.customAttributesList;
+    if (index >= 0 && index < currentList.length) {
+      const updated = [...currentList];
+      updated.splice(index, 1);
+      this.formGroup.patchValue({ customAttributes: updated });
+    }
   }
 
-  private mapCarCreation(entity: CampaignModificationEntity | undefined, campaignDetail: CampaignDetail): CarDetail | undefined {
-    return entity ? this.createCarBase(CarDetail, entity, campaignDetail) : undefined;
+  get isCustomAttributesSelected(): boolean {
+    return this.formGroup.get('code')?.value == 10;
+  }
+
+  get customAttributesList(): string[] {
+    return this.formGroup.get('customAttributes')?.value || [];
+  }
+
+  private addSpaces(text: string): string {
+    return text.replace(/([a-z])([A-Z])/g, '$1 $2');
+  }
+
+  private validateDuplicateCode(): void {
+    const parentArray = this.formGroup.parent as FormArray;
+    if (!parentArray) return;
+
+    const currentValue = this.formGroup.get('code')?.value;
+    const ocurrences = parentArray.controls.filter(group =>
+      group.get('code')?.value === currentValue
+    );
+
+    if (ocurrences.length > 1) {
+      this.formGroup.get('code')?.setErrors({ duplicate: true });
+    }
+    else {
+      const errors = this.formGroup.get('code')?.errors;
+      if (errors && errors['duplicate']) {
+        delete errors['duplicate'];
+        if (Object.keys(errors).length === 0) {
+          this.formGroup.get('code')?.setErrors(null);
+        }
+        else {
+          this.formGroup.get('code')?.setErrors(errors);
+        }
+      }
+    }
   }
 }
+
+
+
+<div [formGroup]="formGroup">
+    <dl class="row">
+        <dt class="col-sm-1 text-right">
+            <label attr.for="{{'code' + i}}">Name</label>
+        </dt>
+        <dd class="col-sm-6">
+            <select class="form-control"
+                    id="{{'code' + i}}"
+                    formControlName="code">
+                <option [ngValue]="null">-- Select --</option>
+                <option *ngFor="let option of restrictionsOptions"
+                        [ngValue]="option.value">
+                    @if(option.key === 'CustomAttributes'){
+                    * {{ friendlyRestrictionNames[option.key] }}
+                    }
+                    @else {
+                    {{ friendlyRestrictionNames[option.key] }}
+                    }
+                </option>
+            </select>
+            <div class="row">
+                <div *ngIf="isCustomAttributesSelected && !formGroup.get('name')?.hasError('duplicate')">
+                    <div class="col">
+                        <h4>Custom Attributes Keys</h4>
+                        <mat-form-field>
+                            <mat-chip-grid #chipListModel>
+                                <mat-chip-row *ngFor="let ca of customAttributesList; let i=index"
+                                              [editable]="true"
+                                              [removable]="true"
+                                              (removed)="onRemoveCA(i)">
+                                    {{ca}}
+                                    <button matChipRemove
+                                            [attr.aria-label]="'remove ' + ca">
+                                        <mat-icon>cancel</mat-icon>
+                                    </button>
+                                </mat-chip-row>
+                                <input [matChipInputFor]="chipListModel"
+                                       placeholder="Write a new key..."
+                                       [matChipInputSeparatorKeyCodes]="separatorKeysCodes"
+                                       [matChipInputAddOnBlur]="true"
+                                       (matChipInputTokenEnd)="onAddCA($event)">
+                            </mat-chip-grid>
+                        </mat-form-field>
+                        <div *ngIf="formGroup.get('customAttributes')?.hasError('required') && formGroup.get('customAttributes')?.touched"
+                             class="text-danger">
+                            You must enter at least one custom attribute
+                        </div>
+                        <input type="hidden"
+                               formControlName="customAttributes" />
+                    </div>
+                </div>
+            </div>
+            <div *ngIf="formGroup.get('name')?.hasError('duplicate')"
+                 class="text-danger">
+                This restriction value is duplicated
+            </div>
+            <div *ngIf="formGroup.get('name')?.hasError('required') && formGroup.get('name')?.touched"
+                 class="text-danger">
+                This value is required
+            </div>
+        </dd>
+        <dt class="col-sm-2 text-right">
+            <label attr.for="{{'required' + i}}">Required</label>
+        </dt>
+        <dd class="col-sm-1">
+            <div class="checkbox">
+                <label>
+                    <input type="checkbox"
+                           formControlName="required"
+                           id="{{'required' + i}}" />
+                </label>
+            </div>
+        </dd>
+        <dd class="col-sm-1 text-right">
+            <a id="btnRemove"
+               class="btn btn-toolbar"
+               (click)="removeRestriction(i)">
+                <span class="bi bi-x"></span>
+            </a>
+        </dd>
+    </dl>
+</div>
