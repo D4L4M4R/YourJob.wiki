@@ -1,192 +1,223 @@
-import { Injectable } from "@angular/core";
-import { OmegaServiceBase } from "src/app/core/omegaServiceBase.service";
-import { CampaignDetail, CarDetail, ConditionMaintenanceInfoDetail, I18NitemDetail, ImageDetail, OptionDetail, VehicleSkuDetail } from "./campaign-detail";
-import { I18Nitem, CampaignEdit, Car, CampaignCreation } from "./campaign-edit";
-import { CampaignModificationEntity } from "./campaign-modification-entity";
-import { MapperCampaignDataService } from "./mapper-campaign-data-service";
+using Ald.Omega.PlasmaLogger.Interfaces;
+using CosmosDbRepository.PartnersRepository;
+using CosmosDbServices.Interfaces;
+using Infrastructure;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
+using Omega.Business.Base.Enums;
+using RepositoryCosmosDB.Models;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 
-@Injectable({
-  providedIn: 'root'
-})
-export class CampaignModificationMapperService extends OmegaServiceBase {
+namespace OmegaPartnerAPI.CosmosDbServices
+{
+	public class PartnerService : IPartnerService
+	{
+		/// <summary>
+		/// IPlasmaLogger
+		/// </summary>
+		private readonly IPlasmaLogger _logService;
+		/// <summary>
+		/// Document db repository
+		/// </summary>
+		private readonly IPartnerCosmosRepository _partnerCosmosRepository;
+		/// <summary>
+		/// ServiceSettings
+		/// </summary>
+		private readonly ServiceSettings _serviceSettings;
+		/// <summary>
+		/// Cache
+		/// </summary>
+		private readonly IMemoryCache _cache;
+		/// <summary>
+		/// Partner cache
+		/// </summary>
+		private const string PARTNER_CACHE_KEY = "_PartnerByCodeCache_";
 
-  constructor(private undoService: MapperCampaignDataService) {
-    super();
-  }
+		/// <summary>
+		/// Constructor
+		/// </summary>
+		/// <param name="serviceSettings"></param>
+		/// <param name="cosmosSettings"></param>
+		/// <param name="logService"></param>
+		public PartnerService(IPartnerCosmosRepository partnerCosmosRepository,
+								IOptions<ServiceSettings> serviceSettings,
+								IPlasmaLogger logService, IMemoryCache cache)
+		{
+			_serviceSettings = serviceSettings.Value;
+			_logService = logService;
+			_partnerCosmosRepository = partnerCosmosRepository;
+			_cache = cache;
+		}
 
-  mapDataToCampaignEdit(entity: CampaignModificationEntity | undefined, campaignDetail: CampaignDetail): CampaignEdit | undefined {
-    const main = entity?.mainData;
-    const secondary = entity?.secondaryData;
-    const i18nItems = this.mapI18NItems(entity, campaignDetail);
-    if (main && secondary && i18nItems) {
-      return new CampaignEdit(
-        campaignDetail.countrySource ?? '',
-        campaignDetail.campaignId,
-        campaignDetail.launchDate,
-        campaignDetail.dueDate,
-        campaignDetail.draft,
-        main.location,
-        i18nItems,
-        secondary.partnerBrand,
-        secondary.partnerLogo,
-        main.currency,
-        main.vat,
-        secondary.firstRegistrationDate,
-        secondary.mileageValue,
-        secondary.mileageUnit,
-        secondary.previousOwnerCount,
-        secondary.yearFirstRegistration,
-        campaignDetail.conditionType,
-        campaignDetail.subconditionType,
-        secondary.category
-      );
-    }
-    return undefined;
-  }
+		/// <summary>
+		/// Get List of partners
+		/// </summary>
+		/// <returns></returns>
+		public async Task<List<PartnerDocument>> GetPartnerList()
+		{
+			try
+			{
+				return (await _partnerCosmosRepository.GetList())?.ToList();
+			}
+			catch (Exception ex)
+			{
+				_logService.WriteLog("PartnerService", Omega.Business.Base.Enums.LogCodes.Error, errorDescription: $"Error getting partners", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+				throw;
+			}
+		}
 
-  mapDataToCampaignCreation(entity: CampaignModificationEntity | undefined, campaignDetail: CampaignDetail): CampaignCreation | undefined {
-    const main = entity?.mainData;
-    const secondary = entity?.secondaryData;
-    const i18nItems = this.mapI18NItemsCreation(entity, campaignDetail);
-    if (main && secondary && i18nItems) {
-      return new CampaignCreation(
-        campaignDetail.asin,
-        campaignDetail.actualStock,
-        campaignDetail.actualCountryStock,
-        campaignDetail.marketplaceId,
-        campaignDetail.secondaryMarketplaces,
-        entity?.leasingPrices,
-        entity?.salePrices,
-        entity?.loanPrices,
-        campaignDetail.initialStock,
-        campaignDetail.defaultPricingId,
-        campaignDetail.warrantyDuration,
-        campaignDetail.warrantyDurationUnitOfMeasure,
-        campaignDetail.countrySource ?? '',
-        i18nItems,
-        campaignDetail.campaignId,
-        campaignDetail.launchDate,
-        campaignDetail.dueDate,
-        campaignDetail.draft,
-        main.location,
-        secondary.partnerBrand,
-        secondary.partnerLogo,
-        main.currency,
-        main.vat,
-        secondary.firstRegistrationDate,
-        secondary.mileageValue,
-        secondary.mileageUnit,
-        secondary.previousOwnerCount,
-        secondary.yearFirstRegistration,
-        campaignDetail.conditionType,
-        campaignDetail.subconditionType,
-        secondary.category
-      );
-    }
-    return undefined;
-  }
 
-  private mapI18NItems(entity: CampaignModificationEntity | undefined, campaignDetail: CampaignDetail): I18Nitem[] | undefined {
-    const car = this.mapCar(entity, campaignDetail);
-    return this.mapI18NItemsBase(I18Nitem, car, campaignDetail, entity);
-  }
 
-  private mapI18NItemsCreation(entity: CampaignModificationEntity | undefined, campaignDetail: CampaignDetail): I18NitemDetail[] | undefined {
-    const car = this.mapCarCreation(entity, campaignDetail);
-    return this.mapI18NItemsBase(I18NitemDetail, car, campaignDetail, entity);
-  }
+		/// <summary>
+		/// Creates a partner if not exist into cosmos db
+		/// </summary>
+		/// <param name="partner"></param>       
+		/// <returns></returns>
+		public async Task<PartnerDocument> CreatePartnerIfNotExist(PartnerDocument partner)
+		{
+			//The is is the same as the code
+			partner.Id = partner.Code;
+			//If tenant is empty, use the countrySource
+			if (string.IsNullOrEmpty(partner.Tenant))
+			{
+				partner.Tenant = partner.CountrySource;
+			}
 
-  private mapI18NItemsBase<T extends I18Nitem | I18NitemDetail>(
-    i18nClass: new (...args: any[]) => T,
-    car: Car | CarDetail | undefined,
-    campaignDetail: CampaignDetail,
-    entity: CampaignModificationEntity | undefined
-  ): T[] | undefined {
-    const secondary = entity?.secondaryData;
-    const main = entity?.mainData;
-    if (car && campaignDetail?.i18NItems?.length && main) {
-      const base = campaignDetail.i18NItems[0];
-      const item = new i18nClass(
-        base.type,
-        base.locale,
-        secondary?.services,
-        secondary?.legalNotice,
-        main.description,
-        main.title,
-        secondary?.conditionNote
-      );
-      if ('car' in item) (item as I18NitemDetail).car = car as CarDetail;
-      else (item as I18Nitem).car = car as Car;
-      return [item];
-    }
-    return undefined;
-  }
+			try
+			{
+				return await _partnerCosmosRepository.AddAsync(partner);
+			}
+			catch (Exception ex)
+			{
+				_logService.WriteLog("PartnerService", Omega.Business.Base.Enums.LogCodes.Error, errorDescription: $"Error adding partner", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+				throw;
+			}
+		}
 
-  private createCarBase<T extends Car | CarDetail>(
-    carClass: new (...args: any[]) => T,
-    entity: CampaignModificationEntity,
-    campaignDetail: CampaignDetail
-  ): T | undefined {
-    const secondary = entity.secondaryData;
-    const main = entity.mainData;
-    const optionsTab = entity.options;
+		/// <summary>
+		/// Delete partner in cosmos
+		/// </summary>
+		/// <param name="id"></param>        
+		/// <param name="code></param>
+		public async Task<bool> DeletePartner(string id, string code)
+		{
+			try
+			{
+				await _partnerCosmosRepository.DeleteAsync(id, code);
 
-    if (
-      campaignDetail?.i18NItems?.[0]?.car &&
-      campaignDetail.i18NItems[0].car.vehicleSKU &&
-      secondary && main && optionsTab
-    ) {
-      const carOriginal = campaignDetail.i18NItems[0].car;
-      const vehicleSku = carOriginal.vehicleSKU;
-      const vehicleSkuObj = new VehicleSkuDetail(
-        vehicleSku.vehicleId,
-        vehicleSku.vin,
-        vehicleSku.plateNumber
-      );
+				// clear partner code cache
+				ClearPartnerCodeCache(code);
+			}
+			catch (Exception ex)
+			{
+				_logService.WriteLog("PartnerService", Omega.Business.Base.Enums.LogCodes.Error, errorDescription: $"Error deleting partner", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+				throw;
+			}
+			return true;
+		}
 
-      const customAttributes = entity.customAttributes ?? [];
-      const options = optionsTab.options ?? [];
-      const maintenance = entity.maintenanceInformation?.maintenanceInfo ?? [];
-      const conditionMaintenanceInfo = maintenance.length > 0 ? new ConditionMaintenanceInfoDetail([...maintenance]) : undefined;
+		/// <summary>
+		/// Update Partner in cosmos
+		/// </summary>
+		/// <param name="partner"></param>
+		/// <returns></returns>
+		public async Task<PartnerDocument> UpdatePartner(PartnerDocument partner)
+		{
+			if (string.IsNullOrWhiteSpace(partner.Code))
+			{
+				throw new ArgumentNullException(nameof(partner.Code));
+			}
 
-      const args = [
-        optionsTab.multimediaFunctionality, vehicleSkuObj, main.accelerationValue, main.accelerationUnit, main.bodyStyle,
-        main.brand, main.colorName, main.colorMap, main.configuration, main.cO2EmissionValue, main.cO2EmissionUnit,
-        main.driveSystem, main.engineDisplacementValue, main.engineDisplacementUnit, main.engineType,
-        main.environmentalDescription, main.fuelCapacityValue, main.fuelCapacityUnit, main.fuelEconomyCityValue,
-        main.fuelEconomyCityUnit, main.fuelEconomyHighwayValue, main.fuelEconomyHighwayUnit, main.fuelEconomyCombinedValue,
-        main.fuelEconomyCombinedUnit, main.fuelType, main.insuranceGroup, main.interiorColor, main.interiorColorName,
-        main.itemDimensions, main.itemWeightUnit, main.itemHeight, main.itemLength, main.itemWidth, main.itemWeightValue,
-        main.maximumCompatibleNumberSeats, main.maximumHorsepowerValue, main.maximumHorsepowerUnit, main.maximumOutputPower,
-        main.maximumSpeedValue, main.maximumSpeedUnit, main.model, main.modelName, main.modelYearRange, main.numberOfDoors,
-        main.seatMaterial, secondary.tireType, main.transmissionType, secondary.wheels, secondary.wheelBase,
-        secondary.bulletPoints, secondary.genericKeyWords, optionsTab.includedFeature, secondary.indications,
-        secondary.maximumOperatingDistance, secondary.paymentSchedule, optionsTab.specialFeatures,
-        secondary.storageVolumeValue, secondary.storageVolumeUnit, secondary.wheelMaterial, secondary.wheelBaseUnitOfMeasure,
-        main.year, main.euEnergyLabelEfficiencyClass, [...customAttributes], [...options],
-        secondary.cylinderCount, secondary.gearCount, secondary.grossCombinationMass, secondary.grossVehicleMass,
-        secondary.serviceHistory, conditionMaintenanceInfo, carOriginal.partNumber, carOriginal.productTaxCode,
-        carOriginal.torqueValue, carOriginal.torqueUnit, carOriginal.maxTorqueRpm
-      ];
+			PartnerDocument partnerUpdated = null;
+			try
+			{
+				partnerUpdated = await _partnerCosmosRepository.UpdateAsync(partner);
 
-      const car = new carClass(...args);
+				// clear partner code cache
+				ClearPartnerCodeCache(partner.Code);
+			}
+			catch (Exception ex)
+			{
+				_logService.WriteLog("PartnerService", Omega.Business.Base.Enums.LogCodes.Error, errorDescription: $"Error updating partner", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+				throw;
+			}
+			return partnerUpdated;
+		}
+		/// <summary>
+		/// Get partner by code
+		/// </summary>
+		/// <returns></returns>
+		public PartnerDocument GetPartnerByCode(string code)
+		{
+			if (string.IsNullOrEmpty(code))
+			{
+				throw new ArgumentException($"'{nameof(code)}' cannot be null or empty", nameof(code));
+			}
 
-      if (car instanceof CarDetail) {
-        const images = [...(entity.images ?? [])];
-        car.images = images.length ? [images[0]] : [];
-        car.otherImages = images.slice(1);
-      }
+			var list = new List<string> { code };
+			var cacheKey = $"{PARTNER_CACHE_KEY}{code}";
 
-      return car;
-    }
-    return undefined;
-  }
+			if (!_cache.TryGetValue(cacheKey, out PartnerDocument partner))
+			{
+				try
+				{
+					partner = GetPartnersByCodes(list).SingleOrDefault();
+				}
+				catch (Exception ex)
+				{
+					_logService.WriteLog("GetPartnerByCode", LogCodes.Error, errorDescription: "Unexpected error: " + ex.Message, exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+					throw;
+				}
+				// Sliding cache: it will expire cache if cache is not accessed within specified time
+				var cacheEntryOptions = new MemoryCacheEntryOptions().SetSlidingExpiration(TimeSpan.FromMinutes(10));
+				_cache.Set(cacheKey, partner, cacheEntryOptions);
+			}
+			return partner;
+		}
+		/// <summary>
+		/// Get partners by code
+		/// </summary>
+		/// <param name="codes"></param>
+		/// <returns></returns>
+		public IEnumerable<PartnerDocument> GetPartnersByCodes(IEnumerable<string> codes)
+		{
+			List<PartnerDocument> partners;
+			try
+			{
+				partners = _partnerCosmosRepository.GetPartnersByCodes(codes).ToList();
+			}
+			catch (Exception ex)
+			{
+				_logService.WriteLog("PartnerService", Omega.Business.Base.Enums.LogCodes.Error, errorDescription: $"Error getting partner by codes {string.Join(",", codes)}", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+				throw;
+			}
+			return partners;
+		}
 
-  private mapCar(entity: CampaignModificationEntity | undefined, campaignDetail: CampaignDetail): Car | undefined {
-    return entity ? this.createCarBase(Car, entity, campaignDetail) : undefined;
-  }
+		/// <summary>
+		/// Clear partner code cache
+		/// </summary>
+		/// <param name="code"></param>
+		protected void ClearPartnerCodeCache(string code)
+		{
+			if (string.IsNullOrEmpty(code))
+			{
+				throw new ArgumentException($"'{nameof(code)}' cannot be null or empty", nameof(code));
+			}
 
-  private mapCarCreation(entity: CampaignModificationEntity | undefined, campaignDetail: CampaignDetail): CarDetail | undefined {
-    return entity ? this.createCarBase(CarDetail, entity, campaignDetail) : undefined;
-  }
+			var cacheKey = $"{PARTNER_CACHE_KEY}{code}";
+			try
+			{
+				_cache.Remove(cacheKey);
+			}
+			catch (Exception ex)
+			{
+				_logService.WriteLog(string.Empty, LogCodes.Error, errorDescription: $"Error at Clear Partner Code {code} cache: {ex.Message}" + ex.Message, exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+				throw;
+			}
+		}
+	}
 }
