@@ -1,46 +1,10 @@
-[Fact]
-public async Task GetPartnerList_ReturnsList()
-{
-    // Arrange
-    var mockLogger = new Mock<IPlasmaLogger>();
-    var mockRepo = new Mock<IPartnerCosmosRepository>();
-    var mockCache = new MemoryCache(new MemoryCacheOptions());
-    var mockSettings = Options.Create(new ServiceSettings());
+En la función
 
-    var expectedList = new List<PartnerDocument> { new PartnerDocument { Code = "TEST" } };
-    mockRepo.Setup(r => r.GetList()).ReturnsAsync(expectedList);
+GetPartnerList_WhenExceptionThrown_WritesLogAndThrows
 
-    var service = new PartnerService(mockRepo.Object, mockSettings, mockLogger.Object, mockCache);
+Me da este error:
 
-    // Act
-    var result = await service.GetPartnerList();
+Severity	Code	Description	Project	File	Line	Suppression State
+Error (active)	CS0854	An expression tree may not contain a call or invocation that uses optional arguments	CosmosDbServices.Test	C:\Projects\Omega-Partner-API\CosmosDbServices.Test\PartnerServiceTest_L0.cs	63	
 
-    // Assert
-    result.Should().BeEquivalentTo(expectedList);
-}
-
-
-[Fact]
-public async Task GetPartnerList_WhenExceptionThrown_WritesLogAndThrows()
-{
-    // Arrange
-    var mockLogger = new Mock<IPlasmaLogger>();
-    var mockRepo = new Mock<IPartnerCosmosRepository>();
-    var mockCache = new MemoryCache(new MemoryCacheOptions());
-    var mockSettings = Options.Create(new ServiceSettings());
-
-    var exception = new Exception("DB error");
-    mockRepo.Setup(r => r.GetList()).ThrowsAsync(exception);
-
-    var service = new PartnerService(mockRepo.Object, mockSettings, mockLogger.Object, mockCache);
-
-    // Act & Assert
-    var act = async () => await service.GetPartnerList();
-    await act.Should().ThrowAsync<Exception>().WithMessage("DB error");
-
-    mockLogger.Verify(x => x.WriteLog(
-        "PartnerService",
-        LogCodes.Error,
-        It.Is<string>(msg => msg.Contains("Error getting partners")),
-        It.Is<string>(msg => msg.Contains("DB error"))), Times.Once);
-}
+en la llamada a mockLogger.Verify
