@@ -1,8 +1,69 @@
-DeletePartner_CallsDeleteAndClearsCache
+using Ald.Omega.PlasmaLogger.Interfaces;
+using CosmosDbServices.Interfaces;
+using Infrastructure;
+using Microsoft.Azure.Cosmos;
+using Microsoft.Extensions.Options;
+using Omega.Business.Base.Enums;
+using RepositoryCosmosDB.Models;
+using RepositoryCosmosDB.OperationErrorRepository;
+using System;
+using System.Threading.Tasks;
 
-Severity	Code	Description	Project	File	Line	Suppression State
-Error (active)	CS1503	Argument 1: cannot convert from 'System.Threading.Tasks.Task' to 'System.Threading.Tasks.Task<bool>'	CosmosDbServices.Test	C:\Projects\Omega-Partner-API\OmegaPartnerAPI\CosmosDbServices.Test\PartnerServiceTest_L0.cs	144	
+namespace OmegaPartnerAPI.CosmosDbServices
+{
+	public class CloseOperationInfoService : ICloseOperationInfoService
+	{
+		private readonly IOperationErrorRepository _closeOperationInfoRepository;
+		private readonly ServiceSettings _serviceSettings;
+		private readonly IPlasmaLogger _logService;
 
+		public CloseOperationInfoService(IPlasmaLogger logService, IOperationErrorRepository closeOperationInfoRepository, IOptions<ServiceSettings> serviceSettings)
+		{
+			_closeOperationInfoRepository = closeOperationInfoRepository;
+			_serviceSettings = serviceSettings.Value;
+			_logService = logService;
+		}
 
-Severity	Code	Description	Project	File	Line	Suppression State
-Error (active)	CS0122	'PartnerService.ClearPartnerCodeCache(string)' is inaccessible due to its protection level	CosmosDbServices.Test	C:\Projects\Omega-Partner-API\OmegaPartnerAPI\CosmosDbServices.Test\PartnerServiceTest_L0.cs	411	
+		public async Task<OperationErrorDocument> GetCloseOperationInfoById(string id, string partitionKey)
+		{
+			try
+			{
+				var Operation = await _closeOperationInfoRepository.Get(id, partitionKey);
+
+				return Operation;
+			}
+			catch (CosmosException ex)
+			{
+				if (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+				{
+					return null;
+				}
+				else
+				{
+					_logService.WriteLog("GetCloseOperationInfoById", LogCodes.SubmitCampaignCloseOperationFeeds, errorDescription: $"Error Getting closing operation info by Id: {id}" + ex.Message, exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+					throw;
+				}
+			}
+			catch (Exception ex)
+			{
+				_logService.WriteLog("GetCloseOperationInfoById", Omega.Business.Base.Enums.LogCodes.Error, errorDescription: $"Error Getting closing operation info by Id: {id}" + ex.Message, exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+				throw;
+			}
+		}
+
+		public Omega.Business.PagedResult<OperationErrorDocument> GetCloseOperationInfoList(bool solved, int pageSize, int page, out int totalCount)
+		{
+			try
+			{
+				Omega.Business.PagedResult<OperationErrorDocument> paged = new Omega.Business.PagedResult<OperationErrorDocument>();
+				paged = _closeOperationInfoRepository.GetOperationErrorListByStatus(solved, page, pageSize, out totalCount);
+				return paged;
+			}
+			catch (Exception ex)
+			{
+				_logService.WriteLog("ListCloseOperationInfo", Omega.Business.Base.Enums.LogCodes.Error, errorDescription: "Error Getting all the closing operation info in Cosmos" + ex.Message, exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+				throw;
+			}
+		}
+	}
+}
