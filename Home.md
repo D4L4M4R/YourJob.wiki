@@ -17,3 +17,6 @@
             result.Should().BeFalse();
         }
 
+
+Message: 
+  System.ArgumentException : Invalid callback. Setup on method with parameters (IEnumerable<OrderDocument>, StringBuilder) cannot invoke callback with parameters (List<OrderDocument>, StringBuilder).
