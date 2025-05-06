@@ -1,33 +1,24 @@
-private BookingService GetSut()
+[Fact]
+public async Task PatchBooking_WhenUpdateBookingFails_LogsAndThrows()
 {
-    return new BookingService(
-        mockServiceSettings.Object,
-        mockPartnerSettings.Object,
-        mockLogger.Object,
-        mockMapper.Object,
-        mockOrdersRepository.Object,
-        mockCampaignRepository.Object,
-        mockOmegaServiceCommunicator.Object,
-        mockMasterDataService.Object,
-        mockPartnerService.Object
-    );
-}
+    // Arrange
+    var booking = new OrderDocument { Id = "1" };
+    var exception = new Exception("update failed");
 
+    mockOrdersRepository.Setup(r => r.UpdateAsync(booking)).ThrowsAsync(exception);
 
-private readonly Mock<IPlasmaLogger> mockLogger = new();
-private readonly Mock<IOrdersCosmosRepository> mockOrdersRepository = new();
-private readonly Mock<ICampaignCosmosRepository> mockCampaignRepository = new();
-private readonly Mock<IOmegaServiceCommunicator> mockOmegaServiceCommunicator = new();
-private readonly Mock<IMasterDataService> mockMasterDataService = new();
-private readonly Mock<IPartnerService> mockPartnerService = new();
-private readonly Mock<IMapper> mockMapper = new();
-private readonly Mock<IOptions<ServiceSettings>> mockServiceSettings = new();
-private readonly Mock<IOptions<PartnerSettings>> mockPartnerSettings = new();
+    var sut = GetSut();
 
+    // Act
+    Func<Task> act = async () => await sut.PatchBooking(booking);
 
+    // Assert
+    await act.Should().ThrowAsync<Exception>().WithMessage("update failed");
 
-public BookingServiceTest_L0()
-{
-    mockServiceSettings.Setup(x => x.Value).Returns(new ServiceSettings());
-    mockPartnerSettings.Setup(x => x.Value).Returns(new PartnerSettings());
+    mockLogger.Verify(x => x.WriteLog(
+        "PatchBooking",
+        LogCodes.Error,
+        It.Is<string>(msg => msg.Contains("Error updating order")),
+        It.Is<string>(msg => msg.Contains("update failed"))
+    ), Times.Once);
 }
