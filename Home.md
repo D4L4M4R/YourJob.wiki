@@ -1,69 +1,99 @@
-using Ald.Omega.PlasmaLogger.Interfaces;
-using CosmosDbServices.Interfaces;
-using Infrastructure;
-using Microsoft.Azure.Cosmos;
-using Microsoft.Extensions.Options;
-using Omega.Business.Base.Enums;
-using RepositoryCosmosDB.Models;
-using RepositoryCosmosDB.OperationErrorRepository;
-using System;
-using System.Threading.Tasks;
-
-namespace OmegaPartnerAPI.CosmosDbServices
+[Fact]
+public async Task GetCloseOperationInfoById_ReturnsOperation()
 {
-	public class CloseOperationInfoService : ICloseOperationInfoService
-	{
-		private readonly IOperationErrorRepository _closeOperationInfoRepository;
-		private readonly ServiceSettings _serviceSettings;
-		private readonly IPlasmaLogger _logService;
+    // Arrange
+    var mockLogger = new Mock<IPlasmaLogger>();
+    var mockRepo = new Mock<IOperationErrorRepository>();
+    var mockOptions = Options.Create(new ServiceSettings());
 
-		public CloseOperationInfoService(IPlasmaLogger logService, IOperationErrorRepository closeOperationInfoRepository, IOptions<ServiceSettings> serviceSettings)
-		{
-			_closeOperationInfoRepository = closeOperationInfoRepository;
-			_serviceSettings = serviceSettings.Value;
-			_logService = logService;
-		}
+    var expected = new OperationErrorDocument { Id = "op123" };
 
-		public async Task<OperationErrorDocument> GetCloseOperationInfoById(string id, string partitionKey)
-		{
-			try
-			{
-				var Operation = await _closeOperationInfoRepository.Get(id, partitionKey);
+    mockRepo.Setup(r => r.Get("op123", "partition"))
+            .ReturnsAsync(expected);
 
-				return Operation;
-			}
-			catch (CosmosException ex)
-			{
-				if (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
-				{
-					return null;
-				}
-				else
-				{
-					_logService.WriteLog("GetCloseOperationInfoById", LogCodes.SubmitCampaignCloseOperationFeeds, errorDescription: $"Error Getting closing operation info by Id: {id}" + ex.Message, exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-					throw;
-				}
-			}
-			catch (Exception ex)
-			{
-				_logService.WriteLog("GetCloseOperationInfoById", Omega.Business.Base.Enums.LogCodes.Error, errorDescription: $"Error Getting closing operation info by Id: {id}" + ex.Message, exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-				throw;
-			}
-		}
+    var sut = new CloseOperationInfoService(mockLogger.Object, mockRepo.Object, mockOptions);
 
-		public Omega.Business.PagedResult<OperationErrorDocument> GetCloseOperationInfoList(bool solved, int pageSize, int page, out int totalCount)
-		{
-			try
-			{
-				Omega.Business.PagedResult<OperationErrorDocument> paged = new Omega.Business.PagedResult<OperationErrorDocument>();
-				paged = _closeOperationInfoRepository.GetOperationErrorListByStatus(solved, page, pageSize, out totalCount);
-				return paged;
-			}
-			catch (Exception ex)
-			{
-				_logService.WriteLog("ListCloseOperationInfo", Omega.Business.Base.Enums.LogCodes.Error, errorDescription: "Error Getting all the closing operation info in Cosmos" + ex.Message, exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-				throw;
-			}
-		}
-	}
+    // Act
+    var result = await sut.GetCloseOperationInfoById("op123", "partition");
+
+    // Assert
+    result.Should().Be(expected);
+}
+
+[Fact]
+public async Task GetCloseOperationInfoById_WhenNotFound_ReturnsNull()
+{
+    // Arrange
+    var mockLogger = new Mock<IPlasmaLogger>();
+    var mockRepo = new Mock<IOperationErrorRepository>();
+    var mockOptions = Options.Create(new ServiceSettings());
+
+    var notFoundException = new CosmosException("Not found", System.Net.HttpStatusCode.NotFound, 0, "", 0);
+
+    mockRepo.Setup(r => r.Get("op123", "partition"))
+            .ThrowsAsync(notFoundException);
+
+    var sut = new CloseOperationInfoService(mockLogger.Object, mockRepo.Object, mockOptions);
+
+    // Act
+    var result = await sut.GetCloseOperationInfoById("op123", "partition");
+
+    // Assert
+    result.Should().BeNull();
+}
+
+[Fact]
+public async Task GetCloseOperationInfoById_WhenCosmosExceptionNotNotFound_LogsAndThrows()
+{
+    // Arrange
+    var mockLogger = new Mock<IPlasmaLogger>();
+    var mockRepo = new Mock<IOperationErrorRepository>();
+    var mockOptions = Options.Create(new ServiceSettings());
+
+    var cosmosEx = new CosmosException("Internal error", System.Net.HttpStatusCode.InternalServerError, 0, "", 0);
+
+    mockRepo.Setup(r => r.Get("op123", "partition")).ThrowsAsync(cosmosEx);
+
+    var sut = new CloseOperationInfoService(mockLogger.Object, mockRepo.Object, mockOptions);
+
+    // Act
+    var act = async () => await sut.GetCloseOperationInfoById("op123", "partition");
+
+    // Assert
+    await act.Should().ThrowAsync<CosmosException>().WithMessage("Internal error");
+
+    mockLogger.Verify(x => x.WriteLog(
+        "GetCloseOperationInfoById",
+        LogCodes.SubmitCampaignCloseOperationFeeds,
+        It.Is<string>(msg => msg.Contains("Error Getting closing operation info by Id")),
+        It.Is<string>(msg => msg.Contains("Internal error"))
+    ), Times.Once);
+}
+
+[Fact]
+public async Task GetCloseOperationInfoById_WhenGeneralException_LogsAndThrows()
+{
+    // Arrange
+    var mockLogger = new Mock<IPlasmaLogger>();
+    var mockRepo = new Mock<IOperationErrorRepository>();
+    var mockOptions = Options.Create(new ServiceSettings());
+
+    var ex = new Exception("Unexpected error");
+
+    mockRepo.Setup(r => r.Get("op123", "partition")).ThrowsAsync(ex);
+
+    var sut = new CloseOperationInfoService(mockLogger.Object, mockRepo.Object, mockOptions);
+
+    // Act
+    var act = async () => await sut.GetCloseOperationInfoById("op123", "partition");
+
+    // Assert
+    await act.Should().ThrowAsync<Exception>().WithMessage("Unexpected error");
+
+    mockLogger.Verify(x => x.WriteLog(
+        "GetCloseOperationInfoById",
+        LogCodes.Error,
+        It.Is<string>(msg => msg.Contains("Error Getting closing operation info by Id")),
+        It.Is<string>(msg => msg.Contains("Unexpected error"))
+    ), Times.Once);
 }
