@@ -1,75 +1,56 @@
 [Fact]
-public void GetPartnerByCode_WhenInCache_ReturnsCachedValue()
+public void GetPartnersByCodes_ReturnsPartnerList()
 {
     // Arrange
     var mockLogger = new Mock<IPlasmaLogger>();
     var mockRepo = new Mock<IPartnerCosmosRepository>();
-    var mockCache = new MemoryCache(new MemoryCacheOptions());
+    var mockCache = new Mock<IMemoryCache>();
     var serviceSettings = Options.Create(new ServiceSettings());
 
-    var partner = new PartnerDocument { Code = "P001" };
-    var cacheKey = "_PartnerByCodeCache_P001";
-    mockCache.Set(cacheKey, partner);
+    var codes = new[] { "P001", "P002" };
+    var expectedPartners = new List<PartnerDocument>
+    {
+        new PartnerDocument { Code = "P001" },
+        new PartnerDocument { Code = "P002" }
+    };
 
-    var sut = new PartnerService(mockRepo.Object, serviceSettings, mockLogger.Object, mockCache);
+    mockRepo.Setup(x => x.GetPartnersByCodes(codes)).Returns(expectedPartners);
+
+    var sut = new PartnerService(mockRepo.Object, serviceSettings, mockLogger.Object, mockCache.Object);
 
     // Act
-    var result = sut.GetPartnerByCode("P001");
+    var result = sut.GetPartnersByCodes(codes);
 
     // Assert
-    result.Should().Be(partner);
+    result.Should().BeEquivalentTo(expectedPartners);
 }
 
 [Fact]
-public void GetPartnerByCode_WhenNotInCache_CallsRepositoryAndCachesResult()
+public void GetPartnersByCodes_WhenExceptionThrown_WritesLogAndThrows()
 {
     // Arrange
     var mockLogger = new Mock<IPlasmaLogger>();
     var mockRepo = new Mock<IPartnerCosmosRepository>();
-    var mockCache = new MemoryCache(new MemoryCacheOptions());
+    var mockCache = new Mock<IMemoryCache>();
     var serviceSettings = Options.Create(new ServiceSettings());
 
-    var partner = new PartnerDocument { Code = "P001" };
-    mockRepo.Setup(x => x.GetPartnersByCodes(It.IsAny<IEnumerable<string>>()))
-            .Returns(new[] { partner });
+    var codes = new[] { "P001", "P002" };
+    var exception = new Exception("Repository failure");
 
-    var sut = new PartnerService(mockRepo.Object, serviceSettings, mockLogger.Object, mockCache);
+    mockRepo.Setup(x => x.GetPartnersByCodes(codes)).Throws(exception);
 
-    // Act
-    var result = sut.GetPartnerByCode("P001");
-
-    // Assert
-    result.Should().BeEquivalentTo(partner);
-
-    // Verificar que el valor está en caché
-    mockCache.TryGetValue("_PartnerByCodeCache_P001", out var cachedValue).Should().BeTrue();
-}
-
-[Fact]
-public void GetPartnerByCode_WhenExceptionThrown_WritesLogAndThrows()
-{
-    // Arrange
-    var mockLogger = new Mock<IPlasmaLogger>();
-    var mockRepo = new Mock<IPartnerCosmosRepository>();
-    var mockCache = new MemoryCache(new MemoryCacheOptions());
-    var serviceSettings = Options.Create(new ServiceSettings());
-
-    var exception = new Exception("Lookup failed");
-    mockRepo.Setup(x => x.GetPartnersByCodes(It.IsAny<IEnumerable<string>>()))
-            .Throws(exception);
-
-    var sut = new PartnerService(mockRepo.Object, serviceSettings, mockLogger.Object, mockCache);
+    var sut = new PartnerService(mockRepo.Object, serviceSettings, mockLogger.Object, mockCache.Object);
 
     // Act
-    var act = () => sut.GetPartnerByCode("P001");
+    var act = () => sut.GetPartnersByCodes(codes);
 
     // Assert
-    act.Should().Throw<Exception>().WithMessage("Lookup failed");
+    act.Should().Throw<Exception>().WithMessage("Repository failure");
 
     mockLogger.Verify(x => x.WriteLog(
-        "GetPartnerByCode",
+        "PartnerService",
         LogCodes.Error,
-        It.Is<string>(msg => msg.Contains("Unexpected error")),
-        It.Is<string>(msg => msg.Contains("Lookup failed"))
+        It.Is<string>(msg => msg.Contains("Error getting partner by codes")),
+        It.Is<string>(msg => msg.Contains("Repository failure"))
     ), Times.Once);
 }
