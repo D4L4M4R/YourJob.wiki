@@ -1,22 +1,36 @@
-        [Fact]
-        public async Task ModifyBooking_WhenUpdateListReturnsError_ReturnsFalse()
-        {
-            // Arrange
-            var booking = new OrderDocument { Id = "1" };
+[Fact]
+public async Task CompleteBooking_SetsStatusAndProcessesSuccessfully()
+{
+    // Arrange
+    var booking = new OrderDocument { Id = "1" };
 
-            mockOrdersCosmosRepository.Setup(r => r.UpdateList(It.IsAny<List<OrderDocument>>(), It.IsAny<StringBuilder>()))
-                                      .Callback<List<OrderDocument>, StringBuilder>((_, sb) => sb.Append("error"))
-                                      .Returns(Task.FromResult(new List<OrderDocument>().AsEnumerable()));
+    mockOrdersRepository.Setup(r => r.UpdateAsync(booking)).Returns(Task.CompletedTask);
+    mockMapper.Setup(m => m.Map<PartnerOrderModel>(booking)).Returns(new PartnerOrderModel());
 
-            var sut = GetSut();
+    mockOmegaServiceCommunicator
+        .Setup(x => x.SendOrderPatchToOmegaAPI(It.IsAny<PartnerOrderModel>(), false, true))
+        .Returns(Task.CompletedTask);
 
-            // Act
-            var result = await sut.ModifyBooking(booking);
+    var sut = GetSut();
 
-            // Assert
-            result.Should().BeFalse();
-        }
+    // Act
+    var result = await sut.CompleteBooking(booking);
 
+    // Assert
+    result.Should().BeTrue();
+    booking.OrderStatus.Should().Be(OrderStatus.DeliveryDateConfirmed.Code);
+}
 
-Message: 
-  System.ArgumentException : Invalid callback. Setup on method with parameters (IEnumerable<OrderDocument>, StringBuilder) cannot invoke callback with parameters (List<OrderDocument>, StringBuilder).
+[Fact]
+public async Task CompleteBooking_WithNullBooking_ThrowsArgumentNullException()
+{
+    // Arrange
+    var sut = GetSut();
+
+    // Act
+    Func<Task> act = async () => await sut.CompleteBooking(null);
+
+    // Assert
+    await act.Should().ThrowAsync<ArgumentNullException>()
+        .WithParameterName("bookingCosmos");
+}
