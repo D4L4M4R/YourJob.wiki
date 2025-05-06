@@ -1,5 +1,5 @@
 [Fact]
-public void GetPartnersByCodes_ReturnsPartnerList()
+public void ClearPartnerCodeCache_RemovesFromCache()
 {
     // Arrange
     var mockLogger = new Mock<IPlasmaLogger>();
@@ -7,26 +7,20 @@ public void GetPartnersByCodes_ReturnsPartnerList()
     var mockCache = new Mock<IMemoryCache>();
     var serviceSettings = Options.Create(new ServiceSettings());
 
-    var codes = new[] { "P001", "P002" };
-    var expectedPartners = new List<PartnerDocument>
-    {
-        new PartnerDocument { Code = "P001" },
-        new PartnerDocument { Code = "P002" }
-    };
-
-    mockRepo.Setup(x => x.GetPartnersByCodes(codes)).Returns(expectedPartners);
+    var code = "P001";
+    var cacheKey = "_PartnerByCodeCache_P001";
 
     var sut = new PartnerService(mockRepo.Object, serviceSettings, mockLogger.Object, mockCache.Object);
 
     // Act
-    var result = sut.GetPartnersByCodes(codes);
+    sut.ClearPartnerCodeCache(code);
 
     // Assert
-    result.Should().BeEquivalentTo(expectedPartners);
+    mockCache.Verify(x => x.Remove(cacheKey), Times.Once);
 }
 
 [Fact]
-public void GetPartnersByCodes_WhenExceptionThrown_WritesLogAndThrows()
+public void ClearPartnerCodeCache_WhenCacheRemoveFails_WritesLogAndThrows()
 {
     // Arrange
     var mockLogger = new Mock<IPlasmaLogger>();
@@ -34,23 +28,44 @@ public void GetPartnersByCodes_WhenExceptionThrown_WritesLogAndThrows()
     var mockCache = new Mock<IMemoryCache>();
     var serviceSettings = Options.Create(new ServiceSettings());
 
-    var codes = new[] { "P001", "P002" };
-    var exception = new Exception("Repository failure");
+    var code = "P001";
+    var cacheKey = "_PartnerByCodeCache_P001";
 
-    mockRepo.Setup(x => x.GetPartnersByCodes(codes)).Throws(exception);
+    mockCache.Setup(x => x.Remove(cacheKey)).Throws(new Exception("Cache remove failed"));
 
     var sut = new PartnerService(mockRepo.Object, serviceSettings, mockLogger.Object, mockCache.Object);
 
     // Act
-    var act = () => sut.GetPartnersByCodes(codes);
+    var act = () => sut.ClearPartnerCodeCache(code);
 
     // Assert
-    act.Should().Throw<Exception>().WithMessage("Repository failure");
+    act.Should().Throw<Exception>().WithMessage("Cache remove failed");
 
     mockLogger.Verify(x => x.WriteLog(
-        "PartnerService",
+        "",
         LogCodes.Error,
-        It.Is<string>(msg => msg.Contains("Error getting partner by codes")),
-        It.Is<string>(msg => msg.Contains("Repository failure"))
+        It.Is<string>(msg => msg.Contains("Error at Clear Partner Code")),
+        It.Is<string>(msg => msg.Contains("Cache remove failed"))
     ), Times.Once);
+}
+
+[Theory]
+[InlineData(null)]
+[InlineData("")]
+public void ClearPartnerCodeCache_WithNullOrEmptyCode_ThrowsArgumentException(string code)
+{
+    // Arrange
+    var mockLogger = new Mock<IPlasmaLogger>();
+    var mockRepo = new Mock<IPartnerCosmosRepository>();
+    var mockCache = new Mock<IMemoryCache>();
+    var serviceSettings = Options.Create(new ServiceSettings());
+
+    var sut = new PartnerService(mockRepo.Object, serviceSettings, mockLogger.Object, mockCache.Object);
+
+    // Act
+    var act = () => sut.ClearPartnerCodeCache(code);
+
+    // Assert
+    act.Should().Throw<ArgumentException>()
+       .WithParameterName("code");
 }
