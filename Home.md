@@ -1,63 +1,54 @@
 [Fact]
-public async Task CreatePartnerIfNotExist_AssignsIdAndTenantAndCallsAddAsync()
+public async Task DeletePartner_CallsDeleteAndClearsCache()
 {
     // Arrange
     var mockLogger = new Mock<IPlasmaLogger>();
     var mockRepo = new Mock<IPartnerCosmosRepository>();
-    var mockCache = new MemoryCache(new MemoryCacheOptions());
+    var mockCache = new Mock<IMemoryCache>();
     var serviceSettings = Options.Create(new ServiceSettings());
 
-    var partner = new PartnerDocument
-    {
-        Code = "P001",
-        Tenant = null,
-        CountrySource = "ES"
-    };
+    var code = "P001";
+    var cacheKey = "_PartnerByCodeCache_" + code;
 
-    mockRepo.Setup(x => x.AddAsync(It.IsAny<PartnerDocument>()))
-            .ReturnsAsync((PartnerDocument p) => p);
+    mockRepo.Setup(x => x.DeleteAsync("123", code)).Returns(Task.CompletedTask);
+    mockCache.Setup(x => x.Remove(cacheKey));
 
-    var sut = new PartnerService(mockRepo.Object, serviceSettings, mockLogger.Object, mockCache);
+    var sut = new PartnerService(mockRepo.Object, serviceSettings, mockLogger.Object, mockCache.Object);
 
     // Act
-    var result = await sut.CreatePartnerIfNotExist(partner);
+    var result = await sut.DeletePartner("123", code);
 
     // Assert
-    result.Should().NotBeNull();
-    result.Id.Should().Be("P001");
-    result.Tenant.Should().Be("ES");
-
-    mockRepo.Verify(x => x.AddAsync(It.Is<PartnerDocument>(p =>
-        p.Id == "P001" && p.Tenant == "ES"
-    )), Times.Once);
+    result.Should().BeTrue();
+    mockRepo.Verify(x => x.DeleteAsync("123", code), Times.Once);
+    mockCache.Verify(x => x.Remove(cacheKey), Times.Once);
 }
 
 
 [Fact]
-public async Task CreatePartnerIfNotExist_WhenExceptionThrown_WritesLogAndThrows()
+public async Task DeletePartner_WhenExceptionThrown_WritesLogAndThrows()
 {
     // Arrange
     var mockLogger = new Mock<IPlasmaLogger>();
     var mockRepo = new Mock<IPartnerCosmosRepository>();
-    var mockCache = new MemoryCache(new MemoryCacheOptions());
+    var mockCache = new Mock<IMemoryCache>();
     var serviceSettings = Options.Create(new ServiceSettings());
 
-    var partner = new PartnerDocument { Code = "P001" };
+    var code = "P001";
+    var exception = new Exception("Delete failed");
 
-    var exception = new Exception("Insert failed");
-    mockRepo.Setup(x => x.AddAsync(It.IsAny<PartnerDocument>()))
-            .ThrowsAsync(exception);
+    mockRepo.Setup(x => x.DeleteAsync("123", code)).ThrowsAsync(exception);
 
-    var sut = new PartnerService(mockRepo.Object, serviceSettings, mockLogger.Object, mockCache);
+    var sut = new PartnerService(mockRepo.Object, serviceSettings, mockLogger.Object, mockCache.Object);
 
     // Act & Assert
-    var act = async () => await sut.CreatePartnerIfNotExist(partner);
-    await act.Should().ThrowAsync<Exception>().WithMessage("Insert failed");
+    var act = async () => await sut.DeletePartner("123", code);
+    await act.Should().ThrowAsync<Exception>().WithMessage("Delete failed");
 
     mockLogger.Verify(x => x.WriteLog(
         "PartnerService",
         LogCodes.Error,
-        It.Is<string>(msg => msg.Contains("Error adding partner")),
-        It.Is<string>(msg => msg.Contains("Insert failed"))
+        It.Is<string>(msg => msg.Contains("Error deleting partner")),
+        It.Is<string>(msg => msg.Contains("Delete failed"))
     ), Times.Once);
 }
