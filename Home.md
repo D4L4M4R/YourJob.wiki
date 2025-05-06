@@ -1,5 +1,5 @@
 [Fact]
-public async Task PatchBooking_WhenSendOrderPatchFailsWithArgumentException_LogsAndReturnsFalse()
+public async Task PatchBooking_WhenSendOrderPatchFailsWithGeneralException_LogsAndReturnsFalse()
 {
     // Arrange
     var booking = new OrderDocument { Id = "1" };
@@ -9,7 +9,7 @@ public async Task PatchBooking_WhenSendOrderPatchFailsWithArgumentException_Logs
 
     mockOmegaServiceCommunicator
         .Setup(x => x.SendOrderPatchToOmegaAPI(It.IsAny<PartnerOrderModel>(), true, false))
-        .ThrowsAsync(new ArgumentException("bad arg"));
+        .ThrowsAsync(new Exception("omega down"));
 
     var sut = GetSut();
 
@@ -22,7 +22,7 @@ public async Task PatchBooking_WhenSendOrderPatchFailsWithArgumentException_Logs
     mockLogger.Verify(x => x.WriteLog(
         "SendOrderPatchToOmegaAPI",
         LogCodes.Error,
-        It.Is<string>(msg => msg.Contains("Argument exception")),
-        It.Is<string>(msg => msg.Contains("bad arg"))
+        It.Is<string>(msg => msg.Contains("Error sending order")),
+        It.Is<string>(msg => msg.Contains("omega down"))
     ), Times.Once);
 }
