@@ -1,16 +1,16 @@
 [Fact]
-public void GetOrderByIdMarketplaceId_WhenCalled_ReturnsOrderDocument()
+public void GetOrderById_WhenOmegaIdIsTrue_CallsGetOrderByInternalIdCountrySource()
 {
     // Arrange
     var expectedOrder = OrderFactory.GetOrderDocument();
 
-    mockOrdersRepository.Setup(x => x.GetOrderByOrderMarketplaceId("order123", "marketplace1"))
+    mockOrdersRepository.Setup(x => x.GetOrderByInternalIdCountrySource("id123", "ES"))
                         .Returns(expectedOrder);
 
     var sut = GetSut();
 
     // Act
-    var result = sut.GetOrderByIdMarketplaceId("order123", "marketplace1");
+    var result = sut.GetOrderById(true, "id123", "ES");
 
     // Assert
     result.Should().Be(expectedOrder);
@@ -18,25 +18,44 @@ public void GetOrderByIdMarketplaceId_WhenCalled_ReturnsOrderDocument()
 
 
 [Fact]
-public void GetOrderByIdMarketplaceId_WhenThrowsException_LogsAndThrows()
+public void GetOrderById_WhenOmegaIdIsFalse_CallsGetOrderByPartnerIdCountrySource()
 {
     // Arrange
-    var ex = new Exception("error");
+    var expectedOrder = OrderFactory.GetOrderDocument();
 
-    mockOrdersRepository.Setup(x => x.GetOrderByOrderMarketplaceId(It.IsAny<string>(), It.IsAny<string>()))
+    mockOrdersRepository.Setup(x => x.GetOrderByPartnerIdCountrySource("id123", "ES"))
+                        .Returns(expectedOrder);
+
+    var sut = GetSut();
+
+    // Act
+    var result = sut.GetOrderById(false, "id123", "ES");
+
+    // Assert
+    result.Should().Be(expectedOrder);
+}
+
+[Fact]
+public void GetOrderById_WhenRepositoryThrowsException_LogsAndThrows()
+{
+    // Arrange
+    var ex = new Exception("db error");
+
+    mockOrdersRepository.Setup(x => x.GetOrderByInternalIdCountrySource(It.IsAny<string>(), It.IsAny<string>()))
                         .Throws(ex);
 
     var sut = GetSut();
 
     // Act
-    Action act = () => sut.GetOrderByIdMarketplaceId("order123", "marketplace1");
+    Action act = () => sut.GetOrderById(true, "id123", "ES");
 
     // Assert
     act.Should().Throw<Exception>();
+
     mockLogger.Verify(x => x.WriteLog(
-        "OrderService",
+        "GetOrderById",
         LogCodes.Error,
-        It.Is<string>(msg => msg.Contains("order123") && msg.Contains("marketplace1")),
+        It.Is<string>(msg => msg.Contains("OmegaID") && msg.Contains("id123") && msg.Contains("ES")),
         It.IsAny<string>(),
         It.IsAny<string>()), Times.Once);
 }
