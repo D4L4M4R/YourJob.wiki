@@ -1,24 +1,9 @@
-[Fact]
-public void GetMasterData_WhenThrowsGenericException_LogsAndRethrows()
-{
-    // Arrange
-    var ex = new Exception("generic error");
+Message: 
+Moq.MockException : 
+Expected invocation on the mock once, but was 0 times: x => x.WriteLog("",  ERROR:999. Error, It.Is<string>(msg => msg.Contains("Error getting master data")), It.Is<string>(msg => msg.Contains("origin")), It.IsAny<string>())
 
-    mockMasterDataService.Setup(x => x.ValidationBetweenTenants("origin", "destination"))
-                         .Throws(ex);
+Performed invocations:
 
-    var sut = GetSut();
+   Mock<IPlasmaLogger:1> (x):
 
-    // Act
-    Action act = () => sut.GetMasterData("origin", "destination");
-
-    // Assert
-    act.Should().Throw<Exception>();
-
-    mockLogger.Verify(x => x.WriteLog(
-        "",
-        LogCodes.Error,
-        It.Is<string>(msg => msg.Contains("Error getting master data")),
-        It.Is<string>(msg => msg.Contains("origin")),
-        It.IsAny<string>()), Times.Once);
-}
+      IPlasmaLogger.WriteLog("",  ERROR:999. Error, "", "Error getting master data with origin tenanat: origin and destination tennat: destination. ", "{"ClassName":"System.Exception","Message":"generic error","Data":null,"InnerException":null,"HelpURL":null,"StackTraceString":"   at Moq.Behaviors.ThrowException.Execute(Invocation invocation) in /_/src/Moq/Behaviors/ThrowException.cs:line 22\r\n   at Moq.MethodCall.ExecuteCore(Invocation invocation) in /_/src/Moq/MethodCall.cs:line 109\r\n   at Moq.Setup.Execute(Invocation invocation) in /_/src/Moq/Setup.cs:line 84\r\n   at Moq.FindAndExecuteMatchingSetup.Handle(Invocation invocation, Mock mock) in /_/src/Moq/Interception/InterceptionAspects.cs:line 95\r\n   at Moq.Mock.Moq.IInterceptor.Intercept(Invocation invocation) in /_/src/Moq/Interception/Mock.cs:line 17\r\n   at Moq.CastleProxyFactory.Interceptor.Intercept(IInvocation underlying) in /_/src/Moq/Interception/CastleProxyFactory.cs:line 107\r\n   at Castle.DynamicProxy.AbstractInvocation.Proceed()\r\n   at Castle.Proxies.IMasterDataServiceProxy.ValidationBetweenTenants(String tenantOrigin, String tenantDestination, String field)\r\n   at OmegaPartnerAPI.Application.Services.OrderService.GetMasterData(String originTenant, String destinationTenant) in C:\\Projects\\Omega-Partner-API\\OmegaPartnerAPI\\OmegaPartnerAPI.Application\\Services\\OrderService.cs:line 163","RemoteStackTraceString":null,"RemoteStackIndex":0,"ExceptionMethod":null,"HResult":-2146233088,"Source":"Moq","WatsonBuckets":null}")
