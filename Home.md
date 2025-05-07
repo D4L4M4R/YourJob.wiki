@@ -1,43 +1,19 @@
 [Fact]
-public async Task CreateOrder_WhenSyncIsFalse_CallsCreateOrderInternallyAndReturnsNull()
+public async Task CreateOrder_Booking_WhenCampaignIsNull_ThrowsOmegaValidationException()
 {
     // Arrange
-    var command = OrderFactory.GetValidOrderCommand("ALDFLEX");
-    var campaign = OrderFactory.GetCampaignOrder();
-    var partner = new PartnerDocument { Code = "partner1", Tenant = "tenant1" };
+    var command = OrderFactory.GetValidBookingCommand("ALDFLEX");
 
-    var order = OrderFactory.GetOrderDocument();
-    order.Sync = false;
+    mockCampaignRepository
+        .Setup(x => x.GetCampaignById(command.CampaignId, command.MarketplaceId, command.CountrySource))
+        .Returns((CampaignDocument)null);
 
-    mockCampaignRepository.Setup(x => x.GetCampaignById(command.CampaignId, command.MarketplaceId, command.CountrySource)).Returns(campaign);
-    mockValidatorOrder.Setup(x => x.Validate(command)).Returns(new ValidationResult());
-    mockPartnerService.Setup(x => x.GetPartnerByCode(command.MarketplaceId)).Returns(partner);
-    mockCommandMapper.Setup(x => x.ToOrderCommand(command, campaign.CountrySource)).Returns(order);
-
-    var service = new Mock<OrderService>(
-        mockServiceSettings.Object,
-        mockPartnerSettings.Object,
-        mockLogger.Object,
-        mockMapper.Object,
-        mockOrdersRepository.Object,
-        mockCampaignRepository.Object,
-        mockOmegaServiceCommunicator.Object,
-        mockMasterDataService.Object,
-        mockPartnerService.Object,
-        mockCommandMapper.Object,
-        mockValidator.Object,
-        mockValidatorOrder.Object,
-        mockMediator.Object)
-    {
-        CallBase = true
-    };
-
-    service.Setup(x => x.CreateOrderInternally(order)).Returns(order);
+    var sut = GetSut();
 
     // Act
-    var result = await service.Object.CreateOrder(command);
+    Func<Task> act = async () => await sut.CreateOrder(command);
 
     // Assert
-    result.Should().BeNull();
-    service.Verify(x => x.CreateOrderInternally(order), Times.Once);
+    await act.Should().ThrowAsync<OmegaValidationException>()
+        .WithMessage("*Campaign not found*");
 }
