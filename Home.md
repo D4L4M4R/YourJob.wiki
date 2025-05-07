@@ -1,45 +1,117 @@
-public class OrderServiceTest_L0
+using Ald.MasterDataServices;
+using Ald.Omega.PlasmaLogger.Interfaces;
+using AutoMapper;
+using CosmosDbServices.Interfaces;
+using FluentAssertions;
+using FluentValidation;
+using Infrastructure;
+using MediatR;
+using Microsoft.Extensions.Options;
+using Moq;
+using Omega.Business.Partner.Models.Order;
+using OmegaCommunicator;
+using OmegaPartnerAPI.Application.Commands;
+using OmegaPartnerAPI.Application.Mappers;
+using OmegaPartnerAPI.Application.Services;
+using OmegaPartnerAPI.Application.Test.Factory;
+using RepositoryCosmosDB.CampaignsRepository;
+using RepositoryCosmosDB.Models;
+using RepositoryCosmosDB.OrdersRepository;
+using System.Diagnostics.CodeAnalysis;
+
+namespace OmegaPartnerAPI.Application.Test
 {
-    private readonly Mock<IPlasmaLogger> mockLogger = new();
-    private readonly Mock<IMapper> mockMapper = new();
-    private readonly Mock<IOrdersCosmosRepository> mockOrdersRepository = new();
-    private readonly Mock<ICampaignCosmosRepository> mockCampaignRepository = new();
-    private readonly Mock<IOmegaServiceCommunicator> mockOmegaServiceCommunicator = new();
-    private readonly Mock<IMasterDataService> mockMasterDataService = new();
-    private readonly Mock<IPartnerService> mockPartnerService = new();
-    private readonly Mock<ICommandMapper> mockCommandMapper = new();
-    private readonly Mock<IValidator<BookingCreateCommand>> mockValidator = new();
-    private readonly Mock<IValidator<OrderCreateCommand>> mockValidatorOrder = new();
-    private readonly Mock<IMediator> mockMediator = new();
-
-    private readonly Mock<IOptions<ServiceSettings>> mockServiceSettings = new();
-    private readonly Mock<IOptions<PartnerSettings>> mockPartnerSettings = new();
-
-    public OrderServiceTest_L0()
+    [ExcludeFromCodeCoverage]
+    public class OrderServiceTest_L0
     {
-        mockServiceSettings.Setup(x => x.Value).Returns(new ServiceSettings());
-        mockPartnerSettings.Setup(x => x.Value).Returns(new PartnerSettings());
-    }
+        private readonly Mock<IPlasmaLogger> mockLogger = new();
+        private readonly Mock<IMapper> mockMapper = new();
+        private readonly Mock<IOrdersCosmosRepository> mockOrdersRepository = new();
+        private readonly Mock<ICampaignCosmosRepository> mockCampaignRepository = new();
+        private readonly Mock<IOmegaServiceCommunicator> mockOmegaServiceCommunicator = new();
+        private readonly Mock<IMasterDataService> mockMasterDataService = new();
+        private readonly Mock<IPartnerService> mockPartnerService = new();
+        private readonly Mock<ICommandMapper> mockCommandMapper = new();
+        private readonly Mock<IValidator<BookingCreateCommand>> mockValidator = new();
+        private readonly Mock<IValidator<OrderCreateCommand>> mockValidatorOrder = new();
+        private readonly Mock<IMediator> mockMediator = new();
 
-    private OrderService GetSut()
-    {
-        return new OrderService(
-            mockServiceSettings.Object,
-            mockPartnerSettings.Object,
-            mockLogger.Object,
-            mockMapper.Object,
-            mockOrdersRepository.Object,
-            mockCampaignRepository.Object,
-            mockOmegaServiceCommunicator.Object,
-            mockMasterDataService.Object,
-            mockPartnerService.Object,
-            mockCommandMapper.Object,
-            mockValidator.Object,
-            mockValidatorOrder.Object,
-            mockMediator.Object
-        );
+        private readonly Mock<IOptions<ServiceSettings>> mockServiceSettings = new();
+        private readonly Mock<IOptions<PartnerSettings>> mockPartnerSettings = new();
+
+        public OrderServiceTest_L0()
+        {
+            mockServiceSettings.Setup(x => x.Value).Returns(new ServiceSettings());
+            mockPartnerSettings.Setup(x => x.Value).Returns(new PartnerSettings());
+        }
+
+        [Fact]
+        public async Task CreateOrder_WithValidCommandAndSync_ProcessesOrder()
+        {
+            // Arrange
+            var command = OrderFactory.GetValidOrderCommand("ALDFLEX");
+
+            var campaign = OrderFactory.GetCampaignOrder();
+
+            var partner = new PartnerDocument
+            {
+                Code = "partner1",
+                Tenant = "tenant1"
+            };
+
+            var order = OrderFactory.GetOrderDocument();
+
+            mockCampaignRepository.Setup(x => x.GetCampaignById(command.CampaignId, command.MarketplaceId, "ES", command.CountrySource))
+                .Returns(campaign);
+
+            mockValidatorOrder.Setup(v => v.Validate(command))
+                .Returns(new FluentValidation.Results.ValidationResult());
+
+            mockPartnerService.Setup(p => p.GetPartnerByCode("code")).Returns(partner);
+
+            mockCommandMapper.Setup(m => m.ToOrderCommand(command, "ES")).Returns(order);
+
+            mockOmegaServiceCommunicator
+                .Setup(o => o.SendOrderPatchToOmegaAPI(It.IsAny<PartnerOrderModel>(), It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<string>()))
+                .Returns(Task.CompletedTask);
+
+            var sut = GetSut();
+
+            // Act
+            var result = await sut.CreateOrder(command);
+
+            // Assert
+            result.Should().NotBeNull();
+        }
+
+        private OrderService GetSut()
+        {
+            return new OrderService(
+                mockServiceSettings.Object,
+                mockPartnerSettings.Object,
+                mockLogger.Object,
+                mockMapper.Object,
+                mockOrdersRepository.Object,
+                mockCampaignRepository.Object,
+                mockOmegaServiceCommunicator.Object,
+                mockMasterDataService.Object,
+                mockPartnerService.Object,
+                mockCommandMapper.Object,
+                mockValidator.Object,
+                mockValidatorOrder.Object,
+                mockMediator.Object
+            );
+        }
     }
 }
+
+
+
+
+
+
+
+---------------------
 
 
 
