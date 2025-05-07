@@ -1,51 +1,100 @@
 [Fact]
-public void GetOrdersByLastUpdate_WhenCalled_ReturnsOrderList()
+public async Task ChangeMarketplaceId_WhenCalled_UpdatesSuccessfully()
 {
     // Arrange
-    var expectedOrders = new List<OrderDocument> 
-    { 
-        OrderFactory.GetOrderDocument(), 
-        OrderFactory.GetOrderDocument() 
-    };
-    DateTime aux = new DateTime(2025, 1, 1);
-    string countrySource = "ES";
+    string omegaId = "omega123";
+    string mkId = "newMkId";
 
-    mockOrdersRepository.Setup(x => x.GetOrdersByLastUpdate(aux, countrySource))
-                        .Returns(expectedOrders);
+    // Simula que la actualización se completa sin error.
+    mockOrdersRepository.Setup(x => x.UpdateOrderMarketplaceId(omegaId, mkId))
+                        .Returns(Task.CompletedTask);
 
     var sut = GetSut();
 
     // Act
-    var result = sut.GetOrdersByLastUpdate(aux, countrySource);
+    Func<Task> act = async () => await sut.ChangeMarketplaceId(omegaId, mkId);
 
     // Assert
-    result.Should().BeEquivalentTo(expectedOrders);
+    await act.Should().NotThrowAsync();
 }
 
-
 [Fact]
-public void GetOrdersByLastUpdate_WhenThrowsException_LogsAndThrows()
+public async Task ChangeMarketplaceId_WhenOrderNotFoundException_LogsAndThrows()
 {
     // Arrange
-    DateTime aux = new DateTime(2025, 1, 1);
-    string countrySource = "ES";
-    var ex = new Exception("db error");
+    string omegaId = "omega123";
+    string mkId = "newMkId";
+    var ex = new OrderNotFoundException("Order not found");
 
-    mockOrdersRepository.Setup(x => x.GetOrdersByLastUpdate(aux, countrySource))
-                        .Throws(ex);
+    mockOrdersRepository.Setup(x => x.UpdateOrderMarketplaceId(omegaId, mkId))
+                        .ThrowsAsync(ex);
 
     var sut = GetSut();
 
     // Act
-    Action act = () => sut.GetOrdersByLastUpdate(aux, countrySource);
+    Func<Task> act = async () => await sut.ChangeMarketplaceId(omegaId, mkId);
 
     // Assert
-    act.Should().Throw<Exception>().WithMessage("db error");
+    await act.Should().ThrowAsync<OrderNotFoundException>();
 
     mockLogger.Verify(x => x.WriteLog(
-        "OrderService",
+        "",
         LogCodes.Error,
-        It.Is<string>(msg => msg.Contains($"date {aux}") && msg.Contains(countrySource)),
         It.IsAny<string>(),
+        It.Is<string>(msg => msg.Contains("Order not found")),
+        It.IsAny<string>()), Times.Once);
+}
+
+[Fact]
+public async Task ChangeMarketplaceId_WhenExistingMarketplaceOrderIdException_LogsAndThrows()
+{
+    // Arrange
+    string omegaId = "omega123";
+    string mkId = "newMkId";
+    var ex = new ExistingMarketplaceOrderIdException("Marketplace order id already exists");
+
+    mockOrdersRepository.Setup(x => x.UpdateOrderMarketplaceId(omegaId, mkId))
+                        .ThrowsAsync(ex);
+
+    var sut = GetSut();
+
+    // Act
+    Func<Task> act = async () => await sut.ChangeMarketplaceId(omegaId, mkId);
+
+    // Assert
+    await act.Should().ThrowAsync<ExistingMarketplaceOrderIdException>();
+
+    mockLogger.Verify(x => x.WriteLog(
+        "",
+        LogCodes.Error,
+        It.IsAny<string>(),
+        It.Is<string>(msg => msg.Contains("Marketplace order id already exists")),
+        It.IsAny<string>()), Times.Once);
+}
+
+[Fact]
+public async Task ChangeMarketplaceId_WhenGenericException_LogsAndThrows()
+{
+    // Arrange
+    string omegaId = "omega123";
+    string mkId = "newMkId";
+    var ex = new Exception("generic error");
+
+    mockOrdersRepository.Setup(x => x.UpdateOrderMarketplaceId(omegaId, mkId))
+                        .ThrowsAsync(ex);
+
+    var sut = GetSut();
+
+    // Act
+    Func<Task> act = async () => await sut.ChangeMarketplaceId(omegaId, mkId);
+
+    // Assert
+    await act.Should().ThrowAsync<Exception>().WithMessage("generic error");
+
+    mockLogger.Verify(x => x.WriteLog(
+        "",
+        LogCodes.Error,
+        It.IsAny<string>(),
+        It.Is<string>(msg => msg.Contains("generic error")),
         It.IsAny<string>()), Times.Once);
 }
