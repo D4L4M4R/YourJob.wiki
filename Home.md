@@ -1,3 +1,48 @@
+public class OrderServiceTest_L0
+{
+    private readonly Mock<IPlasmaLogger> mockLogger = new();
+    private readonly Mock<IMapper> mockMapper = new();
+    private readonly Mock<IOrdersCosmosRepository> mockOrdersRepository = new();
+    private readonly Mock<ICampaignCosmosRepository> mockCampaignRepository = new();
+    private readonly Mock<IOmegaServiceCommunicator> mockOmegaServiceCommunicator = new();
+    private readonly Mock<IMasterDataService> mockMasterDataService = new();
+    private readonly Mock<IPartnerService> mockPartnerService = new();
+    private readonly Mock<ICommandMapper> mockCommandMapper = new();
+    private readonly Mock<IValidator<BookingCreateCommand>> mockValidator = new();
+    private readonly Mock<IValidator<OrderCreateCommand>> mockValidatorOrder = new();
+    private readonly Mock<IMediator> mockMediator = new();
+
+    private readonly Mock<IOptions<ServiceSettings>> mockServiceSettings = new();
+    private readonly Mock<IOptions<PartnerSettings>> mockPartnerSettings = new();
+
+    public OrderServiceTest_L0()
+    {
+        mockServiceSettings.Setup(x => x.Value).Returns(new ServiceSettings());
+        mockPartnerSettings.Setup(x => x.Value).Returns(new PartnerSettings());
+    }
+
+    private OrderService GetSut()
+    {
+        return new OrderService(
+            mockServiceSettings.Object,
+            mockPartnerSettings.Object,
+            mockLogger.Object,
+            mockMapper.Object,
+            mockOrdersRepository.Object,
+            mockCampaignRepository.Object,
+            mockOmegaServiceCommunicator.Object,
+            mockMasterDataService.Object,
+            mockPartnerService.Object,
+            mockCommandMapper.Object,
+            mockValidator.Object,
+            mockValidatorOrder.Object,
+            mockMediator.Object
+        );
+    }
+}
+
+
+
 
 
 
