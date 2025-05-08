@@ -1,76 +1,179 @@
-private (Dictionary<string, IEnumerable<RestrictionView>> CachedRestrictions, List<string> NotCachedMkIds) 
-    GetCachedMarketplaceRestrictions(List<string> mkIds, string owner)
+using Ald.Omega.Dispatcher.Domain.Enums;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using RepositorySQLServer;
+using RepositorySQLServer.Repositories;
+using System.Collections.Generic;
+using System.Linq;
+using static Infrastructure.InfrastructureConstants;
+using FluentAssertions;
+using Xunit;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading.Tasks;
+using Ald.Omega.Dispatcher.Domain;
+using Microsoft.Extensions.Caching.Memory;
+using Moq;
+
+namespace RepositorySQLServerTest
 {
-    var restrictions = new Dictionary<string, IEnumerable<RestrictionView>>();
-    var notCachedMks = new List<string>();
-    var mksDistinct = mkIds.Distinct();
-
-    foreach (var mkId in mksDistinct)
+    [Trait("Level", "L0")]
+    [ExcludeFromCodeCoverage]
+    public class MarketplaceDelegationRepositoryUnitTest_L1
     {
-        string cacheKey = $"MARKETPLACERESTRICTIONS_{mkId}_{owner}";
-        if (_memoryCache.TryGetValue(cacheKey, out KeyValuePair<string, IEnumerable<RestrictionView>> cacheEntry))
+        private IConfiguration MokConfiguration { get; set; }
+        private Mock<IMemoryCache> memoryCache { get; set; }
+        MarketplaceDelegationRepository marketplaceDelegationRepository {  get; set; }
+
+        public MarketplaceDelegationRepositoryUnitTest_L1()
         {
-            if (!string.IsNullOrEmpty(cacheEntry.Key))
-                restrictions[cacheEntry.Key] = cacheEntry.Value;
+            MokConfiguration = new ConfigurationBuilder().Build();
+            memoryCache = new Mock<IMemoryCache>();
+            marketplaceDelegationRepository = new MarketplaceDelegationRepository(MokConfiguration, memoryCache.Object);
         }
-        else
+
+        [Fact]
+        public void AddRestrictions_ToMarketplaceDelegation_ShouldReturnSameRestrictionsByQuery()
         {
-            notCachedMks.Add(mkId);
+            //Arrange
+            int carMarketplaceId = 55;
+            int marketplaceDelegationId = 1;
+            int countryDelegation = 1;
+            int campaignId = 123;
+
+            using var context = new SQLContext(CreateOptions());
+            context.Database.OpenConnection();
+            context.Database.EnsureCreated();
+
+            (new InitDatabaseObjectMother(context)).InitCampaignMockSpain(1, 1, CampaignStatus.Created.Description, CampaignMarketplaceStatus.Published.Description, campaignId: campaignId, countryDelegationId: countryDelegation, ownerId: 5, campaignGroupId: 99, campaignParentId: 105, marketplaceDelegationId: marketplaceDelegationId, carmarketplaceId: carMarketplaceId);
+
+          
+            context.MarketplaceDelegations.Should().HaveCountGreaterThan(0, "It should have MarketplaceDelegations");
+
+            var marketplace = context.MarketplaceDelegations.ToList().FirstOrDefault();
+
+			var restrictions = new List<Ald.Omega.Dispatcher.Domain.CarMarketplaceFieldTypeRestrictionData>
+			{
+				new(FieldTypeRestrictionEnum.MaximumCompatibleNumberSeats, true),
+				new(FieldTypeRestrictionEnum.NumberOfDoors, true),
+			};
+
+
+			marketplace.SetCarMarketplaceFieldTypeRestrictions(restrictions);
+
+            context.SaveChanges();
+
+            var marketplaceDelegation = marketplaceDelegationRepository.GetMarketplaceDelegationByIdQuery_WithContext(carMarketplaceId, marketplaceDelegationId, context);
+
+            marketplaceDelegation.Restrictions.Should().NotBeNull();
+            marketplaceDelegation.Restrictions.Should().HaveCount(restrictions.Count);
         }
-    }
 
-    return (restrictions, notCachedMks);
-}
-
-
-public Dictionary<string, IEnumerable<RestrictionView>> GetMarketplaceRestrictions_WithContext(List<string> mkIds, string owner, SQLContext _dbContext)
-{
-    var (cachedRestrictions, notCachedMks) = GetCachedMarketplaceRestrictions(mkIds, owner);
-
-    if (notCachedMks.Any())
-    {
-        List<string> encrypted = notCachedMks.Select(Encrypter.Encrypt).ToList();
-
-        var carMkRestrictions = _dbContext.CarMarketplaceFieldTypeRestriction
-           .Where(x => encrypted.Contains(x.MarketplaceDelegationSQL.MarketplaceId)
-               && x.MarketplaceDelegationSQL.CountryDelegation.Any(y => y.Owner.CountryCode == owner)
-               && x.Required)
-           .Select(p => new
-           {
-               p.FieldTypeRestriction.Code,
-               Name = p.FieldTypeRestriction.Description,
-               p.MarketplaceDelegationSQL.MarketplaceId,
-               p.CustomAttributes
-           })
-           .GroupBy(p => p.MarketplaceId)
-           .ToDictionary(
-               g => Encrypter.Decrytp(g.Key),
-               g => g.Select(i => new RestrictionView
-               {
-                   Code = i.Code,
-                   Name = i.Name,
-                   Required = true,
-                   CustomAttributes = i.CustomAttributes.Split(',').Select(x => x.Trim()).ToList()
-               })
-           );
-
-        foreach (var entry in carMkRestrictions)
+        [Fact]
+        public async Task AddRestrictions_ToMarketplaceDelegation_ShouldReturnSameRestrictionsById()
         {
-            string cacheKey = $"MARKETPLACERESTRICTIONS_{entry.Key}_{owner}";
-            var cacheValue = new KeyValuePair<string, IEnumerable<RestrictionView>>(entry.Key, entry.Value);
-            _memoryCache.Set(cacheKey, cacheValue, new MemoryCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromDays(1)));
+            //Arrange
+            int carMarketplaceId = 55;
+            int marketplaceDelegationId = 1;
+            int countryDelegation = 1;
+            int campaignId = 123;
 
-            cachedRestrictions[entry.Key] = entry.Value;
+            using var context = new SQLContext(CreateOptions());
+            context.Database.OpenConnection();
+            context.Database.EnsureCreated();
+
+            (new InitDatabaseObjectMother(context)).InitCampaignMockSpain(1, 1, CampaignStatus.Created.Description, CampaignMarketplaceStatus.Published.Description, campaignId: campaignId, countryDelegationId: countryDelegation, ownerId: 5, campaignGroupId: 99, campaignParentId: 105, marketplaceDelegationId: marketplaceDelegationId, carmarketplaceId: carMarketplaceId);
+
+            var restrictions = new List<Ald.Omega.Dispatcher.Domain.CarMarketplaceFieldTypeRestrictionData>
+            {
+                new(FieldTypeRestrictionEnum.MaximumCompatibleNumberSeats, true),
+                new(FieldTypeRestrictionEnum.NumberOfDoors, true),
+            };
+
+            context.MarketplaceDelegations.Should().HaveCountGreaterThan(0, "It should have MarketplaceDelegations");
+
+            var marketplace = context.MarketplaceDelegations.ToList().FirstOrDefault();
+
+            marketplace.SetCarMarketplaceFieldTypeRestrictions(restrictions);
+
+            context.SaveChanges();
+
+            var marketplaceDelegation = await marketplaceDelegationRepository.GetMarketplaceDelegationById_WithContext(carMarketplaceId, marketplaceDelegationId, context);
+
+            marketplaceDelegation.CarMarketplaceFieldTypeRestrictions.Should().NotBeNull();
+            marketplaceDelegation.CarMarketplaceFieldTypeRestrictions.Should().HaveCount(restrictions.Count);
         }
-    }
 
-    return cachedRestrictions;
-}
+		[Fact]
+		public async Task WithRestrictions_ModifyThem_ShouldHaveTheNewOnes()
+		{
+			//Arrange
+			int carMarketplaceId = 55;
+			int marketplaceDelegationId = 1;
+			int countryDelegation = 1;
+			int campaignId = 123;
 
-public Dictionary<string, IEnumerable<RestrictionView>> GetMarketplaceRestrictions(List<string> mkIds, string owner)
-{
-    using (var _dbContext = new SQLContext(connectionString))
-    {
-        return GetMarketplaceRestrictions_WithContext(mkIds, owner, _dbContext);
+			using var context = new SQLContext(CreateOptions());
+			context.Database.OpenConnection();
+			context.Database.EnsureCreated();
+
+			(new InitDatabaseObjectMother(context)).InitCampaignMockSpain(1, 1, CampaignStatus.Created.Description, CampaignMarketplaceStatus.Published.Description, campaignId: campaignId, countryDelegationId: countryDelegation, ownerId: 5, campaignGroupId: 99, campaignParentId: 105, marketplaceDelegationId: marketplaceDelegationId, carmarketplaceId: carMarketplaceId);
+
+
+			context.MarketplaceDelegations.Should().HaveCountGreaterThan(0, "It should have MarketplaceDelegations");
+
+			var marketplace = context.MarketplaceDelegations.ToList().FirstOrDefault();
+
+			var restrictions = new List<CarMarketplaceFieldTypeRestrictionData>
+			{
+				new(FieldTypeRestrictionEnum.MaximumCompatibleNumberSeats, false),
+				new(FieldTypeRestrictionEnum.NumberOfDoors, false),
+			};
+            await marketplaceDelegationRepository.UpdateMarketplaceDelegation_WithContext(carMarketplaceId, marketplaceDelegationId, new MarketplaceDelegationData(marketplace.Name, marketplace.ApiUrl, marketplace.MarketplaceId, marketplace.LogoUrl, marketplace.RecomendedBrowseNodes, restrictions), context);
+			
+			//act
+			context.SaveChanges();
+
+			var marketplaceDelegation = marketplaceDelegationRepository.GetMarketplaceDelegationByIdQuery_WithContext(carMarketplaceId, marketplaceDelegationId, context);
+			//assert
+			marketplaceDelegation.Restrictions.Should().NotBeNull();
+			marketplaceDelegation.Restrictions.Should().HaveCount(restrictions.Count);
+
+            //arrange
+			marketplace = context.MarketplaceDelegations.ToList().FirstOrDefault();
+			restrictions = new List<CarMarketplaceFieldTypeRestrictionData>
+			{
+				new(FieldTypeRestrictionEnum.MaximumCompatibleNumberSeats, true),
+				new(FieldTypeRestrictionEnum.NumberOfDoors, true),
+			};
+			await marketplaceDelegationRepository.UpdateMarketplaceDelegation_WithContext(carMarketplaceId, marketplaceDelegationId, new MarketplaceDelegationData(marketplace.Name, marketplace.ApiUrl, marketplace.MarketplaceId, marketplace.LogoUrl, marketplace.RecomendedBrowseNodes, restrictions), context);
+			//act
+			context.SaveChanges();
+
+			marketplaceDelegation = marketplaceDelegationRepository.GetMarketplaceDelegationByIdQuery_WithContext(carMarketplaceId, marketplaceDelegationId, context);
+			//assert
+			marketplaceDelegation.Restrictions.Should().NotBeNull();
+			marketplaceDelegation.Restrictions.Should().HaveCount(restrictions.Count);
+            marketplaceDelegation.Restrictions[0].Required.Should().BeTrue();
+			marketplaceDelegation.Restrictions[1].Required.Should().BeTrue();
+		}
+
+		private static DbContextOptions<SQLContext> CreateOptions()
+        {
+            SqliteConnection connection = CreateConnection();
+
+            var options = new DbContextOptionsBuilder<SQLContext>()
+                .UseSqlite(connection)
+                .Options;
+            return options;
+        }
+
+        private static SqliteConnection CreateConnection()
+        {
+            //Arrange
+            var connectionStringBuilder = new SqliteConnectionStringBuilder { DataSource = ":memory:" };
+            var connection = new SqliteConnection(connectionStringBuilder.ToString());
+            return connection;
+        }
     }
 }
