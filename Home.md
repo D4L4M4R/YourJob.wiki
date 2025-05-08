@@ -1,36 +1,25 @@
 [Fact]
-public void ParseOrder_WhenUseMappingIsFalse_SetsOwnerAndCountrySourceOnly()
+public void ParseOrder_WhenCustomerInfoIsNull_SetsOwnerAndCountrySource()
 {
     // Arrange
     var orderModel = new PartnerOrderModel
     {
-        CustomerInfo = new PartnerOrderModel.CustomerData
-        {
-            Occupation = "engineer",
-            StreetType = "AV",
-            Gender = "M",
-            Nationality = "ES"
-        }
+        CustomerInfo = null
     };
 
     var campaign = new CampaignDocument
     {
-        CountrySource = "FR",
-        CountrySourceParsed = "FR"
+        CountrySource = "IT",
+        CountrySourceParsed = "IT"
     };
 
     var sut = new TestableOrderServiceBase();
 
     // Act
-    var result = sut.InvokeParseOrder(orderModel, campaign, "tenant", useMapping: false);
+    var result = sut.InvokeParseOrder(orderModel, campaign, "tenant", useMapping: true);
 
     // Assert
-    result.Owner.Should().Be("FR");
-    result.CountrySource.Should().Be("FR");
-
-    // CustomerInfo debería permanecer sin cambios porque no se hace mapeo
-    result.CustomerInfo.StreetType.Should().Be("AV");
-    result.CustomerInfo.Occupation.Should().Be("engineer");
-    result.CustomerInfo.Gender.Should().Be("M");
-    result.CustomerInfo.Nationality.Should().Be("ES");
+    result.Owner.Should().Be("IT");
+    result.CountrySource.Should().Be("IT");
+    result.CustomerInfo.Should().BeNull(); // No se modifica ni inicializa CustomerInfo
 }
