@@ -1,52 +1,48 @@
-[Theory]
-[InlineData(null, "Ocupacion", "Gender", "Nationality", "CL", "Ocupacion", "Gender", "Nationality", "StreetType es null, debe tomar valor por defecto")]
-[InlineData("Street", null, "Gender", "Nationality", "Street", "Ocupacion", "Gender", "Nationality", "Occupation es null, debe capitalizarse")]
-[InlineData("Street", "Ocupacion", null, "Nationality", "Street", "Ocupacion", "Gender", "Nationality", "Gender es null, debe permanecer igual")]
-[InlineData("Street", "Ocupacion", "Gender", null, "Street", "Ocupacion", "Gender", "Nationality", "Nationality es null, debe permanecer igual")]
-[InlineData(null, null, null, null, "CL", "Ocupacion", "Gender", "Nationality", "Todos son null, se aplican defaults si aplica")]
-public void ParseOrder_WhenCustomerInfoHasNullFields_SetsExpectedValues(
-    string streetType, string occupation, string gender, string nationality,
-    string expectedStreetType, string expectedOccupation, string expectedGender, string expectedNationality,
-    string because)
+[Fact]
+public async Task ProcessOrderPartnerAsync_WhenSuccessful_ReturnsResponse()
 {
     // Arrange
-    var customer = new Omega.Business.Models.CustomerModel
-    {
-        StreetType = streetType,
-        Occupation = occupation,
-        Gender = gender,
-        Nationality = nationality
-    };
-
-    var order = new PartnerOrderModel { CustomerInfo = customer };
-
+    var order = new OrderDocument { MarketplaceOrderId = "OID", CountrySource = "ES" };
     var campaign = new CampaignDocument
     {
         CountrySource = "ES",
         CountrySourceParsed = "ES",
-        MarketplaceId = "MK1"
+        MarketplaceId = "MKP1"
     };
-
-    var masterData = new MappingDictionary("tenant", "ES", new List<MappingDictionary.MappingValue>())
+    var response = new PartnerOrderResponseModel { FinalStock = 10 };
+    var partnerOrder = new PartnerOrderModel
     {
-        { FieldType.o_streetType, "CL" },
-        { FieldType.o_occupation, "Ocupacion" },
-        { FieldType.o_gender, "Gender" },
-        { FieldType.o_nationality, "Nationality" }
+        CustomerInfo = new Omega.Business.Partner.Models.Customer.CustomerModel()
     };
 
-    _mockMasterDataService
-        .Setup(x => x.MapDataBetweenTenants(It.IsAny<string>(), It.IsAny<string>()))
-        .Returns(masterData);
+    var service = new Mock<TestableOrderServiceBase>(_serviceSettings.Object,
+        _partnerSettings,
+        _logService.Object,
+        _mapper.Object,
+        _ordersRepository.Object,
+        _campaignCosmosRepository.Object,
+        _omegaServiceCommunicator.Object,
+        _masterDataService.Object,
+        _partnerService.Object)
+    { CallBase = true };
 
-    var sut = GetTestableOrderServiceBase();
+    service.Setup(s => s.CreateOrderInternally(order)).Returns(order);
+
+    _mapper.Setup(m => m.Map<PartnerOrderModel>(order)).Returns(partnerOrder);
+
+    _omegaServiceCommunicator
+        .Setup(c => c.SendOrderToOmegaAPI(partnerOrder))
+        .ReturnsAsync(response);
+
+    _campaignCosmosRepository
+        .Setup(r => r.UpdateCampaignStock(campaign, 10))
+        .ReturnsAsync(new CampaignDocument());
 
     // Act
-    var result = sut.CallParseOrder(order, campaign, "tenant", useMapping: true);
+    var result = await service.Object.ProcessOrderPartnerAsync(order, campaign, "tenant");
 
     // Assert
-    result.CustomerInfo.StreetType.Should().Be(expectedStreetType, because);
-    result.CustomerInfo.Occupation.Should().Be(expectedOccupation, because);
-    result.CustomerInfo.Gender.Should().Be(expectedGender, because);
-    result.CustomerInfo.Nationality.Should().Be(expectedNationality, because);
+    result.Should().BeSameAs(response);
+    _omegaServiceCommunicator.Verify(c => c.SendOrderToOmegaAPI(partnerOrder), Times.Once);
+    _campaignCosmosRepository.Verify(r => r.UpdateCampaignStock(campaign, 10), Times.Once);
 }
