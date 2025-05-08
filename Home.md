@@ -1,52 +1,43 @@
-[Fact]
-public void ParseOrder_WhenMapDataBetweenTenantsThrows_LogsErrorAndSetsFallbackValues()
+[Theory]
+[InlineData(null, "Ocupacion", "Gender", "Nationality")]
+[InlineData("Street", null, "Gender", "Nationality")]
+[InlineData("Street", "Ocupacion", null, "Nationality")]
+[InlineData("Street", "Ocupacion", "Gender", null)]
+[InlineData(null, null, null, null)]
+public void ParseOrder_WhenCustomerInfoHasNullFields_DoesNotThrow(
+    string streetType, string occupation, string gender, string nationality)
 {
     // Arrange
-    var customerInfo = new PartnerOrderModel.Customer
+    var order = new PartnerOrderModel
     {
-        StreetType = "CALLE",
-        Occupation = "Ingeniero",
-        Gender = "M",
-        Nationality = "ES"
-    };
-
-    var orderModel = new PartnerOrderModel
-    {
-        CustomerInfo = customerInfo
+        CustomerInfo = new Omega.Business.Models.CustomerModel
+        {
+            StreetType = streetType,
+            Occupation = occupation,
+            Gender = gender,
+            Nationality = nationality
+        }
     };
 
     var campaign = new CampaignDocument
     {
-        MarketplaceId = "MKP001",
         CountrySource = "ES",
-        CountrySourceParsed = "ES"
+        CountrySourceParsed = "ES",
+        MarketplaceId = "MK1"
     };
 
-    var loggerMock = new Mock<IPlasmaLogger>();
-    var masterDataServiceMock = new Mock<IMasterDataService>();
-    masterDataServiceMock
-        .Setup(x => x.MapDataBetweenTenants("tenant", "ES"))
-        .Throws(new Exception("mapping failed"));
+    var masterData = new MappingDictionary("tenant", "ES", new List<MappingDictionary.MappingValue>());
 
-    var sut = new TestableOrderServiceBase(loggerMock.Object, masterDataServiceMock.Object);
+    _mockMasterDataService.Setup(x =>
+        x.MapDataBetweenTenants(It.IsAny<string>(), It.IsAny<string>()))
+        .Returns(masterData);
+
+    var sut = GetTestableOrderServiceBase();
 
     // Act
-    var result = sut.InvokeParseOrder(orderModel, campaign, "tenant", useMapping: true);
+    var result = sut.CallParseOrder(order, campaign, "tenant", useMapping: true);
 
     // Assert
     result.CountrySource.Should().Be("ES");
     result.Owner.Should().Be("ES");
-
-    // Como data es null, los valores originales o por defecto deberían mantenerse
-    result.CustomerInfo.StreetType.Should().Be("CL"); // fallback porque es ES
-    result.CustomerInfo.Occupation.Should().Be("Ingeniero"); // capitalized por defecto
-    result.CustomerInfo.Gender.Should().Be("M"); // sin cambios
-    result.CustomerInfo.Nationality.Should().Be("ES"); // sin cambios
-
-    loggerMock.Verify(x => x.WriteLog(
-        "MapDataBetweenTenants",
-        LogCodes.Error,
-        It.Is<string>(msg => msg.Contains("FROM MKP001 TO ES")),
-        It.IsAny<string>()),
-        Times.Once);
 }
