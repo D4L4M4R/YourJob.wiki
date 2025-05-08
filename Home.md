@@ -1,60 +1,76 @@
-Tengo esta función en C#:
-
-public Dictionary<string, IEnumerable<RestrictionView>> GetMarketplaceRestrictions(List<string> mkIds, string owner)
+private (Dictionary<string, IEnumerable<RestrictionView>> CachedRestrictions, List<string> NotCachedMkIds) 
+    GetCachedMarketplaceRestrictions(List<string> mkIds, string owner)
 {
     var restrictions = new Dictionary<string, IEnumerable<RestrictionView>>();
-    KeyValuePair<string, IEnumerable<RestrictionView>> cacheEntry;
-    var mksDistinct = mkIds.Distinct().ToList();
     var notCachedMks = new List<string>();
+    var mksDistinct = mkIds.Distinct();
+
     foreach (var mkId in mksDistinct)
     {
-        string MARKETPLACERESTRICTIONS = $"MARKETPLACERESTRICTIONS_{mkId}_{owner}";
-        if (!_memoryCache.TryGetValue(MARKETPLACERESTRICTIONS, out cacheEntry))
+        string cacheKey = $"MARKETPLACERESTRICTIONS_{mkId}_{owner}";
+        if (_memoryCache.TryGetValue(cacheKey, out KeyValuePair<string, IEnumerable<RestrictionView>> cacheEntry))
         {
-            notCachedMks.Add(mkId); 
+            if (!string.IsNullOrEmpty(cacheEntry.Key))
+                restrictions[cacheEntry.Key] = cacheEntry.Value;
         }
-        if(!string.IsNullOrEmpty(cacheEntry.Key))
-            restrictions.Add(cacheEntry.Key, cacheEntry.Value);
+        else
+        {
+            notCachedMks.Add(mkId);
+        }
     }
-    using (var _dbContext = new SQLContext(connectionString))
+
+    return (restrictions, notCachedMks);
+}
+
+
+public Dictionary<string, IEnumerable<RestrictionView>> GetMarketplaceRestrictions_WithContext(List<string> mkIds, string owner, SQLContext _dbContext)
+{
+    var (cachedRestrictions, notCachedMks) = GetCachedMarketplaceRestrictions(mkIds, owner);
+
+    if (notCachedMks.Any())
     {
-        List<string> encrypted = new List<string>();
-        notCachedMks.ToList().ForEach(p => encrypted.Add(Encrypter.Encrypt(p)));
+        List<string> encrypted = notCachedMks.Select(Encrypter.Encrypt).ToList();
+
         var carMkRestrictions = _dbContext.CarMarketplaceFieldTypeRestriction
            .Where(x => encrypted.Contains(x.MarketplaceDelegationSQL.MarketplaceId)
-           && x.MarketplaceDelegationSQL.CountryDelegation.Any(y => y.Owner.CountryCode == owner)
-           && x.Required)
+               && x.MarketplaceDelegationSQL.CountryDelegation.Any(y => y.Owner.CountryCode == owner)
+               && x.Required)
            .Select(p => new
            {
                p.FieldTypeRestriction.Code,
                Name = p.FieldTypeRestriction.Description,
                p.MarketplaceDelegationSQL.MarketplaceId,
                p.CustomAttributes
-           }).GroupBy(p => p.MarketplaceId).ToDictionary(g => Encrypter.Decrytp(g.Key), g => g.Select(i => new RestrictionView()
-           {
-               Code = i.Code,
-               Name = i.Name,
-               Required = true,
-               CustomAttributes = i.CustomAttributes.Split(',').Select(x=> x.Trim()).ToList(),
-           }));
+           })
+           .GroupBy(p => p.MarketplaceId)
+           .ToDictionary(
+               g => Encrypter.Decrytp(g.Key),
+               g => g.Select(i => new RestrictionView
+               {
+                   Code = i.Code,
+                   Name = i.Name,
+                   Required = true,
+                   CustomAttributes = i.CustomAttributes.Split(',').Select(x => x.Trim()).ToList()
+               })
+           );
 
-        foreach(var carMkRestriction in carMkRestrictions)
+        foreach (var entry in carMkRestrictions)
         {
-            cacheEntry = carMkRestriction;
-            var cacheEntryOptions = new MemoryCacheEntryOptions()
-                // Keep in cache for this time, reset time if accessed.
-                .SetAbsoluteExpiration(TimeSpan.FromDays(1));
-            // Save data in cache.
-            _memoryCache.Set($"MARKETPLACERESTRICTIONS_{carMkRestriction.Key}_{owner}", cacheEntry, cacheEntryOptions);
+            string cacheKey = $"MARKETPLACERESTRICTIONS_{entry.Key}_{owner}";
+            var cacheValue = new KeyValuePair<string, IEnumerable<RestrictionView>>(entry.Key, entry.Value);
+            _memoryCache.Set(cacheKey, cacheValue, new MemoryCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromDays(1)));
 
-            restrictions.Add(cacheEntry.Key, cacheEntry.Value);
+            cachedRestrictions[entry.Key] = entry.Value;
         }
-        
     }
-    return restrictions;
+
+    return cachedRestrictions;
 }
 
-		public Dictionary<string, IEnumerable<RestrictionView>> GetMarketplaceRestrictions_WithContext(List<string> mkIds, string owner, SQLContext _dbContext)
-        {
-
-        }
+public Dictionary<string, IEnumerable<RestrictionView>> GetMarketplaceRestrictions(List<string> mkIds, string owner)
+{
+    using (var _dbContext = new SQLContext(connectionString))
+    {
+        return GetMarketplaceRestrictions_WithContext(mkIds, owner, _dbContext);
+    }
+}
