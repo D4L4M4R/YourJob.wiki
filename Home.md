@@ -1,56 +1,8 @@
-public class TestableOrderServiceBase : OrderServiceBase
-{
-    private bool? _overrideExists;
-
-    public TestableOrderServiceBase(
-        IOptions<ServiceSettings> serviceSettings,
-        IOptions<PartnerSettings> partnerSettings,
-        IPlasmaLogger logService,
-        IMapper mapper,
-        IOrdersCosmosRepository ordersRepository,
-        ICampaignCosmosRepository campaignCosmosRepository,
-        IOmegaServiceCommunicator omegaServiceCommunicator,
-        IPartnerService partnerService,
-        IMasterDataService masterDataService)
-        : base(serviceSettings, partnerSettings, logService, mapper, ordersRepository, campaignCosmosRepository, omegaServiceCommunicator, partnerService, masterDataService)
-    {
-    }
-
-    public OrderDocument CallCreateOrderInternally(OrderDocument order)
-        => base.CreateOrderInternally(order);
-
-    public void OverrideCheckIfOrderExists(bool value)
-    {
-        _overrideExists = value;
-    }
-
-    protected override bool CheckIfOrderExists(OrderDocument orderModel)
-    {
-        // Solo si se ha sobreescrito explícitamente
-        return _overrideExists ?? base.CheckIfOrderExists(orderModel);
-    }
-}
+Severity	Code	Description	Project	File	Line	Suppression State
+Error (active)	CS0507	'TestableOrderServiceBase.CheckIfOrderExists(OrderDocument)': cannot change access modifiers when overriding 'protected internal' inherited member 'OrderServiceBase.CheckIfOrderExists(OrderDocument)'	OmegaPartnerAPI.IntegrationsTests	C:\Projects\Omega-Partner-API\OmegaPartnerAPI\OmegaPartnerAPI.IntegrationsTests\Services\OrderServiceBaseTests_L0.cs	482	
 
 
 
-[Fact]
-public void CreateOrderInternally_WhenOrderExists_ThrowsInvalidOperationException()
-{
-    // Arrange
-    var order = OrderFactory.GetOrderDocument();
-
-    var service = GetTestableOrderServiceBase();
-    service.OverrideCheckIfOrderExists(true);
-
-    // Act
-    Action act = () => service.CallCreateOrderInternally(order);
-
-    // Assert
-    act.Should().Throw<InvalidOperationException>()
-       .WithMessage($"*{order.MarketplaceOrderId}*");
-
-    _ordersRepository.Verify(x => x.AddAsync(It.IsAny<OrderDocument>()), Times.Never);
-}
 
 [Fact]
 public void CreateOrderInternally_WhenCosmosConflictException_LogsAndThrows()
