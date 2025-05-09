@@ -1,60 +1,71 @@
-[Fact]
-public async Task ProcessOrderPartnerAsync_WhenSuccess_ReturnsOrderResponse()
-{
-    // Arrange
-    var order = new OrderDocument
+public static IEnumerable<object[]> ExceptionScenarios => new List<object[]>
     {
-        MarketplaceOrderId = "ABC123",
-        CountrySource = "ES"
+        new object[] { new TaskCanceledException("timeout"), typeof(TaskCanceledException), true },
+        new object[] { new ArgumentException("invalid arg"), typeof(ArgumentException), true },
+        new object[] { new OmegaAPICommunicationException("omega error", 500), typeof(OmegaAPICommunicationException), true },
+        new object[] { new OmegaAPICommunicationException("omega conflict", (int)HttpStatusCode.Conflict), typeof(OmegaAPICommunicationException), false },
+        new object[] { new Exception("generic error"), typeof(Exception), true },
     };
 
-    var campaign = new CampaignDocument
+    [Theory]
+    [MemberData(nameof(ExceptionScenarios))]
+    public async Task ProcessOrderPartnerAsync_WhenExceptionThrown_LogsAndThrows(
+        Exception exceptionToThrow,
+        Type expectedExceptionType,
+        bool shouldDeleteOrder)
     {
-        CountrySource = "ES",
-        CountrySourceParsed = "ES",
-        MarketplaceId = "MKP1"
-    };
+        // Arrange
+        var mockLogger = new Mock<IPlasmaLogger>();
+        var mockMapper = new Mock<IMapper>();
+        var mockOrdersRepository = new Mock<IOrdersCosmosRepository>();
+        var mockCampaignRepository = new Mock<ICampaignCosmosRepository>();
+        var mockOmegaService = new Mock<IOmegaServiceCommunicator>();
+        var mockPartnerService = new Mock<IPartnerService>();
+        var mockMasterDataService = new Mock<IMasterDataService>();
+        var mockServiceSettings = new Mock<Microsoft.Extensions.Options.IOptions<ServiceSettings>>();
+        var mockPartnerSettings = new Mock<Microsoft.Extensions.Options.IOptions<PartnerSettings>>();
 
-    var partnerOrderModel = new PartnerOrderModel();
-    var response = new PartnerOrderResponseModel
-    {
-        FinalStock = 42
-    };
+        mockServiceSettings.Setup(x => x.Value).Returns(new ServiceSettings());
+        mockPartnerSettings.Setup(x => x.Value).Returns(new PartnerSettings());
 
-    _ordersRepository.Setup(r => r.GetOrdersByMarketplaceId(It.IsAny<List<string>>(), It.IsAny<string>()))
-                     .Returns(new List<OrderDocument>());
+        var order = new OrderDocument { MarketplaceOrderId = "123", CountrySource = "ES" };
+        var campaign = new CampaignDocument { CountrySourceParsed = "ES", CountrySource = "ES" };
+        var partnerTenant = "partnerTenant";
 
-    _mapper.Setup(m => m.Map<PartnerOrderModel>(order)).Returns(partnerOrderModel);
+        mockMapper.Setup(m => m.Map<PartnerOrderModel>(It.IsAny<OrderDocument>())).Returns(new PartnerOrderModel());
 
-    _omegaServiceCommunicator
-        .Setup(o => o.SendOrderToOmegaAPI(It.IsAny<PartnerOrderModel>()))
-        .ReturnsAsync(response);
+        mockOmegaService.Setup(s => s.SendOrderToOmegaAPI(It.IsAny<PartnerOrderModel>())).ThrowsAsync(exceptionToThrow);
 
-    _campaignCosmosRepository
-        .Setup(c => c.UpdateCampaignStock(campaign, response.FinalStock))
-        .Returns(Task.CompletedTask);
+        var sut = new TestableOrderServiceBase(
+            mockServiceSettings.Object,
+            mockPartnerSettings.Object,
+            mockLogger.Object,
+            mockMapper.Object,
+            mockOrdersRepository.Object,
+            mockCampaignRepository.Object,
+            mockOmegaService.Object,
+            mockPartnerService.Object,
+            mockMasterDataService.Object
+        );
 
-    _masterDataService.Setup(x => x.MapDataBetweenTenants("tenant1", "ES"))
-                      .Returns(new MappingDictionary("tenant1", "ES", new List<MappingDictionary.MappingValue>()));
+        // Act
+        Func<Task> act = async () => await sut.CallProcessOrderPartnerAsync(order, campaign, partnerTenant);
 
-    var sut = new TestableOrderServiceBase(
-        _serviceSettings.Object,
-        _partnerSettings,
-        _logService.Object,
-        _mapper.Object,
-        _ordersRepository.Object,
-        _campaignCosmosRepository.Object,
-        _omegaServiceCommunicator.Object,
-        _partnerService.Object,
-        _masterDataService.Object
-    );
+        // Assert
+        await act.Should().ThrowAsync(expectedExceptionType);
 
-    // Act
-    var result = await sut.CallProcessOrderPartnerAsync(order, campaign, "tenant1");
+        if (shouldDeleteOrder)
+        {
+            mockOrdersRepository.Verify(x => x.DeleteAsync(order.Id, order.CountrySource), Times.Once);
+        }
+        else
+        {
+            mockOrdersRepository.Verify(x => x.DeleteAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
 
-    // Assert
-    result.Should().Be(response);
-
-    _omegaServiceCommunicator.Verify(x => x.SendOrderToOmegaAPI(It.IsAny<PartnerOrderModel>()), Times.Once);
-    _campaignCosmosRepository.Verify(x => x.UpdateCampaignStock(campaign, response.FinalStock), Times.Once);
-}
+        mockLogger.Verify(x => x.WriteLog(
+            "CreateOrder",
+            LogCodes.Error,
+            It.Is<string>(msg => msg.Contains(exceptionToThrow.Message)),
+            It.IsAny<string>()), Times.AtLeastOnce);
+    }
