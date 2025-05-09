@@ -1,55 +1,88 @@
-protected async Task DeleteOrder(OrderDocument orderCosmos)
-{
-    try
-    {
-        await _ordersRepository.DeleteAsync(orderCosmos.Id, orderCosmos.CountrySource);
-    }
-    catch (Exception ex)
-    {
-        _logService.WriteLog("CreateOrder", Omega.Business.Base.Enums.LogCodes.Error,
-            errorDescription: $"Order Id '{orderCosmos.MarketplaceOrderId}' already exists: " + ex.Message,
-            exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-    }
-}
-
-
 [Fact]
-public async Task DeleteOrder_WhenNoException_DeletesOrder()
+public void CreateOrderInternally_WhenSuccess_ReturnsOrder()
 {
     // Arrange
     var order = OrderFactory.GetOrderDocument();
 
     var service = GetTestableOrderServiceBase();
+    service.OverrideCheckIfOrderExists(false);
+
+    _ordersRepository.Setup(x => x.AddAsync(order)).ReturnsAsync(order);
 
     // Act
-    await service.CallDeleteOrder(order);
+    var result = service.CallCreateOrderInternally(order);
 
     // Assert
-    _ordersRepository.Verify(x => x.DeleteAsync(order.Id, order.CountrySource), Times.Once);
-    _logService.VerifyNoOtherCalls();
+    result.Should().Be(order);
+    _ordersRepository.Verify(x => x.AddAsync(order), Times.Once);
 }
 
 
 [Fact]
-public async Task DeleteOrder_WhenExceptionThrown_LogsErrorButDoesNotThrow()
+public void CreateOrderInternally_WhenOrderExists_ThrowsInvalidOperationException()
 {
     // Arrange
     var order = OrderFactory.GetOrderDocument();
 
-    _ordersRepository.Setup(x => x.DeleteAsync(order.Id, order.CountrySource))
-        .Throws(new Exception("Delete failed"));
-
     var service = GetTestableOrderServiceBase();
+    service.OverrideCheckIfOrderExists(true);
 
     // Act
-    var act = async () => await service.CallDeleteOrder(order);
+    Action act = () => service.CallCreateOrderInternally(order);
 
     // Assert
-    await act.Should().NotThrowAsync();
+    act.Should().Throw<InvalidOperationException>()
+       .WithMessage($"*{order.MarketplaceOrderId}*");
+
+    _ordersRepository.Verify(x => x.AddAsync(It.IsAny<OrderDocument>()), Times.Never);
+}
+
+[Fact]
+public void CreateOrderInternally_WhenCosmosConflictException_LogsAndThrows()
+{
+    // Arrange
+    var order = OrderFactory.GetOrderDocument();
+    var ex = new CosmosException("conflict", HttpStatusCode.Conflict, 0, "", 0);
+
+    var service = GetTestableOrderServiceBase();
+    service.OverrideCheckIfOrderExists(false);
+
+    _ordersRepository.Setup(x => x.AddAsync(order)).Throws(ex);
+
+    // Act
+    Action act = () => service.CallCreateOrderInternally(order);
+
+    // Assert
+    act.Should().Throw<CosmosException>().Where(e => e.StatusCode == HttpStatusCode.Conflict);
+
+    _logService.Verify(x => x.WriteLog(
+        "CreateOrder",
+        LogCodes.OrdersReceived,
+        It.Is<string>(msg => msg.Contains(order.MarketplaceOrderId)),
+        It.Is<string>(msg => msg.Contains("conflict"))));
+}
+
+[Fact]
+public void CreateOrderInternally_WhenException_LogsAndThrows()
+{
+    // Arrange
+    var order = OrderFactory.GetOrderDocument();
+    var ex = new Exception("generic error");
+
+    var service = GetTestableOrderServiceBase();
+    service.OverrideCheckIfOrderExists(false);
+
+    _ordersRepository.Setup(x => x.AddAsync(order)).Throws(ex);
+
+    // Act
+    Action act = () => service.CallCreateOrderInternally(order);
+
+    // Assert
+    act.Should().Throw<Exception>().WithMessage("generic error");
 
     _logService.Verify(x => x.WriteLog(
         "CreateOrder",
         LogCodes.Error,
-        It.Is<string>(msg => msg.Contains("already exists") && msg.Contains(order.MarketplaceOrderId)),
-        It.Is<string>(msg => msg.Contains("Delete failed"))), Times.Once);
+        It.Is<string>(msg => msg.Contains("Error storing the order")),
+        It.Is<string>(msg => msg.Contains("generic error"))));
 }
