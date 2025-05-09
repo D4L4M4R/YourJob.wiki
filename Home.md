@@ -1,21 +1,36 @@
-[Fact]
-public void CreateOrderInternally_WhenSuccess_ReturnsOrder()
+public class TestableOrderServiceBase : OrderServiceBase
 {
-    // Arrange
-    var order = OrderFactory.GetOrderDocument();
+    private bool? _overrideExists;
 
-    var service = GetTestableOrderServiceBase();
-    service.OverrideCheckIfOrderExists(false);
+    public TestableOrderServiceBase(
+        IOptions<ServiceSettings> serviceSettings,
+        IOptions<PartnerSettings> partnerSettings,
+        IPlasmaLogger logService,
+        IMapper mapper,
+        IOrdersCosmosRepository ordersRepository,
+        ICampaignCosmosRepository campaignCosmosRepository,
+        IOmegaServiceCommunicator omegaServiceCommunicator,
+        IPartnerService partnerService,
+        IMasterDataService masterDataService)
+        : base(serviceSettings, partnerSettings, logService, mapper, ordersRepository, campaignCosmosRepository, omegaServiceCommunicator, partnerService, masterDataService)
+    {
+    }
 
-    _ordersRepository.Setup(x => x.AddAsync(order)).ReturnsAsync(order);
+    public OrderDocument CallCreateOrderInternally(OrderDocument order)
+        => base.CreateOrderInternally(order);
 
-    // Act
-    var result = service.CallCreateOrderInternally(order);
+    public void OverrideCheckIfOrderExists(bool value)
+    {
+        _overrideExists = value;
+    }
 
-    // Assert
-    result.Should().Be(order);
-    _ordersRepository.Verify(x => x.AddAsync(order), Times.Once);
+    protected override bool CheckIfOrderExists(OrderDocument orderModel)
+    {
+        // Solo si se ha sobreescrito explícitamente
+        return _overrideExists ?? base.CheckIfOrderExists(orderModel);
+    }
 }
+
 
 
 [Fact]
