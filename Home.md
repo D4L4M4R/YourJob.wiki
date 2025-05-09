@@ -1,55 +1,54 @@
-Severity	Code	Description	Project	File	Line	Suppression State
-Error (active)	CS0507	'TestableOrderServiceBase.CheckIfOrderExists(OrderDocument)': cannot change access modifiers when overriding 'protected internal' inherited member 'OrderServiceBase.CheckIfOrderExists(OrderDocument)'	OmegaPartnerAPI.IntegrationsTests	C:\Projects\Omega-Partner-API\OmegaPartnerAPI\OmegaPartnerAPI.IntegrationsTests\Services\OrderServiceBaseTests_L0.cs	482	
-
+public Task CallUpdateCampaignStock(OrderDocument order, PartnerOrderResponseModel response, CampaignDocument campaign)
+{
+    return base.UpdateCampaignStock(order, response, campaign);
+}
 
 
 
 [Fact]
-public void CreateOrderInternally_WhenCosmosConflictException_LogsAndThrows()
+public async Task UpdateCampaignStock_WhenCampaignIsNull_LogsErrorAndReturns()
 {
     // Arrange
     var order = OrderFactory.GetOrderDocument();
-    var ex = new CosmosException("conflict", HttpStatusCode.Conflict, 0, "", 0);
-
+    var response = OrderFactory.GetPartnerOrderResponseModel();
     var service = GetTestableOrderServiceBase();
-    service.OverrideCheckIfOrderExists(false);
-
-    _ordersRepository.Setup(x => x.AddAsync(order)).Throws(ex);
 
     // Act
-    Action act = () => service.CallCreateOrderInternally(order);
+    await service.CallUpdateCampaignStock(order, response, null);
 
     // Assert
-    act.Should().Throw<CosmosException>().Where(e => e.StatusCode == HttpStatusCode.Conflict);
-
     _logService.Verify(x => x.WriteLog(
         "CreateOrder",
         LogCodes.OrdersReceived,
-        It.Is<string>(msg => msg.Contains(order.MarketplaceOrderId)),
-        It.Is<string>(msg => msg.Contains("conflict"))));
+        It.Is<string>(msg => msg.Contains("Error updating stock in campaign")),
+        It.Is<string>(msg => msg.Contains("No campaign to update stock")),
+        It.IsAny<string>()), Times.Once);
+
+    _campaignCosmosRepository.Verify(r => r.UpdateCampaignStock(It.IsAny<CampaignDocument>(), It.IsAny<int>()), Times.Never);
 }
 
+
 [Fact]
-public void CreateOrderInternally_WhenException_LogsAndThrows()
+public async Task UpdateCampaignStock_WhenExceptionThrown_LogsError()
 {
     // Arrange
     var order = OrderFactory.GetOrderDocument();
-    var ex = new Exception("generic error");
+    var response = OrderFactory.GetPartnerOrderResponseModel();
+    var campaign = OrderFactory.GetCampaignOrder();
+
+    _campaignCosmosRepository.Setup(r => r.UpdateCampaignStock(campaign, response.FinalStock))
+        .Throws(new Exception("update failed"));
 
     var service = GetTestableOrderServiceBase();
-    service.OverrideCheckIfOrderExists(false);
-
-    _ordersRepository.Setup(x => x.AddAsync(order)).Throws(ex);
 
     // Act
-    Action act = () => service.CallCreateOrderInternally(order);
+    await service.CallUpdateCampaignStock(order, response, campaign);
 
     // Assert
-    act.Should().Throw<Exception>().WithMessage("generic error");
-
     _logService.Verify(x => x.WriteLog(
         "CreateOrder",
         LogCodes.Error,
-        It.Is<string>(msg => msg.Contains("Error storing the order")),
-        It.Is<string>(msg => msg.Contains("generic error"))));
+        It.Is<string>(msg => msg.Contains("Error updating stock in campaign")),
+        It.Is<string>(msg => msg.Contains("update failed")),
+        It.IsAny<string>()), Times.Once);
 }
