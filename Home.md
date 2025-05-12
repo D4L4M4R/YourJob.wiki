@@ -1,14 +1,31 @@
-por qué, pese a mockear httpClientFactory, en el método DoAccess obtengo este error:
+[Fact]
+public void CurrentToken_ShouldReturnExistingToken_IfNotExpired()
+{
+    // Arrange
+    var mockOptions = new Mock<IOptions<ISSettings>>();
+    mockOptions.Setup(o => o.Value).Returns(new ISSettings
+    {
+        client_id = "client",
+        client_secret = "secret",
+        grant_type = "client_credentials",
+        scope = "scope",
+        uri = "http://localhost/token"
+    });
 
-System.NullReferenceException: 'Object reference not set to an instance of an object.'
-client was null.
+    var mockHttpClientFactory = new Mock<IHttpClientFactory>();
 
-En esta línea:
+    var handler = new AuthenticationDelegatingHandler(mockOptions.Object, mockHttpClientFactory.Object)
+    {
+        token = new Token
+        {
+            access_token = "token-123",
+            expire_time = DateTime.UtcNow.AddMinutes(10) // no expirado
+        }
+    };
 
-var client = httpClientFactory.CreateClient(InfrastructureConstants.OmegaSimplyClientGetToken);
+    // Act
+    var result = handler.CurrentToken();
 
-El problema es que cuando intenta hacer esto:
-
-var response = await client.SendAsync(request);
-
-client es null
+    // Assert
+    result.Should().Be("token-123");
+}
