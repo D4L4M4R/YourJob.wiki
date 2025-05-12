@@ -1,47 +1,14 @@
-[Fact]
-public void CurrentToken_ShouldRequestNewToken_WhenTokenIsNullOrExpired()
-{
-    // Arrange
-    var expectedToken = "new-access-token";
+por qué, pese a mockear httpClientFactory, en el método DoAccess obtengo este error:
 
-    var mockOptions = new Mock<IOptions<ISSettings>>();
-    mockOptions.Setup(o => o.Value).Returns(new ISSettings
-    {
-        client_id = "client",
-        client_secret = "secret",
-        grant_type = "client_credentials",
-        scope = "scope",
-        uri = "http://localhost/token"
-    });
+System.NullReferenceException: 'Object reference not set to an instance of an object.'
+client was null.
 
-    var fakeResponse = new HttpResponseMessage(System.Net.HttpStatusCode.OK)
-    {
-        Content = new StringContent($@"{{ ""access_token"": ""{expectedToken}"", ""expires_in"": ""3600"" }}")
-    };
+En esta línea:
 
-    var handlerMock = new Mock<HttpMessageHandler>();
-    handlerMock
-        .Protected()
-        .Setup<Task<HttpResponseMessage>>("SendAsync",
-            ItExpr.IsAny<HttpRequestMessage>(),
-            ItExpr.IsAny<CancellationToken>())
-        .ReturnsAsync(fakeResponse);
+var client = httpClientFactory.CreateClient(InfrastructureConstants.OmegaSimplyClientGetToken);
 
-    var httpClient = new HttpClient(handlerMock.Object);
+El problema es que cuando intenta hacer esto:
 
-    var httpClientFactory = new Mock<IHttpClientFactory>();
-    httpClientFactory
-        .Setup(f => f.CreateClient(It.IsAny<string>()))
-        .Returns(httpClient);
+var response = await client.SendAsync(request);
 
-    var handler = new AuthenticationDelegatingHandler(mockOptions.Object, httpClientFactory.Object)
-    {
-        token = null // fuerza que se ejecute DoAccess
-    };
-
-    // Act
-    var result = handler.CurrentToken();
-
-    // Assert
-    result.Should().Be(expectedToken);
-}
+client es null
