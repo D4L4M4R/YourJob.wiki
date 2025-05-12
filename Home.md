@@ -1,21 +1,17 @@
-[Fact]
-public async Task Invoke_WithOrderNotFoundException_ReturnsNotFound()
+using Microsoft.AspNetCore.Http;
+using System.IO;
+using System.Text;
+
+private HttpContext CreateHttpContext()
 {
-    // Arrange
-    var context = CreateHttpContext();
+    var context = new DefaultHttpContext();
+    context.Response.Body = new MemoryStream();
+    return context;
+}
 
-    var exception = new OrderNotFoundException("order not found");
-    var requestDelegate = new RequestDelegate(_ => throw exception);
-
-    var middleware = new ExceptionHandlerMiddleware(requestDelegate);
-
-    // Act
-    await middleware.Invoke(context, logService.Object);
-
-    // Assert
-    context.Response.StatusCode.Should().Be(StatusCodes.Status404NotFound);
-    var body = await ReadResponseBody(context);
-    body.Should().Be("order not found");
-
-    logService.Verify(x => x.WriteLog(It.IsAny<string>(), It.IsAny<Omega.Business.Base.Enums.LogCodes>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+private async Task<string> ReadResponseBody(HttpContext context)
+{
+    context.Response.Body.Seek(0, SeekOrigin.Begin);
+    using var reader = new StreamReader(context.Response.Body, Encoding.UTF8);
+    return await reader.ReadToEndAsync();
 }
