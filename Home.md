@@ -1,10 +1,10 @@
 [Fact]
-public async Task Invoke_WithOmegaAPICommunicationException_NotConflict_Returns500AndLogs()
+public async Task Invoke_WithTaskCanceledException_Returns500AndLogs()
 {
     // Arrange
     var context = CreateHttpContext();
 
-    var exception = new OmegaAPICommunicationException("omega error", 500);
+    var exception = new TaskCanceledException("timeout");
     var requestDelegate = new RequestDelegate(_ => throw exception);
 
     var middleware = new ExceptionHandlerMiddleware(requestDelegate);
@@ -15,11 +15,11 @@ public async Task Invoke_WithOmegaAPICommunicationException_NotConflict_Returns5
     // Assert
     context.Response.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
     var body = await ReadResponseBody(context);
-    body.Should().Be("omega error");
+    body.Should().Contain("communication problem");
 
     logService.Verify(x => x.WriteLog(
         "-",
         Omega.Business.Base.Enums.LogCodes.Error,
-        It.Is<string>(msg => msg.Contains("OmegaAPICommunicationException")),
+        It.Is<string>(msg => msg.Contains("TaskCanceledException")),
         It.IsAny<string>()), Times.Once);
 }
