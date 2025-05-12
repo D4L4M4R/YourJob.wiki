@@ -1,17 +1,25 @@
-using Microsoft.AspNetCore.Http;
-using System.IO;
-using System.Text;
-
-private HttpContext CreateHttpContext()
+[Fact]
+public async Task Invoke_WithOmegaAPICommunicationException_NotConflict_Returns500AndLogs()
 {
-    var context = new DefaultHttpContext();
-    context.Response.Body = new MemoryStream();
-    return context;
-}
+    // Arrange
+    var context = CreateHttpContext();
 
-private async Task<string> ReadResponseBody(HttpContext context)
-{
-    context.Response.Body.Seek(0, SeekOrigin.Begin);
-    using var reader = new StreamReader(context.Response.Body, Encoding.UTF8);
-    return await reader.ReadToEndAsync();
+    var exception = new OmegaAPICommunicationException("omega error", 500);
+    var requestDelegate = new RequestDelegate(_ => throw exception);
+
+    var middleware = new ExceptionHandlerMiddleware(requestDelegate);
+
+    // Act
+    await middleware.Invoke(context, logService.Object);
+
+    // Assert
+    context.Response.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
+    var body = await ReadResponseBody(context);
+    body.Should().Be("omega error");
+
+    logService.Verify(x => x.WriteLog(
+        "-",
+        Omega.Business.Base.Enums.LogCodes.Error,
+        It.Is<string>(msg => msg.Contains("OmegaAPICommunicationException")),
+        It.IsAny<string>()), Times.Once);
 }
