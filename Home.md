@@ -1,163 +1,132 @@
-Ahora tengo esta clase que tengo que cubrir con SonarQube:
-
-using Ald.Omega.PlasmaLogger.Interfaces;
-using Infrastructure;
-using Microsoft.Azure.Cosmos;
-using PartnerCommunicator.Abstractions.Exceptions;
-using PartnerCommunicator.Abstractions.Models;
-using RepositoryCosmosDB.Models;
-using RepositoryCosmosDB.SubmissionRepository;
-using System;
-using System.Collections.Generic;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace OmegaPartnerAPI.Services
+public class TestableThreadSubmission : ThreadSubmissionBase
 {
-	public abstract class ThreadSubmissionBase : FeedBase
-	{
-		protected readonly ISubmissionCosmosRepository _submissionCosmosRepository;
-		protected readonly IPlasmaLogger _logService;
-		public ThreadSubmissionBase(ISubmissionCosmosRepository submissionCosmosRepository, IPlasmaLogger logService)
-		{
-			this._submissionCosmosRepository = submissionCosmosRepository;
-			this._logService = logService;
-		}
+    public TestableThreadSubmission(ISubmissionCosmosRepository repo, IPlasmaLogger logger)
+        : base(repo, logger) { }
 
-		/// <summary>
-		/// Set the error message
-		/// Set correct false
-		/// Save in cosmos
-		/// </summary>
-		/// <param name="submission"></param>
-		/// <param name="errorMessage"></param>
-		/// <returns></returns>
-		protected async Task SaveSubmissionError(SubmissionDocument submission, string errorMessage)
-		{
-			submission.ErrorMessage = errorMessage;
-			submission.Correct = false;
-			await _submissionCosmosRepository.UpdateAsync(submission);
-		}
-		/// <summary>
-		/// Save submission with correct true to tell Omega List is ready
-		/// </summary
-		/// <param name="submission"></param>
-		/// <param name="errorMessage"></param>
-		/// <param name="process"></param>
-		/// <returns></returns>
-		protected async Task UpdateSubmissionForceCorrect(SubmissionDocument submission, string process)
-		{
-			submission.Correct = true;
-			try
-			{
-				await _submissionCosmosRepository.UpdateAsync(submission);
-			}
-			catch (CosmosException ex)
-			{
-				_logService.WriteLog("SaveStockSubmission", Omega.Business.Base.Enums.LogCodes.Error, errorDescription: $"Error storing submission {process} info: " + ex.StatusCode, exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-				throw;
-			}
-			catch (Exception ex)
-			{
-				_logService.WriteLog("SaveStockSubmission", Omega.Business.Base.Enums.LogCodes.Error, errorDescription: $"Error storing submission {process} info: " + ex.Message, exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-				throw;
-			}
-		}
-		protected List<Error> ProcessGenericError(string sku, string marketplaceId, StringBuilder errors, Exception ex, string process)
-		{
-			if (string.IsNullOrEmpty(sku))
-			{
-				_logService.WriteLog(process, Omega.Business.Base.Enums.LogCodes.Warning, errorDescription: $"Generic error - processing {process} - campaign sku is null to {marketplaceId} {ex.Message}", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-				errors.AppendLine($"Error sending campaign with sku null to {marketplaceId}");
-				return new List<PartnerCommunicator.Abstractions.Models.Error>()
-					{
-						new PartnerCommunicator.Abstractions.Models.Error()
-						{
-							Description = $"Generic error - processing campaign {process} - {sku} in {marketplaceId} {ex.Message}",
-							ErrorType = PartnerCommunicator.Abstractions.Models.Error.Type.Error
-						}
-					};
-			}
-			if (ex is ArgumentException && ex.Message.Contains("newStock can't be negative"))
-			{
-				_logService.WriteLog(process, Omega.Business.Base.Enums.LogCodes.StockControl, errorDescription: $"Generic error - processing {process} - campaign {sku} to {marketplaceId} {ex.Message}", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-			}
-			else
-			{
-				_logService.WriteLog(process, Omega.Business.Base.Enums.LogCodes.Warning, errorDescription: $"Generic error - processing {process} - campaign {sku} to {marketplaceId} {ex.Message}", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-			}
-			errors.AppendLine($"Error sending campaign {sku} to {marketplaceId}");
-			return new List<PartnerCommunicator.Abstractions.Models.Error>()
-					{
-						new PartnerCommunicator.Abstractions.Models.Error()
-						{
-							Description = $"Generic error - processing campaign {process} - {sku} in {marketplaceId} {ex.Message}",
-							ErrorType = PartnerCommunicator.Abstractions.Models.Error.Type.Error
-						}
-					};
-		}
-		protected List<Error> ProcessCommunicationError(string sku, string marketplaceId, CommunicationException ex, string process, StringBuilder errors)
-		{
-			switch (ex.HttpStatusCode)
-			{
-				case System.Net.HttpStatusCode.Conflict:
-					_logService.WriteLog(process, Omega.Business.Base.Enums.LogCodes.Warning, errorDescription: $"Communication Error CONFLICT - processing {process} campaign {sku} to {marketplaceId}", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-					break;
-				case System.Net.HttpStatusCode.BadGateway:
-					_logService.WriteLog(process, Omega.Business.Base.Enums.LogCodes.Warning, errorDescription: $"Communication Error BAD GATEWAY- processing {process} campaign {sku} to {marketplaceId}", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-					break;
-				default:
-					_logService.WriteLog(process, Omega.Business.Base.Enums.LogCodes.Warning, errorDescription: $"Communication Error - {ex.HttpStatusCode} processing {process} campaign {sku} to {marketplaceId}", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-					break;
-			}
-			errors.AppendLine($"Error sending campaign {sku} to {marketplaceId} in process {process}");
-			return new List<PartnerCommunicator.Abstractions.Models.Error>()
-					{
-						new PartnerCommunicator.Abstractions.Models.Error()
-						{
-							Description = $"Communication Error - processing {process} - {sku} in {marketplaceId} {ex.Message}",
-							ErrorType = PartnerCommunicator.Abstractions.Models.Error.Type.Error
-						}
-					};
-		}
-		protected List<Error> ProcessArgumentException(string sku, string marketplaceId, StringBuilder errors, ArgumentException ex, string process)
-		{
-			_logService.WriteLog(process, Omega.Business.Base.Enums.LogCodes.Error, errorDescription: "Error submit cancellation campaign feed. Wrong campaign data: " + ex.Message, exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-			errors.AppendLine($"Error sending campaign {sku} to {marketplaceId}");
-			return new List<PartnerCommunicator.Abstractions.Models.Error>()
-					{
-						new PartnerCommunicator.Abstractions.Models.Error()
-						{
-							Description = $"Argument exception - processing campaign {process} -  {sku} in {marketplaceId} {ex.Message}",
-							ErrorType = PartnerCommunicator.Abstractions.Models.Error.Type.Error
-						}
-					};
-		}
-
-	}
+    // Exponemos los métodos protected para probarlos
+    public Task CallSaveSubmissionError(SubmissionDocument doc, string message) => SaveSubmissionError(doc, message);
+    public Task CallUpdateSubmissionForceCorrect(SubmissionDocument doc, string process) => UpdateSubmissionForceCorrect(doc, process);
+    public List<Error> CallProcessGenericError(string sku, string mp, StringBuilder sb, Exception ex, string proc) => ProcessGenericError(sku, mp, sb, ex, proc);
+    public List<Error> CallProcessCommunicationError(string sku, string mp, CommunicationException ex, string proc, StringBuilder sb) => ProcessCommunicationError(sku, mp, ex, proc, sb);
+    public List<Error> CallProcessArgumentException(string sku, string mp, StringBuilder sb, ArgumentException ex, string proc) => ProcessArgumentException(sku, mp, sb, ex, proc);
 }
 
-Esta es mi clase de test:
 
-using Ald.Omega.PlasmaLogger.Interfaces;
-using RepositoryCosmosDB.SubmissionRepository;
-using System.Diagnostics.CodeAnalysis;
-using Moq;
-using Xunit;
 
-namespace OmegaPartnerAPI_Services.Test
+
+
+[Fact]
+public async Task SaveSubmissionError_SetsErrorAndCallsUpdate()
 {
-    [ExcludeFromCodeCoverage]
-    [Trait("Level", "L0")]
-    public class ThreadSubmissionBaseTest_L0
-    {
-		private readonly Mock<ISubmissionCosmosRepository> _submissionCosmosRepository;
-        private readonly Mock<IPlasmaLogger> _logService;
+	var doc = new SubmissionDocument();
+	var sut = new TestableThreadSubmission(_submissionCosmosRepository.Object, _logService.Object);
 
-        public ThreadSubmissionBaseTest_L0()
-        {
-			_logService = new Mock<IPlasmaLogger>();
-            _submissionCosmosRepository = new Mock<ISubmissionCosmosRepository>();
-        }
-    }
+	await sut.CallSaveSubmissionError(doc, "error msg");
+
+	doc.Correct.Should().BeFalse();
+	doc.ErrorMessage.Should().Be("error msg");
+	_submissionCosmosRepository.Verify(r => r.UpdateAsync(doc), Times.Once);
+}
+
+[Fact]
+public async Task UpdateSubmissionForceCorrect_CallsUpdate()
+{
+	var doc = new SubmissionDocument();
+	var sut = new TestableThreadSubmission(_submissionCosmosRepository.Object, _logService.Object);
+
+	await sut.CallUpdateSubmissionForceCorrect(doc, "test");
+
+	doc.Correct.Should().BeTrue();
+	_submissionCosmosRepository.Verify(r => r.UpdateAsync(doc), Times.Once);
+}
+
+[Theory]
+[InlineData(true)]
+[InlineData(false)]
+public async Task UpdateSubmissionForceCorrect_LogsAndThrowsOnError(bool isCosmos)
+{
+	var doc = new SubmissionDocument();
+	var ex = isCosmos ? new CosmosException("cosmos", System.Net.HttpStatusCode.InternalServerError, 0, "", 0) : new Exception("error");
+	_submissionCosmosRepository.Setup(r => r.UpdateAsync(doc)).ThrowsAsync(ex);
+
+	var sut = new TestableThreadSubmission(_submissionCosmosRepository.Object, _logService.Object);
+
+	var act = async () => await sut.CallUpdateSubmissionForceCorrect(doc, "proc");
+	await act.Should().ThrowAsync<Exception>();
+
+	_logService.Verify(x => x.WriteLog(
+		"SaveStockSubmission",
+		Omega.Business.Base.Enums.LogCodes.Error,
+		It.Is<string>(s => s.Contains("proc")),
+		It.IsAny<string>(),
+		It.IsAny<string>()), Times.Once);
+}
+
+[Fact]
+public void ProcessGenericError_WithNullSku_ReturnsExpectedErrorAndLogs()
+{
+	var sb = new StringBuilder();
+	var sut = new TestableThreadSubmission(_submissionCosmosRepository.Object, _logService.Object);
+	var ex = new Exception("gen");
+
+	var result = sut.CallProcessGenericError(null, "MK", sb, ex, "proc");
+
+	result.Should().ContainSingle();
+	sb.ToString().Should().Contain("sku null");
+	_logService.Verify(l => l.WriteLog("proc", Omega.Business.Base.Enums.LogCodes.Warning, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()));
+}
+
+[Fact]
+public void ProcessGenericError_WithNegativeStock_ReturnsExpectedErrorAndLogsStock()
+{
+	var sb = new StringBuilder();
+	var sut = new TestableThreadSubmission(_submissionCosmosRepository.Object, _logService.Object);
+	var ex = new ArgumentException("newStock can't be negative");
+
+	var result = sut.CallProcessGenericError("SKU", "MP", sb, ex, "proc");
+
+	result.Should().ContainSingle();
+	_logService.Verify(l => l.WriteLog("proc", Omega.Business.Base.Enums.LogCodes.StockControl, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()));
+}
+
+[Fact]
+public void ProcessGenericError_WithOtherException_ReturnsExpectedErrorAndLogsWarning()
+{
+	var sb = new StringBuilder();
+	var sut = new TestableThreadSubmission(_submissionCosmosRepository.Object, _logService.Object);
+	var ex = new Exception("other");
+
+	var result = sut.CallProcessGenericError("SKU", "MP", sb, ex, "proc");
+
+	result.Should().ContainSingle();
+	_logService.Verify(l => l.WriteLog("proc", Omega.Business.Base.Enums.LogCodes.Warning, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()));
+}
+
+[Theory]
+[InlineData(System.Net.HttpStatusCode.Conflict)]
+[InlineData(System.Net.HttpStatusCode.BadGateway)]
+[InlineData(System.Net.HttpStatusCode.InternalServerError)]
+public void ProcessCommunicationError_LogsCorrectly(HttpStatusCode code)
+{
+	var sb = new StringBuilder();
+	var sut = new TestableThreadSubmission(_submissionCosmosRepository.Object, _logService.Object);
+	var ex = new CommunicationException("fail", code);
+
+	var result = sut.CallProcessCommunicationError("SKU", "MP", ex, "proc", sb);
+
+	result.Should().ContainSingle();
+	_logService.Verify(l => l.WriteLog("proc", Omega.Business.Base.Enums.LogCodes.Warning, It.Is<string>(s => s.Contains(code.ToString())), It.IsAny<string>(), It.IsAny<string>()));
+}
+
+[Fact]
+public void ProcessArgumentException_LogsErrorAndReturnsExpected()
+{
+	var sb = new StringBuilder();
+	var sut = new TestableThreadSubmission(_submissionCosmosRepository.Object, _logService.Object);
+	var ex = new ArgumentException("bad data");
+
+	var result = sut.CallProcessArgumentException("SKU", "MP", sb, ex, "proc");
+
+	result.Should().ContainSingle();
+	_logService.Verify(l => l.WriteLog("proc", Omega.Business.Base.Enums.LogCodes.Error, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()));
 }
