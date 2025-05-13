@@ -1,75 +1,93 @@
 [Fact]
-public void ToOrderFromReturnInfo_OrderIsNull_ShouldReturnNull()
+public void MapBookingModelToCommand_BookingModelIsNull_ShouldReturnNull()
 {
 	// Arrange
-	OrderDocument order = null;
-	ReturnInfoModel returnInfo = new();
+	BookingModel bookingModel = null;
 
 	// Act
-	var result = _mapper.ToOrderFromReturnInfo(order, returnInfo);
+	var result = _mapper.MapBookingModelToCommand(bookingModel);
 
 	// Assert
 	Assert.Null(result);
 }
 
 [Fact]
-public void ToOrderFromReturnInfo_ReturnInfoModelIsNull_ShouldSetReturnInformationToNull()
+public void MapBookingModelToCommand_WithValidModel_ShouldMapAllPropertiesCorrectly()
 {
 	// Arrange
-	var order = new OrderDocument
-	{
-		ReturnInformation = new ReturnInfo()
-	};
-	ReturnInfoModel returnInfo = null;
-
-	// Act
-	var result = _mapper.ToOrderFromReturnInfo(order, returnInfo);
-
-	// Assert
-	Assert.NotNull(result);
-	Assert.Null(result.ReturnInformation);
-}
-
-[Fact]
-public void ToOrderFromReturnInfo_ValidReturnInfo_ShouldMapAllFieldsCorrectly()
-{
-	// Arrange
-	var returnInfoModel = new ReturnInfoModel
-	{
-		ReturnDate = DateTime.UtcNow.Date,
-		ReturnAddress = new FulfilmentAddressModel
+	var model = _fixture.Build<BookingModel>()
+		.With(b => b.FulfilmentAddress, new FulfilmentAddressModel
 		{
 			Address1 = "A1",
 			Address2 = "A2",
 			Address3 = "A3",
 			Address4 = "A4",
-			Phone = "123456789",
-			StateOrRegion = "Madrid",
-			BusinessName = "Empresa S.L.",
-			City = "Madrid",
-			FulfilmentType = FulfilmentType.Delivery,
-			LocationCode = "LC001",
-			PostCode = "28001"
-		}
-	};
-
-	var order = new OrderDocument();
+			BusinessName = "Biz",
+			City = "City",
+			PostCode = "12345",
+			StateOrRegion = "Region",
+			Phone = "555-123",
+			FulfilmentType = FulfilmentType.Collection,
+			LocationCode = "LOC123"
+		})
+		.With(b => b.CustomAttributes, new List<CustomAttributeModel>
+		{
+			new CustomAttributeModel { Key = "FulfilmentType", Value = "Collection" },
+			new CustomAttributeModel { Key = "AnotherKey", Value = "AnotherValue" }
+		})
+		.With(b => b.Price, 1500.00)
+		.Create();
 
 	// Act
-	var result = _mapper.ToOrderFromReturnInfo(order, returnInfoModel);
+	var result = _mapper.MapBookingModelToCommand(model);
 
 	// Assert
 	Assert.NotNull(result);
-	Assert.NotNull(result.ReturnInformation);
-	Assert.Equal("A1", result.ReturnInformation.ReturnAddress.Address1);
-	Assert.Equal("A2", result.ReturnInformation.ReturnAddress.Address2);
-	Assert.Equal("A3", result.ReturnInformation.ReturnAddress.Address3);
-	Assert.Equal("A4", result.ReturnInformation.ReturnAddress.Address4);
-	Assert.Equal("123456789", result.ReturnInformation.ReturnAddress.Phone);
-	Assert.Equal("Madrid", result.ReturnInformation.ReturnAddress.StateOrRegion);
-	Assert.Equal("Empresa S.L.", result.ReturnInformation.ReturnAddress.BusinessName);
-	Assert.Equal("Madrid", result.ReturnInformation.ReturnAddress.City);
-	Assert.Equal("28001", result.ReturnInformation.ReturnAddress.PostCode);
-	Assert.Equal(FulfilmentType.Delivery, result.ReturnInformation.ReturnAddress.FulfilmentType);
-	Assert.Equal("LC001", result.ReturnInformation.ReturnAddress.LocationCode);
+	Assert.Equal(model.AccountName, result.AccountName);
+	Assert.Equal(model.FulfilmentAddress.Address1, result.FulfilmentAddress.Address1);
+	Assert.Equal(model.Price, result.Price);
+	Assert.Equal(model.Currency, result.Currency);
+	Assert.Equal(model.Driver, result.Driver);
+	Assert.Equal(FulfilmentType.Collection, result.FulfilmentAddress.FulfilmentType);
+	Assert.Equal(model.CampaignId, result.CampaignId);
+	Assert.Equal(model.MarketplaceId, result.MarketplaceId);
+	Assert.Equal(model.MarketplaceOrderId, result.MarketplaceOrderId);
+	Assert.Equal("AnotherKey", result.BookingInfo.CustomAttributes.First().Key);
+	Assert.Equal("AnotherValue", result.BookingInfo.CustomAttributes.First().Value);
+}
+
+[Fact]
+public void MapBookingModelToCommand_WithNullFulfilmentAddress_ShouldSetCommandAddressToNull()
+{
+	// Arrange
+	var model = _fixture.Build<BookingModel>()
+		.With(b => b.FulfilmentAddress, null as FulfilmentAddressModel)
+		.Create();
+
+	// Act
+	var result = _mapper.MapBookingModelToCommand(model);
+
+	// Assert
+	Assert.NotNull(result);
+	Assert.Null(result.FulfilmentAddress);
+}
+
+[Fact]
+public void MapBookingModelToCommand_WithoutFulfilmentTypeInCustomAttributes_ShouldUseDefaultDelivery()
+{
+	// Arrange
+	var model = _fixture.Build<BookingModel>()
+		.With(b => b.FulfilmentAddress, new FulfilmentAddressModel())
+		.With(b => b.CustomAttributes, new List<CustomAttributeModel>
+		{
+			new CustomAttributeModel { Key = "OtherKey", Value = "OtherValue" }
+		})
+		.Create();
+
+	// Act
+	var result = _mapper.MapBookingModelToCommand(model);
+
+	// Assert
+	Assert.NotNull(result);
+	Assert.Equal(FulfilmentType.Delivery, result.FulfilmentAddress.FulfilmentType);
 }
