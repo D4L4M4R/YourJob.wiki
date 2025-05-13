@@ -96,4 +96,62 @@ namespace OmegaPartnerAPI.Automapper
 	}
 }
 
+Esta es la clase OrderModel:
+
+	public class OrderModel : OrderBase
+	{
+		/// <summary>
+		/// Pricing selected
+		/// </summary>
+		[JsonProperty("pricing")]
+		public PricingModel Pricing { get; set; }
+		/// <summary>
+		/// Customer information
+		/// </summary>
+		[JsonProperty("customerInfo")]
+		public CustomerInformationModel CustomerInfo { get; set; }
+		/// <summary>
+		/// List of custom attributes
+		/// </summary>
+		[JsonProperty("customAttributes")]
+		public List<CustomAttributeModel> CustomAttributes { get; set; }
+		/// <summary>
+		/// Reservation internal Id of this order
+		/// </summary>
+		[JsonProperty("reservationId")]
+		public int? ReservationId { get; set; }
+	}
+
+	public abstract class OrderBase
+	{
+		/// <summary>
+		/// Internal GUID. Omega produced internal ID to identify the order
+		/// </summary>
+		public string Id { get; set; }
+
+		/// <summary>
+		/// Id of the campaign in the country
+		/// </summary>
+		[JsonProperty("campaignId")]
+		public string CampaignId { get; set; }
+
+		/// <summary>
+		/// Country source / owner in CMS
+		/// </summary>
+		[JsonProperty("countrySource")]
+
+		public string CountrySource { get; set; }
+		/// <summary>
+		/// PartnerId
+		/// </summary>
+		[JsonProperty("marketplaceId")]
+		public string MarketplaceId { get; set; }
+
+		/// <summary>
+		/// Id of the order in the partner
+		/// </summary>
+		[JsonProperty("marketplaceOrderId")]
+		public string MarketplaceOrderId { get; set; }
+	}
+
 Se puede usar Autofixture en los test para facilitar la creación de los objetos?
