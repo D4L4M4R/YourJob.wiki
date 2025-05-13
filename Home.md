@@ -1,16 +1,12 @@
 [Fact]
-public void ToBooking_WithInvalidFees_SetsNulls()
+public void ToBooking_WithAnnualMileageUnitMiles_SetsMiles()
 {
     var order = _fixture.Build<OrderDocument>()
-        .With(o => o.CustomAttributes, new List<CustomAttribute>
-        {
-            new() { Key = "DeliveryFee", Value = "not-a-number" },
-            new() { Key = "RelocationFee", Value = "" }
-        })
+        .With(o => o.Pricing, new Pricing { AnnualMileageUnit = "Miles" })
+        .With(o => o.CustomAttributes, new List<CustomAttribute>())
         .Create();
 
     var result = _mapper.ToBooking(order);
 
-    Assert.Null(result.DeliveryFee);
-    Assert.Null(result.RelocationFee);
+    Assert.Equal(AnnualMileageUnit.Miles, result.AnnualMileageUnit);
 }
