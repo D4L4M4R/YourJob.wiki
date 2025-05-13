@@ -1,1 +1,1 @@
-git fetch -p; git branch -vv | Select-String '\[origin/.*: gone\]' | ForEach-Object { ($_ -replace '^\*?\s+', '') -replace '\s+.*', '' }
+git fetch -p; git branch -vv | Select-String '\[origin/.*: gone\]' | ForEach-Object { ($_ -replace '^\*?\s+', '') -replace '\s+.*', '' } | % { git branch -d $_ }
