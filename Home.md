@@ -1,1 +1,1 @@
-git fetch -p && git branch -vv | grep ': gone]' | awk '{print $1}' | xargs -r git branch -d
+git fetch -p; git branch -vv | Select-String 'gone]' | ForEach-Object { ($_ -split ' ')[0] }
