@@ -1,62 +1,99 @@
-[Theory]
-[InlineData("ProcessGenericException")]
-[InlineData("ProcessCommunicationException")]
-[InlineData("ProcessCloseOperationException")]
-[InlineData("SaveCloseErrorToCosmos")]
-public async Task InternalMethods_ShouldExecuteCorrectly(string methodName)
+Ahora toca esta clase que necesito cubrir para SonarQube:
+
+using Infrastructure;
+using Omega.Business.Base.Enums;
+using OmegaPartnerAPI.Application.Commands;
+using OmegaPartnerAPI.Models;
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+
+[assembly: InternalsVisibleTo("OmegaPartnerAPI.IntegrationsTests")]
+namespace OmegaPartnerAPI.Automapper
 {
-    // Arrange
-    var order = OrderFactory.GetOrderModificationPartners().First();
-    var communicationException = new CommunicationException("comm error", System.Net.HttpStatusCode.BadGateway);
-    var genericException = new Exception("generic error");
-    var closeOpException = new CloseOperationException("close op error")
-    {
-        PartnerCode = "LDA",
-        OperationObject = new { Dummy = "data" },
-        Response = "Some response"
-    };
+	internal class OrderMapper : IOrderMapper
+	{
+		/// <summary>
+		/// Map order model to OrderCreateCommand
+		/// </summary>
+		/// <param name="orderModel"></param>
+		/// <returns></returns>
+		public OrderCreateCommand MapOrderModelToCommand(OrderModel orderModel)
+		{
+			if (orderModel == null)
+			{
+				return null;
+			}
 
-    var submitFeedsOrderService = new SubmitFeedsOrderService(
-        _ordersCosmosRepository.Object,
-        _campaignCosmosRepository.Object,
-        _serviceSettings,
-        _submissionCosmosRepository.Object,
-        _logService.Object,
-        _partnerGlobalSettings,
-        _closeOperationInfoRepository.Object,
-        _httpClientFactory.Object,
-        _partnerService.Object,
-        _omegaServiceCommunicator.Object
-    );
 
-    switch (methodName)
-    {
-        case "ProcessGenericException":
-            var resultGeneric = submitFeedsOrderService.ProcessGenericException(order, genericException, "TestProcess");
-            resultGeneric.Should().ContainSingle(e => e.Description.Contains("Generic Error"));
-            break;
+			PricingCommand pricingCommand = new PricingCommand(pricingId: orderModel?.Pricing?.PricingId,
+															   yearKms: orderModel?.Pricing?.YearKms,
+															   termInMonths: orderModel?.Pricing?.TermInMonths,
+															   monthFee: orderModel?.Pricing?.MonthFee,
+															   price: orderModel?.Pricing?.Price,
+															   insuranceMonthFee: orderModel?.Pricing?.InsuranceMonthFee,
+															   financeMode: FinanceModes.leasing,
+															   annualMileageUnit: AnnualMileageUnit.Kms);
 
-        case "ProcessCommunicationException":
-            var resultComm = submitFeedsOrderService.ProcessCommunicationException(order, communicationException, "TestComm");
-            resultComm.Should().ContainSingle(e => e.Description.Contains("Communication Error"));
-            break;
+			CustomerInformationCommand customerInformationCommand = new CustomerInformationCommand(name: orderModel?.CustomerInfo?.Name,
+																	surname1: orderModel?.CustomerInfo?.Surname1,
+																	surname2: orderModel?.CustomerInfo?.Surname2,
+																	idCard: orderModel?.CustomerInfo?.IdCard,
+																	gender: orderModel?.CustomerInfo?.Gender,
+																	occupation: orderModel?.CustomerInfo?.Occupation,
+																	birthDate: orderModel?.CustomerInfo?.BirthDate,
+																	email: orderModel?.CustomerInfo?.Email,
+																	phone: orderModel?.CustomerInfo?.Phone,
+																	province: orderModel?.CustomerInfo?.Province,
+																	stateOrRegion: orderModel?.CustomerInfo?.StateOrRegion,
+																	city: orderModel?.CustomerInfo?.City,
+																	postalCode: orderModel?.CustomerInfo?.PostalCode,
+																	nationality: orderModel?.CustomerInfo?.Nationality,
+																	addressLine1: orderModel?.CustomerInfo?.AddressLine1,
+																	addressLine2: orderModel?.CustomerInfo?.AddressLine2,
+																	addressLine3: orderModel?.CustomerInfo?.AddressLine3,
+																	addressLine4: null,
+																	streetType: orderModel?.CustomerInfo?.StreetType,
+																	streetName: orderModel?.CustomerInfo?.StreetName);
 
-        case "ProcessCloseOperationException":
-            var resultClose = await submitFeedsOrderService.ProcessCloseOperationException(order, closeOpException);
-            resultClose.Should().ContainSingle(e => e.Description.Contains("Close Operation Error"));
-            _closeOperationInfoRepository.Verify(x => x.AddAsync(It.IsAny<OperationErrorDocument>()), Times.Once);
-            break;
+			List<CustomAttributeCommand> customAttributeCommands = MapCustomAttributesModelToCommand(orderModel);
 
-        case "SaveCloseErrorToCosmos":
-            await submitFeedsOrderService.SaveCloseErrorToCosmos("error", "LDA", new { test = "object" }, "response");
-            _closeOperationInfoRepository.Verify(x => x.AddAsync(It.IsAny<OperationErrorDocument>()), Times.Once);
-            break;
-    }
+			return new OrderCreateCommand(pricing: pricingCommand,
+											customerInfo: customerInformationCommand,
+											customAttributes: customAttributeCommands,
+											reservationId: orderModel.ReservationId,
+											orderModel.CampaignId,
+											orderModel.CountrySource,
+											orderModel.MarketplaceId,
+											orderModel.MarketplaceOrderId);
 
-    _logService.Verify(x => x.WriteLog(
-        It.IsAny<string>(),
-        It.IsAny<LogCodes>(),
-        It.IsAny<string>(),
-        It.IsAny<string>(),
-        It.IsAny<string>()), Times.AtLeast(0));
+		}
+
+		/// <summary>
+		/// Fill custom attributtes command
+		/// </summary>
+		/// <param name="orderModel"></param>
+		/// <returns></returns>
+		private List<CustomAttributeCommand> MapCustomAttributesModelToCommand(OrderModel orderModel)
+		{
+			ArgumentNullException.ThrowIfNull(orderModel);
+
+			List<CustomAttributeCommand> result = new List<CustomAttributeCommand>();
+
+			if (orderModel.CustomAttributes?.Count > 0)
+			{
+				foreach (var b in orderModel.CustomAttributes)
+				{
+					if (result.Find(p => p.Key == b.Key) == null)
+					{
+						result.Add(new CustomAttributeCommand(key: b.Key, value: b.Value));
+					}
+				}
+			}
+			return result;
+		}
+
+	}
 }
+
+Se puede usar Autofixture en los test para facilitar la creación de los objetos?
