@@ -1,15 +1,16 @@
 [Fact]
-public void ToBooking_WithInvalidStartDate_SetsToToday()
+public void ToBooking_WithInvalidFees_SetsNulls()
 {
     var order = _fixture.Build<OrderDocument>()
         .With(o => o.CustomAttributes, new List<CustomAttribute>
         {
-            new() { Key = "StartDate", Value = "no-date" }
+            new() { Key = "DeliveryFee", Value = "not-a-number" },
+            new() { Key = "RelocationFee", Value = "" }
         })
         .Create();
 
     var result = _mapper.ToBooking(order);
 
-    Assert.NotNull(result);
-    Assert.Equal(DateTimeOffset.Now.Date, result.StartDate.Date); // margen de error de horas por ejecución
+    Assert.Null(result.DeliveryFee);
+    Assert.Null(result.RelocationFee);
 }
