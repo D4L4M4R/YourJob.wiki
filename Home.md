@@ -1,16 +1,10 @@
-  onPatchDraft(): void {
-    this.sub2 = this.campaignService.patchCampaignDraft(this.campaignDetail?.id!).subscribe(
-      {
-        next: () => {
-          this.campaignDetail!.draft = false;
-          this.openDialog("Draft published").afterClosed().subscribe(() => {
-            this.breadcrumbService.onGoBack();
-          });
-        },
-        error: (error: EntityTrackerError) => {
-          let parsedError = this.parseModelStateErrors(error?.friendlyMessage ?? (error?.message ?? 'Some error'));
-          this.openDialog(parsedError)
-        }
-      }
-    );
-  }
+            <h5 *ngIf="!campaignDetail.draft">Marketplace(s) Status <i class="bi bi-exclamation-square-fill"
+                 *ngIf="!correctCampaignStatus"
+                 title="Please make sure the current status is correct"></i>
+              <a *ngIf="!campaignDetail.draft"
+                 title="Refresh status"
+                 aria-label="Refresh status"
+                 class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-pencil-fill"></i>
+              </a>
+            </h5>
