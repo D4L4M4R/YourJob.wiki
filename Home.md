@@ -1,11 +1,17 @@
-Si estás seguro de que quieres borrar esas ramas, aunque no estén fusionadas con main o develop, ejecuta esto:
+[assembly: ExcludeFromCodeCoverage]
 
-git fetch -p; git branch -vv | Select-String '\[origin/.*: gone\]' | ForEach-Object { ($_ -replace '^\*?\s+', '') -replace '\s+.*', '' } | % { git branch -D $_ }
 
-Este comando:
-
-Forzará el borrado de las ramas locales que ya no tienen remoto.
-
-No pedirá confirmación.
-
-Solo eliminará las que estén marcadas como gone.
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <ExcludeByFile>
+            <File>**/Program.cs</File>
+          </ExcludeByFile>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>
