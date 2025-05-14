@@ -1,14 +1,8 @@
-this.campaignService.fetchData(this.campaignDetail.id, isDraft).pipe(
-  map((response) => this.mapper.mapCampaignDetailToResolved(response))
-).subscribe({
-  next: (resolvedData) => {
-    this.globalData = resolvedData;
-    this.campaignDetail = resolvedData.campaignDetail;
-
-    this.correctCampaignStatus = ...;
-
-    // ✅ Notifica a todos los hijos
-    this.campaignModificationFormStatusService.updateCampaignDetailResolved(resolvedData);
-  },
-  ...
-});
+this.sub = this.campaignModificationFormStatusService.campaignDetailResolved$
+  .subscribe(resolved => {
+    if (resolved) {
+      this.campaignDetailResolved = resolved;
+      this.loadInitialInformation();
+      this.markPristine(false);
+    }
+  });
