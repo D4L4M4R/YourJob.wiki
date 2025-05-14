@@ -1,12 +1,10 @@
-  private navigateToModificationRemovingThisPageFromHistory(omegaId: string): void {
-    let path = '/campaignModification';
-
-    this.removeCurrentBreadcrumb();
-    this.breadcrumbService.onNavigateTo(PageIdentifier.CampaignDetail, [path, omegaId], null, null);
+public removeLastEntry(): void {
+  if (this.breadcrumb.length > 0) {
+    this.breadcrumb.pop();
+    if (this.breadcrumb.length === 0) {
+      this.clear();
+    } else {
+      this.setBreadcrumbIntoSessionStorage(this.breadcrumb);
+    }
   }
-
-  private removeCurrentBreadcrumb(): void {
-    // hack to pass the validation instanceof in the service
-    const fakeBreadcrumbComponent = { __proto__: BreadcrumbComponent.prototype };
-    this.breadcrumbService.goBack(fakeBreadcrumbComponent);
-  }
+}
