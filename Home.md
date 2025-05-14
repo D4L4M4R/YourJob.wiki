@@ -1,8 +1,9 @@
-this.sub = this.campaignModificationFormStatusService.campaignDetailResolved$
-  .subscribe(resolved => {
-    if (resolved) {
-      this.campaignDetailResolved = resolved;
-      this.loadInitialInformation();
-      this.markPristine(false);
-    }
-  });
+private refreshTimerSub: Subscription | undefined;
+
+this.refreshTimerSub = interval(120000).subscribe(() => {
+  this.refresh(); // Llama a tu método actual
+});
+
+if (this.refreshTimerSub) {
+  this.refreshTimerSub.unsubscribe();
+}
