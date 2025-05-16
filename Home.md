@@ -1,27 +1,26 @@
 [Fact]
-public async Task GetCampaignNoteWithContext_ShouldReturnNote_IfUserIsOwnerOrAdmin()
+public async Task UpdateCampaignNoteWithContext_ShouldUpdateNoteContent_WhenUserIsOwner()
 {
     // Arrange
     using var context = new SQLContext(CreateOptions());
     context.Database.OpenConnection();
     context.Database.EnsureCreated();
 
-    var campaign = new CampaignSQL("CAMPAIGN_3", 0, "ES-1", new CountrySQL(), new CampaignGroupSQL(), "EUR");
+    var campaign = new CampaignSQL("CAMPAIGN_4", 0, "ES-1", new CountrySQL(), new CampaignGroupSQL(), "EUR");
     context.Campaigns.Add(campaign);
 
-    var note = new CampaignNoteSQL(campaign, "user1", "My note", true);
+    var note = new CampaignNoteSQL(campaign, "user1", "Old content", false);
     context.CampaignNotes.Add(note);
     context.SaveChanges();
 
     var repo = new CampaignRepository(null, null, null, null);
 
     // Act
-    var asAdmin = await repo.GetCampaignNoteWithContext(context, "CAMPAIGN_3", note.Id, "other", isAdmin: true);
-    var asOwner = await repo.GetCampaignNoteWithContext(context, "CAMPAIGN_3", note.Id, "user1", isAdmin: false);
-    var asOther = await repo.GetCampaignNoteWithContext(context, "CAMPAIGN_3", note.Id, "user2", isAdmin: false);
+    var updated = new CampaignNoteSQL(campaign, "user1", "New content", false);
+    updated.SetId(note.Id); // necesitas que el ID coincida
+    await repo.UpdateCampaignNoteWithContext(context, updated, "user1", isAdmin: false);
 
     // Assert
-    asAdmin.Should().NotBeNull();
-    asOwner.Should().NotBeNull();
-    asOther.Should().BeNull();
+    var fromDb = context.CampaignNotes.Find(note.Id);
+    fromDb.Content.Should().Be("New content");
 }
