@@ -1,29 +1,27 @@
 [Fact]
-public async Task GetCampaignNotesWithContext_ShouldReturnCorrectNotes_WhenNotAdmin()
+public async Task GetCampaignNoteWithContext_ShouldReturnNote_IfUserIsOwnerOrAdmin()
 {
     // Arrange
     using var context = new SQLContext(CreateOptions());
     context.Database.OpenConnection();
     context.Database.EnsureCreated();
 
-    var campaignId = "CAMPAIGN_2";
-    var campaign = new CampaignSQL(campaignId, 0, "ES-1", new CountrySQL(), new CampaignGroupSQL(), "EUR");
-
+    var campaign = new CampaignSQL("CAMPAIGN_3", 0, "ES-1", new CountrySQL(), new CampaignGroupSQL(), "EUR");
     context.Campaigns.Add(campaign);
-    context.CampaignNotes.AddRange(
-        new CampaignNoteSQL(campaign, "user1", "Public note", false),
-        new CampaignNoteSQL(campaign, "user1", "Private note", true),
-        new CampaignNoteSQL(campaign, "user2", "Other public", false),
-        new CampaignNoteSQL(campaign, "user2", "Other private", true)
-    );
+
+    var note = new CampaignNoteSQL(campaign, "user1", "My note", true);
+    context.CampaignNotes.Add(note);
     context.SaveChanges();
 
     var repo = new CampaignRepository(null, null, null, null);
 
     // Act
-    var result = await repo.GetCampaignNotesWithContext(context, campaignId, "user1", isAdmin: false);
+    var asAdmin = await repo.GetCampaignNoteWithContext(context, "CAMPAIGN_3", note.Id, "other", isAdmin: true);
+    var asOwner = await repo.GetCampaignNoteWithContext(context, "CAMPAIGN_3", note.Id, "user1", isAdmin: false);
+    var asOther = await repo.GetCampaignNoteWithContext(context, "CAMPAIGN_3", note.Id, "user2", isAdmin: false);
 
     // Assert
-    result.Should().HaveCount(3);
-    result.All(n => n.User == "user1" || !n.IsPersonal).Should().BeTrue();
+    asAdmin.Should().NotBeNull();
+    asOwner.Should().NotBeNull();
+    asOther.Should().BeNull();
 }
