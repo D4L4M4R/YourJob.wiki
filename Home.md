@@ -26,5 +26,6 @@ namespace Ald.Omega.Dispatcher.Application.Campaigns.CampaignValidation
     }
 }
 
+public async Task<CampaignSQL> GetByIdAndOwner(string id, List<string> owners, bool omegaId = false, string owner = "")
 
 campaignSQL = await _campaignRepository.GetByIdAndOwner(omegaId, null, true, owner);
