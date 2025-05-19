@@ -1,3 +1,5 @@
+Estoy haciendo este validator:
+
 using Ald.Omega.Dispatcher.Application.Campaigns.CampaignCommands;
 using FluentValidation;
 using RepositorySQLServer.Repositories;
@@ -26,6 +28,10 @@ namespace Ald.Omega.Dispatcher.Application.Campaigns.CampaignValidation
     }
 }
 
+En el repositorio tengo esta función:
+
 public async Task<CampaignSQL> GetByIdAndOwner(string id, List<string> owners, bool omegaId = false, string owner = "")
 
-campaignSQL = await _campaignRepository.GetByIdAndOwner(omegaId, null, true, owner);
+Necesito añadir en el validador una validación que llame al repositorio y verifique que el omegaId pertenece a una campaña haciendo la siguiente llamada:
+
+campaignSQL = await _campaignRepository.GetByIdAndOwner(omegaId, null, true, "");
