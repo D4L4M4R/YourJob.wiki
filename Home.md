@@ -17,3 +17,7 @@ public async Task DeleteCampaignNote_WithValidData_ShouldCallRepositoryDeleteOnc
     // Assert
     _campaignRepository.Verify(x => x.DeleteCampaignNote(campaignId, noteId, user, isAdmin), Times.Once);
 }
+
+_campaignRepository.Verify(x =>
+    x.DeleteCampaignNote(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<bool>()),
+    Times.Once);
