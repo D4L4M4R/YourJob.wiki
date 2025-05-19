@@ -1,23 +1,30 @@
-[Fact]
-public async Task DeleteCampaignNoteWithContext_ShouldRemoveNote_WhenUserIsOwner()
+using Ald.Omega.Dispatcher.Application.Campaigns.CampaignCommands;
+using FluentValidation;
+using RepositorySQLServer.Repositories;
+
+namespace Ald.Omega.Dispatcher.Application.Campaigns.CampaignValidation
 {
-    // Arrange
-    using var context = new SQLContext(CreateOptions());
-    context.Database.OpenConnection();
-    context.Database.EnsureCreated();
+    public class CampaignNoteCreateCommandValidator : AbstractValidator<CampaignNoteCreateCommand>
+    {
+        public CampaignNoteCreateCommandValidator(ICampaignRepository campaignRepository)
+        {
+            RuleFor(x => x.CampaignId)
+                .NotEmpty()
+                .WithErrorCode("CampaignId")
+                .WithMessage("The 'CampaignId' is required");
 
-    var campaign = new CampaignSQL("CAMPAIGN_5", 0, "ES-1", new CountrySQL(), new CampaignGroupSQL(), "EUR");
-    context.Campaigns.Add(campaign);
+            RuleFor(x => x.Content)
+                .NotEmpty()
+                .WithErrorCode("Content")
+                .WithMessage("The 'Content' is required");
 
-    var note = new CampaignNoteSQL(campaign, "user1", "To delete", false);
-    context.CampaignNotes.Add(note);
-    context.SaveChanges();
-
-    var repo = new CampaignRepository(null, null, null, null);
-
-    // Act
-    await repo.DeleteCampaignNoteWithContext(context, note.Id, "user1", isAdmin: false);
-
-    // Assert
-    context.CampaignNotes.Find(note.Id).Should().BeNull();
+            RuleFor(x => x.User)
+                .NotEmpty()
+                .WithErrorCode("User")
+                .WithMessage("The 'User' is required");
+        }
+    }
 }
+
+
+campaignSQL = await _campaignRepository.GetByIdAndOwner(omegaId, null, true, owner);
