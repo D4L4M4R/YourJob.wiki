@@ -1,10 +1,3 @@
-<mat-form-field appearance="outline" class="w-100">
-  <mat-label>Content</mat-label>
-  <textarea matInput
-            formControlName="content"
-            cdkTextareaAutosize
-            #autosize="cdkTextareaAutosize"
-            cdkAutosizeMinRows="3"
-            cdkAutosizeMaxRows="10">
-  </textarea>
-</mat-form-field>
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { TextFieldModule } from '@angular/cdk/text-field';
