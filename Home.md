@@ -1,20 +1,11 @@
-<div class="col-auto">
-                                    <label>Pricing Id *</label>
-                                    <input type="text"
-                                           class="form-control"
-                                           formControlName="pricingId"
-                                           [ngClass]="{
-                                            'is-invalid':
-                                            (form.get('pricingId')?.touched ||
-                                                form.get('pricingId')?.dirty) &&
-                                            !form.get('pricingId')?.valid
-                                        }" />
-                                    <span class="invalid-feedback">
-                                        <span>* Required</span>
-                                    </span>
-                                    <span class="text-danger"
-                                          *ngIf="(form.get('pricingId')?.touched ||
-                                    form.get('pricingId')?.dirty) && checkDuplicateId()">
-                                        * Pricing Id must be unique
-                                    </span>
-                                </div>
+<div class="col-auto mt-3">
+  <div class="form-check">
+    <input class="form-check-input"
+           type="checkbox"
+           formControlName="isPersonal"
+           id="isPersonalCheckbox">
+    <label class="form-check-label" for="isPersonalCheckbox">
+      Is Personal
+    </label>
+  </div>
+</div>
