@@ -1,9 +1,8 @@
-    this.form = this.fb.group({
-      id: [null, [Validators.required]],
-      date: [null],
-      isPersonal: [null, [Validators.required]],
-      content: [null, [Validators.required]]
-    });
-
-
-const noteData: NoteDetail = this.form.value;
+if (this.form && !this.form.valid) {
+  console.log('Errores del formulario:');
+  Object.entries(this.form.controls).forEach(([key, control]) => {
+    if (control.invalid) {
+      console.log(`- ${key}:`, control.errors);
+    }
+  });
+}
