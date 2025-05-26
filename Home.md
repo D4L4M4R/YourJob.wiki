@@ -1,18 +1,16 @@
+Mi jefe me pide lo siguiente pero no sé qué tengo que hacer ni dónde:
 Sanitize the content using Microsoft.Security.Application HtmlEncode
 
+Además, a la hora de mostrar el contenido así:
 
-C:\Projects\Omega-Console-Ang\src\app\campaign-modification\notes-modification\notes-orchestrator\note-edit\note-edit.component.ts
+    <div class="row">
+      <div class="col-12">
+        <div style="white-space: pre-wrap;">
+          {{note.content}}
+        </div>
+      </div>
+    </div>
 
+Me aparecen los símbolos html en vez de aparecer formateado. Por ejemplo:
 
-@Component({
-  selector: 'pm-note-edit',
-  templateUrl: './note-edit.component.html',
-  styleUrls: ['./note-edit.component.css',
-    "./node_modules/quill/dist/quill.core.css",
-              "./node_modules/quill/dist/quill.bubble.css",
-              "./node_modules/quill/dist/quill.snow.css",
-              "./node_modules/quill-emoji/dist/quill-emoji.css",
-              "./node_modules/quill-mention/dist/quill.mention.min.css",
-  ]
-})
-export class NoteEditComponent extends ComponentBase implements OnInit, OnDestroy {
+<p><strong>Abra&nbsp;cadabra</strong>&nbsp;pata&nbsp;de&nbsp;<em>cabra</em>.</p><p>Beeeeeee</p>
