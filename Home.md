@@ -1,4 +1,5 @@
-        <div class="ql-container ql-bubble">
-          <div class="ql-editor" [innerHTML]="note.content">
-          </div>
-        </div>
+.ql-editor {
+  background: #f9f9f9;
+  border: 1px solid #ccc;
+  padding: 10px;
+}
