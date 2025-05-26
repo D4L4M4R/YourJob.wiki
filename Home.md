@@ -1,27 +1,18 @@
-        [HttpPost("Campaigns/{id}/Notes")]
-        [Produces("application/json")]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-        [ProducesResponseType(typeof(CampaignNoteDTO), StatusCodes.Status201Created)]
-        [Authorize(Policy = "Console")]
-        public async Task<IActionResult> AddNote([FromRoute][Required] string id, [FromBody] CampaignNoteCreationDTO campaignNoteCreation)
-        {
-            if (string.IsNullOrEmpty(id) || campaignNoteCreation is null)
-                return BadRequest();
+Lo que no consigo es que se muestren los textos en color:
 
-            var userName = GetUserName();
+    <div class="row">
+      <div class="col-12">
+        <div class="ql-container ql-bubble">
+          <div [innerHTML]="note.content">
+          </div>
+        </div>
+      </div>
+    </div>
 
-            var command = new CampaignNoteCreateCommand(campaignNoteCreation.IsPersonal, campaignNoteCreation.Content, id, userName);
-            var errors = await _createNotesValidator.ValidateAsync(command);
+En el nodo styles de angular.json he añadido esto:
 
-            AddErrorsToModelState(errors);
+              "node_modules/quill/dist/quill.core.css",
+              "node_modules/quill/dist/quill.bubble.css",
+              "node_modules/quill/dist/quill.snow.css"
 
-            if (!ModelState.IsValid)
-            {
-                return BadRequest(ModelState);
-            }
-
-            var note = await _campaignService.AddCampaignNote(id, userName, campaignNoteCreation.Content, campaignNoteCreation.IsPersonal);
-
-            return Created(note);
-        }
+¿Qué me falta?
