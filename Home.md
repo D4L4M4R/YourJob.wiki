@@ -1,10 +1,8 @@
-import { ActivatedRoute } from '@angular/router';
-
-constructor(private route: ActivatedRoute) {}
-
-ngOnInit(): void {
-  this.route.parent?.params.subscribe(params => {
-    const campaignId = params['id'];
-    console.log('Campaign ID:', campaignId);
-  });
-}
+          <a (click)="editNote()"
+             *ngIf="!disabled"
+             [ngClass]="{'disabled-link': disabled}"
+             title="Edit note"
+             aria-label="Edit"
+             class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-pencil-fill"></i>
+          </a>
