@@ -1,1 +1,10 @@
-http://localhost:4200/campaignModification/2d18db81-c48b-49bb-bb44-e7e128aa1b1b/metadata/globaldata/notes
+import { ActivatedRoute } from '@angular/router';
+
+constructor(private route: ActivatedRoute) {}
+
+ngOnInit(): void {
+  this.route.parent?.params.subscribe(params => {
+    const campaignId = params['id'];
+    console.log('Campaign ID:', campaignId);
+  });
+}
