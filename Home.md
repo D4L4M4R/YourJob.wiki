@@ -1,16 +1,13 @@
 [Fact]
-public async Task ValidateValidValues_Should_CallGetTenantsAndValidateData_ForEachMarketplace()
+public async Task ValidateValidValues_Should_AddValidationErrors_WhenValidateDataReturnsErrors()
 {
     // Arrange
     var campaignCommand = new CampaignCreateCommand
     {
         MarketplaceId = "MP1",
-        CountrySource = "ES",
-        SecondaryMarketplaces = new List<string> { "MP2", "MP3" }
+        CountrySource = "ES"
     };
 
-    var calledTenants = new List<string>();
-    var calledValidate = new List<string>();
     var errorDescription = new Dictionary<string, List<string>>();
 
     var service = new CampaignValidationServiceTestable(
@@ -23,15 +20,15 @@ public async Task ValidateValidValues_Should_CallGetTenantsAndValidateData_ForEa
         mediator.Object
     );
 
-    service.GetTenantsCallback = (owner, country, marketplace, campaignIdLog, receivedJson) =>
+    service.GetTenantsCallback = (_, _, _, _, _) =>
     {
-        calledTenants.Add(marketplace);
         return Task.FromResult(("originTenant", "destinationTenant"));
     };
 
-    service.ValidateDataCallback = (command, campaignIdLog, receivedJson, errorDesc, originTenant, destinationTenant, marketplace, owner) =>
+    service.ValidateDataCallback = (command, campaignIdLog, receivedJson, errors, originTenant, destinationTenant, marketplace, owner) =>
     {
-        calledValidate.Add(marketplace);
+        errors.AddItem("Brand", "MP1 - Invalid brand");
+        errors.AddItem("Color", "MP1 - Invalid color");
         return Task.CompletedTask;
     };
 
@@ -39,9 +36,9 @@ public async Task ValidateValidValues_Should_CallGetTenantsAndValidateData_ForEa
     await service.ValidateValidValues(campaignCommand, "owner", "log123", "{}", errorDescription);
 
     // Assert
-    Assert.Equal(3, calledTenants.Count);  // MP1, MP2, MP3
-    Assert.Equal(3, calledValidate.Count);
-    Assert.Contains("MP1", calledTenants);
-    Assert.Contains("MP2", calledTenants);
-    Assert.Contains("MP3", calledTenants);
+    Assert.Equal(2, errorDescription.Count);
+    Assert.True(errorDescription.ContainsKey("Brand"));
+    Assert.True(errorDescription.ContainsKey("Color"));
+    Assert.Contains("MP1 - Invalid brand", errorDescription["Brand"]);
+    Assert.Contains("MP1 - Invalid color", errorDescription["Color"]);
 }
