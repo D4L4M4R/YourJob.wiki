@@ -1,31 +1,44 @@
-El test ValidateMarketplaceIdsAsync_WhenExceptionThrown_ShouldLogAndThrow me devuelve:
+[Fact]
+public async Task ValidateMarketplaceIdsAsync_WhenExceptionThrown_ShouldLogAndThrow()
+{
+    // Arrange
+    var countrySource = "ES";
+    var marketplaceId = "MKT1";
+    var owner = "owner";
 
-Message: 
-  Assert.Throws() Failure: No exception was thrown
-  Expected: typeof(System.Exception)
+    var exception = new Exception("Database error");
 
-Stack Trace: 
-  CampaignValidationServiceTest_L0.ValidateMarketplaceIdsAsync_WhenExceptionThrown_ShouldLogAndThrow() line 257
-  --- End of stack trace from previous location ---
+    var memoryCache = new MemoryCache(new MemoryCacheOptions());
 
+    partnerService
+        .Setup(x => x.GetPartnerTenant(marketplaceId))
+        .ReturnsAsync("TenantMKT1");
 
-El test ValidateMarketplaceIdsAsync_WhenMainDelegationExists_ShouldReturnInCountryDelegations me devuelve:
+    countryDelegationRepository
+        .Setup(x => x.GetCountryDelegationByMarketplaceId(marketplaceId, owner, true)) // ← countrySourcemod = owner
+        .Throws(exception);
 
-Message: 
-  Assert.Single() Failure: The collection was empty
+    var service = new CampaignValidationService(
+        ownerRepository.Object,
+        plasmaLogger.Object,
+        countryDelegationRepository.Object,
+        memoryCache,
+        partnerService.Object,
+        masterDataService.Object,
+        mediator.Object);
 
-Stack Trace: 
-  CampaignValidationServiceTest_L0.ValidateMarketplaceIdsAsync_WhenMainDelegationExists_ShouldReturnInCountryDelegations() line 123
-  --- End of stack trace from previous location ---
+    // Act
+    var act = async () => await service.ValidateMarketplaceIdsAsync(marketplaceId, countrySource, owner, null, null, null);
 
+    // Assert
+    var thrown = await Assert.ThrowsAsync<Exception>(act);
+    Assert.Equal("Database error", thrown.Message);
 
-El test ValidateMarketplaceIdsAsync_WhenSecondaryDelegationFound_ShouldAddToCountryDelegations me devuelve:
-
-Message: 
-  Assert.Equal() Failure: Values differ
-  Expected: 2
-  Actual:   0
-
-Stack Trace: 
-  CampaignValidationServiceTest_L0.ValidateMarketplaceIdsAsync_WhenSecondaryDelegationFound_ShouldAddToCountryDelegations() line 219
-  --- End of stack trace from previous location ---
+    plasmaLogger.Verify(x =>
+        x.WriteLog(It.IsAny<string>(),
+                   It.IsAny<string>(),
+                   It.IsAny<string>(),
+                   It.IsAny<string>(),
+                   It.Is<string>(s => s.Contains("Database error"))),
+        Times.Once);
+}
