@@ -1,19 +1,11 @@
-[Fact]
-public async Task ValidateMarketplaceIdsAsync_ShouldLogErrorAndAddToPrimaryError_WhenMainDelegationNotFound()
-{
-    // Arrange
-    object dummy = null!;
-    cache.Setup(x => x.TryGetValue(It.IsAny<object>(), out dummy)).Returns(false);
 
-    partnerService.Setup(x => x.GetPartnerTenant("MKT1")).ReturnsAsync("TenantMKT1");
-    countryDelegationRepository
-        .Setup(x => x.GetCountryDelegationByMarketplaceId("MKT1", "ES", true))
-        .Returns((CountryDelegationSecurityData)null);
+  Message: 
+System.NullReferenceException : Object reference not set to an instance of an object.
 
-    // Act
-    var (delegations, errors) = await _service.ValidateMarketplaceIdsAsync("MKT1", "ES", "owner", null, null, null);
-
-    // Assert
-    Assert.Single(errors.PrimaryErrors);
-    Assert.Equal("MarketplaceId 'MKT1' not valid for this country ES", errors.PrimaryErrors[0]);
-}
+  Stack Trace: 
+CacheEntryExtensions.SetOptions(ICacheEntry entry, MemoryCacheEntryOptions options)
+CacheExtensions.Set[TItem](IMemoryCache cache, Object key, TItem value, MemoryCacheEntryOptions options)
+CampaignValidationService.GetTenantsForValidateValuesAsync(String owner, String countrySource, String marketplaceId, String originTenant, String destinationTenant) line 388
+CampaignValidationService.ValidateMarketplaceIdsAsync(String marketplaceId, String countrySource, String owner, List`1 secondaryMarketplaces, List`1 secondaryErrors, List`1 primaryError) line 98
+CampaignValidationServiceTest_L0.ValidateMarketplaceIdsAsync_WhenMainDelegationNotFound_ShouldLogErrorAndAddToPrimaryError() line 63
+--- End of stack trace from previous location ---
