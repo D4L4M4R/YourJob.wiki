@@ -1,175 +1,26 @@
-using Ald.Omega.Dispatcher.Domain.Enums;
-using AutoFixture;
-using FluentValidation;
-using Omega.Business.Enums;
-using Omega.Business.Models.Order;
-using Omega.Business.Partner.Models.Order;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using Xunit;
+El método Validate_NullPartnerOrder_ShouldFail me está devolviendo este error:
 
-namespace Ald.Omega.Dispatcher.Application.PartnerOrder.Tests
-{
-    public class InsertPartnerOrderCommandValidatorTests
-    {
-        private readonly InsertPartnerOrderCommandValidator _validator = new();
-        private readonly Fixture _fixture = new();
+Message: 
+System.NullReferenceException : NullReferenceException occurred when executing rule for x => x.PartnerOrder.OrderStatus. If this property can be null you should add a null check using a When condition
+---- System.NullReferenceException : Object reference not set to an instance of an object.
 
-        [Fact]
-        public void Validate_AllFieldsCorrect_ShouldPass()
-        {
-            // Arrange
-            var partnerOrder = _fixture.Build<PartnerOrderModel>()
-                .With(x => x.OrderStatus, "CREATED")
-                .With(x => x.PurchaseDate, DateTime.UtcNow)
-                .With(x => x.CountrySource, "ES")
-                .With(x => x.MarketplaceOrderId, "order123")
-                .With(x => x.Owner, "owner")
-                .With(x => x.CampaignId, "camp123")
-                .With(x => x.Pricing, new PartnerPricingModel())
-                .With(x => x.CustomerInfo, new PartnerCustomerInformationModel
-                {
-                    Email = "test@example.com",
-                    Province = "Madrid",
-                    StateOrRegion = "Madrid",
-                    City = "Madrid",
-                    PostalCode = "28001",
-                    Nationality = "ES",
-                    StreetType = "Calle",
-                    StreetName = "Gran Via"
-                })
-                .With(x => x.CustomAttributes, new List<PartnerCustomAttributeModel>
-                {
-                    new() { Key = "CodCot", Value = "1" },
-                    new() { Key = "VersionCot", Value = "2" }
-                })
-                .Create();
-
-            var command = new InsertPartnerOrderCommand(partnerOrder, MarketplaceEnum.LDA.MarketplaceId);
-
-            // Act
-            var result = _validator.Validate(command);
-
-            // Assert
-            Assert.True(result.IsValid);
-        }
-
-        [Fact]
-        public void Validate_NullPartnerOrder_ShouldFail()
-        {
-            // Arrange
-            var command = new InsertPartnerOrderCommand(null, "ANY");
-
-            // Act
-            var result = _validator.Validate(command);
-
-            // Assert
-            Assert.False(result.IsValid);
-            Assert.Contains(result.Errors, e => e.ErrorCode == "PartnerOrder");
-        }
-
-        [Fact]
-        public void Validate_InvalidOrderStatus_ShouldFail()
-        {
-            // Arrange
-            var partnerOrder = _fixture.Build<PartnerOrderModel>()
-                .With(x => x.OrderStatus, "INVALID_STATUS")
-                .With(x => x.PurchaseDate, DateTime.UtcNow)
-                .With(x => x.Pricing, new PartnerPricingModel())
-                .Create();
-
-            var command = new InsertPartnerOrderCommand(partnerOrder, "OTHER");
-
-            // Act
-            var result = _validator.Validate(command);
-
-            // Assert
-            Assert.False(result.IsValid);
-            Assert.Contains(result.Errors, e => e.ErrorCode == "OrderStatus");
-        }
-
-        [Fact]
-        public void Validate_MissingRequiredFields_ShouldFail()
-        {
-            // Arrange
-            var partnerOrder = _fixture.Build<PartnerOrderModel>()
-                .With(x => x.PurchaseDate, DateTime.MinValue)
-                .With(x => x.OrderStatus, "CREATED")
-                .With(x => x.Pricing, null as PartnerPricingModel)
-                .With(x => x.CountrySource, "")
-                .With(x => x.MarketplaceOrderId, "")
-                .With(x => x.Owner, "")
-                .With(x => x.CampaignId, "")
-                .Create();
-
-            var command = new InsertPartnerOrderCommand(partnerOrder, "");
-
-            // Act
-            var result = _validator.Validate(command);
-
-            // Assert
-            Assert.False(result.IsValid);
-            Assert.Contains(result.Errors, e => e.ErrorCode == "MarketplaceId");
-            Assert.Contains(result.Errors, e => e.ErrorCode == "CampaignId");
-            Assert.Contains(result.Errors, e => e.ErrorCode == "Pricing");
-            Assert.Contains(result.Errors, e => e.ErrorCode == "PurchaseDate");
-        }
-
-        [Fact]
-        public void Validate_NonLDAMarketplace_ShouldNotApplyLDARules()
-        {
-            // Arrange
-            var partnerOrder = _fixture.Build<PartnerOrderModel>()
-                .With(x => x.OrderStatus, "CREATED")
-                .With(x => x.PurchaseDate, DateTime.UtcNow)
-                .With(x => x.Pricing, new PartnerPricingModel())
-                .With(x => x.CustomerInfo, new PartnerCustomerInformationModel { Email = "test@example.com" })
-                .With(x => x.CustomAttributes, new List<PartnerCustomAttributeModel>())
-                .Create();
-
-            var command = new InsertPartnerOrderCommand(partnerOrder, "OTHER");
-
-            // Act
-            var result = _validator.Validate(command);
-
-            // Assert
-            Assert.True(result.IsValid);
-        }
-
-        [Fact]
-        public void Validate_LDAMissingCodCotOrVersionCot_ShouldFail()
-        {
-            // Arrange
-            var partnerOrder = _fixture.Build<PartnerOrderModel>()
-                .With(x => x.OrderStatus, "CREATED")
-                .With(x => x.PurchaseDate, DateTime.UtcNow)
-                .With(x => x.Pricing, new PartnerPricingModel())
-                .With(x => x.CustomerInfo, new PartnerCustomerInformationModel
-                {
-                    Email = "test@example.com",
-                    Province = "Madrid",
-                    StateOrRegion = "Madrid",
-                    City = "Madrid",
-                    PostalCode = "28001",
-                    Nationality = "ES",
-                    StreetType = "Calle",
-                    StreetName = "Gran Via"
-                })
-                .With(x => x.CustomAttributes, new List<PartnerCustomAttributeModel>
-                {
-                    new() { Key = "CodCot", Value = "1" } // Falta VersionCot
-                })
-                .Create();
-
-            var command = new InsertPartnerOrderCommand(partnerOrder, MarketplaceEnum.LDA.MarketplaceId);
-
-            // Act
-            var result = _validator.Validate(command);
-
-            // Assert
-            Assert.False(result.IsValid);
-            Assert.Contains(result.Errors, e => e.ErrorCode == "CustomAttributes");
-        }
-    }
-}
+  Stack Trace: 
+PropertyRule`2.ValidateAsync(ValidationContext`1 context, Boolean useAsync, CancellationToken cancellation) line 152
+AbstractValidator`1.ValidateInternalAsync(ValidationContext`1 context, Boolean useAsync, CancellationToken cancellation) line 246
+AbstractValidator`1.Validate(ValidationContext`1 context) line 202
+IValidator.Validate(IValidationContext context) line 153
+ChildValidatorAdaptor`2.IsValid(ValidationContext`1 context, TProperty value) line 56
+RuleComponent`2.InvokePropertyValidator(ValidationContext`1 context, TProperty value) line 92
+RuleComponent`2.ValidateAsync(ValidationContext`1 context, TProperty value, Boolean useAsync, CancellationToken cancellation) line 83
+PropertyRule`2.ValidateAsync(ValidationContext`1 context, Boolean useAsync, CancellationToken cancellation) line 156
+IncludeRule`1.ValidateAsync(ValidationContext`1 context, Boolean useAsync, CancellationToken cancellation) line 69
+AbstractValidator`1.ValidateInternalAsync(ValidationContext`1 context, Boolean useAsync, CancellationToken cancellation) line 246
+AbstractValidator`1.Validate(ValidationContext`1 context) line 202
+AbstractValidator`1.Validate(T instance) line 167
+InsertPartnerOrderCommandValidatorTests.Validate_NullPartnerOrder_ShouldFail() line 67
+RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+----- Inner Stack Trace -----
+lambda_method37(Closure, InsertPartnerOrderCommand)
+<>c__DisplayClass1_0.<Create>b__0(T x) line 43
+PropertyRule`2.ValidateAsync(ValidationContext`1 context, Boolean useAsync, CancellationToken cancellation) line 149
