@@ -1,57 +1,50 @@
 using Ald.MasterDataServices;
-using Ald.Omega.Dispatcher.Application.Campaigns;
 using Ald.Omega.Dispatcher.Application.Services;
 using Ald.Omega.Dispatcher.Domain;
-using Ald.Omega.Dispatcher.Domain.CampaignService;
-using Ald.Omega.Dispatcher.Domain.Enums;
-using Infrastructure;
-using Infrastructure.Exceptions;
-using MasterDataCosmosDBService.Exceptions;
+using Ald.Omega.PlasmaLogger;
+using Ald.Omega.PlasmaLogger.Interfaces;
 using MediatR;
 using Microsoft.Extensions.Caching.Memory;
 using Moq;
-using Omega.Business.Base.Enums;
-using Omega.Business.Enums;
-using Omega.Business.Filters;
-using Omega.Business.Models.Campaign;
-using Omega.Business.Validation;
-using System;
+using RepositorySQLServer.Repositories;
 using System.Collections.Generic;
-using System.Threading;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using Xunit;
 
 namespace Ald.Omega.Dispatcher.Application.Tests
 {
+    [Trait("Level", "L0")]
+    [ExcludeFromCodeCoverage]
     public class CampaignValidationServiceTest_L0
     {
-        private readonly Mock<IOwnerRepository> _ownerRepository;
-        private readonly Mock<IPlasmaLogger> _plasmaLogger;
-        private readonly Mock<ICountryDelegationRepository> _countryDelegationRepository;
-        private readonly Mock<IMemoryCache> _cache;
-        private readonly Mock<IPartnerService> _partnerService;
-        private readonly Mock<IMasterDataService> _masterDataService;
-        private readonly Mock<IMediator> _mediator;
+        private readonly Mock<IOwnerRepository> ownerRepository;
+        private readonly Mock<IPlasmaLogger> plasmaLogger;
+        private readonly Mock<ICountryDelegationRepository> countryDelegationRepository;
+        private readonly Mock<IMemoryCache> cache;
+        private readonly Mock<IPartnerService> partnerService;
+        private readonly Mock<IMasterDataService> masterDataService;
+        private readonly Mock<IMediator> mediator;
         private readonly CampaignValidationService _service;
 
         public CampaignValidationServiceTest_L0()
         {
-            _ownerRepository = new Mock<IOwnerRepository>();
-            _plasmaLogger = new Mock<IPlasmaLogger>();
-            _countryDelegationRepository = new Mock<ICountryDelegationRepository>();
-            _cache = new Mock<IMemoryCache>();
-            _partnerService = new Mock<IPartnerService>();
-            _masterDataService = new Mock<IMasterDataService>();
-            _mediator = new Mock<IMediator>();
+            ownerRepository = new Mock<IOwnerRepository>();
+            plasmaLogger = new Mock<IPlasmaLogger>();
+            countryDelegationRepository = new Mock<ICountryDelegationRepository>();
+            cache = new Mock<IMemoryCache>();
+            partnerService = new Mock<IPartnerService>();
+            masterDataService = new Mock<IMasterDataService>();
+            mediator = new Mock<IMediator>();
 
             _service = new CampaignValidationService(
-                _ownerRepository.Object,
-                _plasmaLogger.Object,
-                _countryDelegationRepository.Object,
-                _cache.Object,
-                _partnerService.Object,
-                _masterDataService.Object,
-                _mediator.Object);
+                ownerRepository.Object,
+                plasmaLogger.Object,
+                countryDelegationRepository.Object,
+                cache.Object,
+                partnerService.Object,
+                masterDataService.Object,
+                mediator.Object);
         }
 
         [Fact]
@@ -62,12 +55,12 @@ namespace Ald.Omega.Dispatcher.Application.Tests
             var secondaryErrors = new List<string>();
             var countryDelegations = new List<CountryDelegationSecurityData>();
 
-            _countryDelegationRepository.Setup(x => x.GetCountryDelegationByMarketplaceId("MKT1", "ES", true)).Returns((CountryDelegationSecurityData)null);
-            _partnerService.Setup(x => x.GetPartnerTenant("MKT1")).ReturnsAsync("TenantMKT1");
+            countryDelegationRepository.Setup(x => x.GetCountryDelegationByMarketplaceId("MKT1", "ES", true)).Returns((CountryDelegationSecurityData)null);
+            partnerService.Setup(x => x.GetPartnerTenant("MKT1")).ReturnsAsync("TenantMKT1");
 
             object dummy;
-            _cache.Setup(x => x.TryGetValue(It.IsAny<object>(), out dummy)).Returns(false);
-            _cache.Setup(x => x.Set(It.IsAny<object>(), It.IsAny<object>(), It.IsAny<MemoryCacheEntryOptions>()));
+            cache.Setup(x => x.TryGetValue(It.IsAny<object>(), out dummy)).Returns(false);
+            cache.Setup(x => x.Set(It.IsAny<object>(), It.IsAny<object>(), It.IsAny<MemoryCacheEntryOptions>()));
 
             // Act
             var (delegations, errors) = await _service.ValidateMarketplaceIdsAsync("MKT1", "ES", "owner", null, null, null);
@@ -78,3 +71,20 @@ namespace Ald.Omega.Dispatcher.Application.Tests
         }
     }
 }
+
+
+
+Message: 
+System.NotSupportedException : Unsupported expression: x => x.Set<object>(It.IsAny<object>(), It.IsAny<object>(), It.IsAny<MemoryCacheEntryOptions>())
+Extension methods (here: CacheExtensions.Set) may not be used in setup / verification expressions.
+
+  Stack Trace: 
+Guard.IsOverridable(MethodInfo method, Expression expression) line 87
+MethodExpectation.ctor(LambdaExpression expression, MethodInfo method, IReadOnlyList`1 arguments, Boolean exactGenericTypeArguments, Boolean skipMatcherInitialization, Boolean allowNonOverridable) line 87
+ExpressionExtensions.<Split>g__Split|5_0(Expression e, Expression& r, MethodExpectation& p, Boolean assignment, Boolean allowNonOverridableLastProperty) line 235
+ExpressionExtensions.Split(LambdaExpression expression, Boolean allowNonOverridableLastProperty) line 149
+Mock.SetupRecursive[TSetup](Mock mock, LambdaExpression expression, Func`4 setupLast, Boolean allowNonOverridableLastProperty) line 645
+Mock.Setup(Mock mock, LambdaExpression expression, Condition condition) line 500
+Mock`1.Setup[TResult](Expression`1 expression) line 452
+CampaignValidationServiceTest_L0.ValidateMarketplaceIdsAsync_ShouldLogErrorAndAddToPrimaryError_WhenMainDelegationNotFound() line 63
+--- End of stack trace from previous location ---
