@@ -1,53 +1,49 @@
 [Fact]
-public async Task ValidateValidValues_WithMultipleMarketplaces_ShouldAddErrorsIfReturned()
+public async Task ValidateData_WithValidationErrors_ShouldAddToErrorDescription()
 {
     // Arrange
-    var campaignCommand = new CampaignCreateCommand
-    {
-        MarketplaceId = "MKT1",
-        CountrySource = "ES",
-        SecondaryMarketplaces = new List<string> { "MKT2", "MKT3" }
-    };
+    var command = new CampaignCreateCommand { MarketplaceId = "MKT1" };
+    var campaignIdLog = "CID123";
+    var receivedJson = "{}";
+    var originTenant = "OriginTenant";
+    var destinationTenant = "DestTenant";
+    var marketplace = "MKT1";
+    var owner = "OWNER1";
+
     var errorDescription = new Dictionary<string, List<string>>();
 
-    var serviceMock = new Mock<CampaignValidationService>(
+    var validationErrors = new Dictionary<string, List<string>>
+    {
+        { "Field1", new List<string> { "Error1", "Error2" } },
+        { "Field2", new List<string> { "Error3" } }
+    };
+
+    mediator.Setup(m => m.Send(It.IsAny<CampaignCreateValidationCommand>(), default))
+            .ReturnsAsync(validationErrors);
+
+    var mapping = new MappingDictionary(); // o algún mock realista si fuera necesario
+
+    masterDataService.Setup(x => x.ValidationBetweenTenants(originTenant, destinationTenant))
+                     .Returns(mapping);
+
+    var testService = new TestableCampaignValidationService(
         ownerRepository.Object,
         plasmaLogger.Object,
         countryDelegationRepository.Object,
-        memoryCache,
+        cache,
         partnerService.Object,
         masterDataService.Object,
         mediator.Object
-    ) { CallBase = true };
-
-    serviceMock
-        .Protected()
-        .Setup<Task<(string, string)>>("GetTenants", ItExpr.IsAny<string>(), ItExpr.IsAny<string>(), ItExpr.IsAny<string>(), ItExpr.IsAny<string>(), ItExpr.IsAny<string>())
-        .ReturnsAsync(("TenantOrigin", "TenantDest"));
-
-    serviceMock
-        .Protected()
-        .Setup<Task>("ValidateData",
-            ItExpr.IsAny<CampaignCreateCommand>(),
-            ItExpr.IsAny<string>(),
-            ItExpr.IsAny<string>(),
-            ItExpr.IsAny<Dictionary<string, List<string>>>(),
-            ItExpr.IsAny<string>(),
-            ItExpr.IsAny<string>(),
-            ItExpr.IsAny<string>(),
-            ItExpr.IsAny<string>())
-        .Callback<CampaignCreateCommand, string, string, Dictionary<string, List<string>>, string, string, string, string>((_, _, _, errors, _, _, marketplace, _) =>
-        {
-            errors.AddItem("Field", $"{marketplace} - error message");
-        })
-        .Returns(Task.CompletedTask);
+    );
 
     // Act
-    await serviceMock.Object.ValidateValidValues(campaignCommand, "owner", "CID", "{}", errorDescription);
+    await testService.ValidateDataWrapper(command, campaignIdLog, receivedJson, errorDescription, originTenant, destinationTenant, marketplace, owner);
 
     // Assert
-    Assert.Equal(3, errorDescription["Field"].Count);
-    Assert.Contains("MKT1 - error message", errorDescription["Field"]);
-    Assert.Contains("MKT2 - error message", errorDescription["Field"]);
-    Assert.Contains("MKT3 - error message", errorDescription["Field"]);
+    Assert.Equal(2, errorDescription.Count);
+    Assert.Contains("Field1", errorDescription.Keys);
+    Assert.Contains("Field2", errorDescription.Keys);
+    Assert.Equal(2, errorDescription["Field1"].Count);
+    Assert.Single(errorDescription["Field2"]);
+    Assert.All(errorDescription["Field1"], e => Assert.StartsWith("MKT1 -", e));
 }
