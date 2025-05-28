@@ -1,22 +1,15 @@
 [Fact]
-public async Task ValidateMarketplaceIdsAsync_WhenExceptionThrown_ShouldLogAndThrow()
+public async Task ValidateMarketplaceIdsAsync_WhenMainDelegationExists_ShouldReturnInCountryDelegations()
 {
     // Arrange
-    var countrySource = "ES";
-    var marketplaceId = "MKT1";
-    var owner = "owner";
-
-    var exception = new Exception("Database error");
-
     var memoryCache = new MemoryCache(new MemoryCacheOptions());
+    var countryDelegation = new CountryDelegationSecurityData();
 
-    partnerService
-        .Setup(x => x.GetPartnerTenant(marketplaceId))
-        .ReturnsAsync("TenantMKT1");
+    partnerService.Setup(x => x.GetPartnerTenant("MKT1")).ReturnsAsync("TenantMKT1");
 
     countryDelegationRepository
-        .Setup(x => x.GetCountryDelegationByMarketplaceId(marketplaceId, owner, true)) // ← countrySourcemod = owner
-        .Throws(exception);
+        .Setup(x => x.GetCountryDelegationByMarketplaceId("MKT1", "owner", true)) // countrySourcemod = owner
+        .Returns(countryDelegation);
 
     var service = new CampaignValidationService(
         ownerRepository.Object,
@@ -28,17 +21,10 @@ public async Task ValidateMarketplaceIdsAsync_WhenExceptionThrown_ShouldLogAndTh
         mediator.Object);
 
     // Act
-    var act = async () => await service.ValidateMarketplaceIdsAsync(marketplaceId, countrySource, owner, null, null, null);
+    var (delegations, errors) = await service.ValidateMarketplaceIdsAsync("MKT1", "ES", "owner", null, null, null);
 
     // Assert
-    var thrown = await Assert.ThrowsAsync<Exception>(act);
-    Assert.Equal("Database error", thrown.Message);
-
-    plasmaLogger.Verify(x =>
-        x.WriteLog(It.IsAny<string>(),
-                   It.IsAny<string>(),
-                   It.IsAny<string>(),
-                   It.IsAny<string>(),
-                   It.Is<string>(s => s.Contains("Database error"))),
-        Times.Once);
+    Assert.Single(delegations);
+    Assert.Same(countryDelegation, delegations[0]);
+    Assert.Empty(errors.PrimaryErrors);
 }
