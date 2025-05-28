@@ -1,15 +1,15 @@
 [Fact]
-public async Task ValidateValidValues_ShouldNotAddErrors_WhenValidationIsCorrect()
+public async Task ValidateValidValues_WithMultipleMarketplaces_ShouldAddErrorsIfReturned()
 {
     // Arrange
     var campaignCommand = new CampaignCreateCommand
     {
         MarketplaceId = "MKT1",
-        CountrySource = "ES"
+        CountrySource = "ES",
+        SecondaryMarketplaces = new List<string> { "MKT2", "MKT3" }
     };
     var errorDescription = new Dictionary<string, List<string>>();
 
-    // Mock GetTenants
     var serviceMock = new Mock<CampaignValidationService>(
         ownerRepository.Object,
         plasmaLogger.Object,
@@ -22,7 +22,7 @@ public async Task ValidateValidValues_ShouldNotAddErrors_WhenValidationIsCorrect
 
     serviceMock
         .Protected()
-        .Setup<Task>("GetTenants", ItExpr.IsAny<string>(), ItExpr.IsAny<string>(), ItExpr.IsAny<string>(), ItExpr.IsAny<string>(), ItExpr.IsAny<string>())
+        .Setup<Task<(string, string)>>("GetTenants", ItExpr.IsAny<string>(), ItExpr.IsAny<string>(), ItExpr.IsAny<string>(), ItExpr.IsAny<string>(), ItExpr.IsAny<string>())
         .ReturnsAsync(("TenantOrigin", "TenantDest"));
 
     serviceMock
@@ -36,11 +36,18 @@ public async Task ValidateValidValues_ShouldNotAddErrors_WhenValidationIsCorrect
             ItExpr.IsAny<string>(),
             ItExpr.IsAny<string>(),
             ItExpr.IsAny<string>())
+        .Callback<CampaignCreateCommand, string, string, Dictionary<string, List<string>>, string, string, string, string>((_, _, _, errors, _, _, marketplace, _) =>
+        {
+            errors.AddItem("Field", $"{marketplace} - error message");
+        })
         .Returns(Task.CompletedTask);
 
     // Act
     await serviceMock.Object.ValidateValidValues(campaignCommand, "owner", "CID", "{}", errorDescription);
 
     // Assert
-    Assert.Empty(errorDescription);
+    Assert.Equal(3, errorDescription["Field"].Count);
+    Assert.Contains("MKT1 - error message", errorDescription["Field"]);
+    Assert.Contains("MKT2 - error message", errorDescription["Field"]);
+    Assert.Contains("MKT3 - error message", errorDescription["Field"]);
 }
