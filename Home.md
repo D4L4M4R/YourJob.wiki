@@ -1,15 +1,22 @@
 [Fact]
-public async Task ValidateMarketplaceIdsAsync_WhenMainDelegationExists_ShouldReturnInCountryDelegations()
+public async Task ValidateMarketplaceIdsAsync_WhenSecondaryDelegationFound_ShouldAddToCountryDelegations()
 {
     // Arrange
     var memoryCache = new MemoryCache(new MemoryCacheOptions());
-    var countryDelegation = new CountryDelegationSecurityData();
+    var mainDelegation = new CountryDelegationSecurityData();
+    var secondaryDelegation = new CountryDelegationSecurityData();
 
     partnerService.Setup(x => x.GetPartnerTenant("MKT1")).ReturnsAsync("TenantMKT1");
 
     countryDelegationRepository
-        .Setup(x => x.GetCountryDelegationByMarketplaceId("MKT1", "owner", true)) // countrySourcemod = owner
-        .Returns(countryDelegation);
+        .Setup(x => x.GetCountryDelegationByMarketplaceId("MKT1", "owner", true))
+        .Returns(mainDelegation);
+    
+    countryDelegationRepository
+        .Setup(x => x.GetCountryDelegationByMarketplaceId("MKT2", "owner", true))
+        .Returns(secondaryDelegation);
+
+    var secondaryMarketplaces = new List<string> { "MKT2" };
 
     var service = new CampaignValidationService(
         ownerRepository.Object,
@@ -21,10 +28,10 @@ public async Task ValidateMarketplaceIdsAsync_WhenMainDelegationExists_ShouldRet
         mediator.Object);
 
     // Act
-    var (delegations, errors) = await service.ValidateMarketplaceIdsAsync("MKT1", "ES", "owner", null, null, null);
+    var (delegations, errors) = await service.ValidateMarketplaceIdsAsync("MKT1", "ES", "owner", secondaryMarketplaces, null, null);
 
     // Assert
-    Assert.Single(delegations);
-    Assert.Same(countryDelegation, delegations[0]);
+    Assert.Equal(2, delegations.Count);
     Assert.Empty(errors.PrimaryErrors);
+    Assert.Empty(errors.SecondaryErrors);
 }
