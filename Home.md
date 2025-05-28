@@ -1,72 +1,108 @@
-private Mock<PartnerOrderService> CreateDefaultServiceBase(Mock<IOrderRepository> orderRepositoryParam=null, Mock<IOwnerRepository> ownerRepositoryParam = null, Mock<IStockRepository> stockRepositoryParam = null, bool mockService = false)
+using FluentAssertions;
+using Omega.Business.Models.Order;
+using Omega.Business.Partner.Models.Order;
+using System;
+using System.Collections.Generic;
+using Xunit;
+
+namespace Ald.Omega.Dispatcher.Application.PartnerOrder.Tests
 {
-    string stockWarning;
-    Dictionary<string, List<string>> dict2 = new Dictionary<string, List<string>>();
-    Dictionary<string, string> dict = new Dictionary<string, string>();
-
-    ownerRepository.Setup(p => p.GetOwnerByCountryCode(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<bool>())).ReturnsAsync(FillOwner());
-
-    serviceBusMessageRepository.Setup(p => p.AddAsync(It.IsAny<ServiceBusMessageSQL>()));
-
-    stockRepository.Setup(p => p.ProcessExternalOrder(It.IsAny<OrderHeaderCreationData>(),                
-       out dict,
-       out stockWarning)).Returns(FillProcessOrderResults());
-
-    orderRepository.Setup(p => p.GetOrderInfoById(It.IsAny<string>(), It.IsAny<IdType>())).Returns(FillOrderInfoSB());
-
-    Mock<QueueClient> queueClient = new Mock<QueueClient>();
-
-    /// <param name="stockRepository"></param>
-    /// <param name="orderRepository"></param>
-    /// <param name="mapper"></param>
-    /// <param name="plasmaLogger"></param>
-    /// <param name="campaignRepository"></param>
-    /// <param name="marketplaceDelegationRepository"></param>
-    /// <param name="serviceBusMessageRepository"></param>
-    /// <param name="ownerRepository"></param>
-    /// <param name="serviceSettings"></param>
-    /// <param name="httpClientFactory"></param>
-    /// <param name="serviceBusGeneric"></param>
-    var service = new Mock<PartnerOrderService>(
-        stockRepositoryParam?.Object ?? stockRepository.Object,
-        orderRepositoryParam?.Object ?? orderRepository.Object,
-        mapper.Object,
-        plasmaLogger.Object,
-        campaignRepository.Object,
-        marketplaceDelegationRepository.Object,
-        serviceBusMessageRepository.Object,
-        ownerRepositoryParam?.Object??ownerRepository.Object,
-        serviceSettings,
-        httpClientFactory.Object,
-        topicSender.Object,
-        null,
-        null
-        )
+    public class PartnerOrderServiceTests
     {
-        CallBase = true
-    };          
-    if (mockService)
-    {        
-        service.Setup(p => p.ValidatePartnerCustomerInfoRequiredFields(It.IsAny<string>(), It.IsAny<PartnerCustomerInformationModel>(), out dict2));
-        string newUrl = "www.newurl.com";
-        var tuple = (true, newUrl);
-        service.Setup(p => p.WaitForValidationAsync(newUrl, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>())).ReturnsAsync(tuple);
+        private readonly PartnerOrderService _service = new();
 
+        private PartnerOrderModel FillPartnerOrderModel()
+        {
+            return new PartnerOrderModel
+            {
+                Id = "ORDER123",
+                OrderStatus = "CREATED",
+                PurchaseDate = DateTime.UtcNow,
+                CountrySource = "ES",
+                MarketplaceOrderId = "MKT123",
+                Owner = "owner",
+                CampaignId = "CAMP456",
+                Pricing = new PartnerPricingModel()
+            };
+        }
 
-        service.Setup(p => p.AwaitPartnerValidation(It.IsAny<string>())).ReturnsAsync(true);
+        [Fact]
+        public void MapOrderFromPartnerOrder_ValidCommand_ShouldMapBasicFieldsCorrectly()
+        {
+            // Arrange
+            var partnerOrder = FillPartnerOrderModel();
+            var command = new InsertPartnerOrderCommand(partnerOrder, "Amazon");
 
-        service.Setup(p => p.SendSBMessage(It.IsAny<ProcessOrderResults>(), It.IsAny<OrderActions>())).ReturnsAsync(true);               
+            // Act
+            var result = _service.MapOrderFromPartnerOrder(command);
 
-        service.Setup(p => p.FillResponseAfterCreationAsync(It.IsAny<PartnerOrderCreationCommand>(), It.IsAny<ProcessOrderResults>())).ReturnsAsync(FillPartnerOrderResponseModel());
+            // Assert
+            result.Should().NotBeNull();
+            result.Id.Should().Be("ORDER123");
+            result.OrderStatus.Should().Be("CREATED");
+            result.PurchaseDate.Should().Be(partnerOrder.PurchaseDate);
+            result.CountrySource.Should().Be("ES");
+            result.MarketplaceOrderId.Should().Be("MKT123");
+            result.Owner.Should().Be("owner");
+            result.CampaignId.Should().Be("CAMP456");
+        }
 
-        service.Setup(p => p.SendProcessBusBase(It.IsAny<List<ProcessBusBase>>(), It.IsAny<List<ProcessOrderResults>>())).ReturnsAsync(FillDictionarystringResponse());
+        [Fact]
+        public void MapOrderFromPartnerOrder_NullCustomerInfo_ShouldHandleGracefully()
+        {
+            // Arrange
+            var partnerOrder = FillPartnerOrderModel();
+            partnerOrder.CustomerInfo = null;
+            var command = new InsertPartnerOrderCommand(partnerOrder, "eBay");
 
-        service.Setup(p => p.ProcessReminders(It.IsAny<PartnerOrderCreationCommand>(), It.IsAny<ProcessOrderResults>()));
+            // Act
+            var result = _service.MapOrderFromPartnerOrder(command);
+
+            // Assert
+            result.CustomerEmail.Should().BeNull();
+            result.CustomerProvince.Should().BeNull();
+        }
+
+        [Fact]
+        public void MapOrderFromPartnerOrder_WithReturnInfo_ShouldMapReturnData()
+        {
+            // Arrange
+            var partnerOrder = FillPartnerOrderModel();
+            partnerOrder.ReturnInformation = new ReturnInfoModel
+            {
+                Address1 = "Address 1",
+                City = "Madrid",
+                PostCode = "28001"
+            };
+            var command = new InsertPartnerOrderCommand(partnerOrder, "FNAC");
+
+            // Act
+            var result = _service.MapOrderFromPartnerOrder(command);
+
+            // Assert
+            result.ReturnAddress1.Should().Be("Address 1");
+            result.ReturnCity.Should().Be("Madrid");
+            result.ReturnPostCode.Should().Be("28001");
+        }
+
+        [Fact]
+        public void MapOrderFromPartnerOrder_WithCustomAttributes_ShouldMapKnownKeys()
+        {
+            // Arrange
+            var partnerOrder = FillPartnerOrderModel();
+            partnerOrder.CustomAttributes = new List<PartnerCustomAttributeModel>
+            {
+                new() { Key = "CodCot", Value = "COD123" },
+                new() { Key = "VersionCot", Value = "V1" },
+            };
+            var command = new InsertPartnerOrderCommand(partnerOrder, "LDA");
+
+            // Act
+            var result = _service.MapOrderFromPartnerOrder(command);
+
+            // Assert
+            result.CodCot.Should().Be("COD123");
+            result.VersionCot.Should().Be("V1");
+        }
     }
-    service.Setup(p => p.SendRealMessage(It.IsAny<OrderMessage>(), It.IsAny<string>())).ReturnsAsync(new Response()).Verifiable();
-
-    //From Service Base
-    service.Setup(p => p.FillOrderMessageByOrderSql(It.IsAny<OrderActions>(), It.IsAny<OrderInfoSB>(), It.IsAny<List<string>>())).Returns(OrderServiceObjectsFactory.FillOrderMessage());
-
-    return service;
 }
