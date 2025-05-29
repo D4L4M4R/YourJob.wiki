@@ -1,39 +1,84 @@
-public class CampaignValidationServiceTestable : CampaignValidationService
+[Fact]
+public async Task ValidateValidValues_ForEachMarketplace_ShouldCallGetTenantsAndValidateData()
 {
-    public CampaignValidationServiceTestable(
-        IOwnerRepository ownerRepo,
-        IPlasmaLogger logger,
-        ICountryDelegationRepository countryRepo,
-        IMemoryCache cache,
-        IPartnerService partnerService,
-        IMasterDataService masterData,
-        IMediator mediator)
-        : base(ownerRepo, logger, countryRepo, cache, partnerService, masterData, mediator)
-    {
-    }
+    // Arrange
+    var campaignCommand = GetCampaignCreateCommand(defaultMarketplaceId);
+    campaignCommand.SecondaryMarketplaces= new List<string>() { "MK2", "MK3" };
 
-    // Método público para testear el método protegido ValidateData
-    public Task ValidateDataPublic(
-        CampaignCreateCommand cmd,
-        string campaignIdLog,
-        string receivedJson,
-        Dictionary<string, List<string>> errors,
-        string origin,
-        string dest,
-        string marketplace,
-        string owner)
-    {
-        return base.ValidateData(cmd, campaignIdLog, receivedJson, errors, origin, dest, marketplace, owner);
-    }
+    var calledTenants = new List<string>();
+    var calledValidate = new List<string>();
+    var errorDescription = new Dictionary<string, List<string>>();
 
-    // Método público para testear GetTenants si lo necesitas también
-    public Task<(string origin, string destination)> GetTenantsPublic(
-        string owner,
-        string countrySource,
-        string marketplace,
-        string campaignIdLog,
-        string receivedJson)
+    var service = new CampaignValidationServiceTestable(
+        ownerRepository.Object,
+        plasmaLogger.Object,
+        countryDelegationRepository.Object,
+        cache,
+        partnerService.Object,
+        masterDataService.Object,
+        mediator.Object
+    );
+
+    service.GetTenantsCallback = (owner, country, marketplace, campaignIdLog, receivedJson) =>
     {
-        return base.GetTenants(owner, countrySource, marketplace, campaignIdLog, receivedJson);
-    }
+        calledTenants.Add(marketplace);
+        return Task.FromResult(("originTenant", "destinationTenant"));
+    };
+
+    service.ValidateDataCallback = (command, campaignIdLog, receivedJson, errorDesc, originTenant, destinationTenant, marketplace, owner) =>
+    {
+        calledValidate.Add(marketplace);
+        return Task.CompletedTask;
+    };
+
+    // Act
+    await service.ValidateValidValues(campaignCommand, "owner", "log123", "{}", errorDescription);
+
+    // Assert
+    Assert.Equal(3, calledTenants.Count);
+    Assert.Equal(3, calledValidate.Count);
+    Assert.Contains(defaultMarketplaceId, calledTenants);
+    Assert.Contains("MK2", calledTenants);
+    Assert.Contains("MK3", calledTenants);
+}
+
+[Fact]
+public async Task ValidateValidValues_WhenValidateDataReturnsErrors_ShouldAddValidationErrors()
+{
+    // Arrange
+    var campaignCommand = GetCampaignCreateCommand(defaultMarketplaceId);
+
+    var errorDescription = new Dictionary<string, List<string>>();
+
+    var service = new CampaignValidationServiceTestable(
+        ownerRepository.Object,
+        plasmaLogger.Object,
+        countryDelegationRepository.Object,
+        cache,
+        partnerService.Object,
+        masterDataService.Object,
+        mediator.Object
+    );
+
+    service.GetTenantsCallback = (_, _, _, _, _) =>
+    {
+        return Task.FromResult(("originTenant", "destinationTenant"));
+    };
+
+    service.ValidateDataCallback = (command, campaignIdLog, receivedJson, errors, originTenant, destinationTenant, marketplace, owner) =>
+    {
+        errors.AddItem("Brand", $"{defaultMarketplaceId} - Invalid brand");
+        errors.AddItem("Color", $"{defaultMarketplaceId} - Invalid color");
+        return Task.CompletedTask;
+    };
+
+    // Act
+    await service.ValidateValidValues(campaignCommand, "owner", "log123", "{}", errorDescription);
+
+    // Assert
+    Assert.Equal(2, errorDescription.Count);
+    Assert.True(errorDescription.ContainsKey("Brand"));
+    Assert.True(errorDescription.ContainsKey("Color"));
+    Assert.Contains($"{defaultMarketplaceId} - Invalid brand", errorDescription["Brand"]);
+    Assert.Contains($"{defaultMarketplaceId} - Invalid color", errorDescription["Color"]);
 }
