@@ -1,98 +1,147 @@
 [Fact]
-public void FillAllImagesInFullCampaignSQL_ShouldMapAndSetImages()
+public async Task ValidatePutImages_WhenValidatorThrows_ShouldLogAndThrow()
 {
     // Arrange
-    var campaign = new Campaign { I18NItems = new List<I18nItems> { CampaignImagesFactory.GetI18nItem() } };
+    var command = new Fixture().Create<ImageUpdateCommand>();
+    _imagesUpdateValidator.Setup(v => v.ValidateAsync(It.IsAny<ImageUpdateCommand>(), default))
+                          .ThrowsAsync(new Exception("validation failure"));
+
+    // Act
+    Func<Task> act = async () => await _campaignImagesService.Object.ValidatePutImages(command);
+
+    // Assert
+    await act.Should().ThrowAsync<Exception>().WithMessage("*validation failure*");
+    _plasmaLogger.Verify(x => x.WriteLog(It.IsAny<string>(), LogCodes.Error, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+}
+
+
+[Fact]
+public void FillAllImagesInFullCampaignSQL_WhenMappingFails_ShouldThrow()
+{
+    // Arrange
+    var campaign = new Campaign
+    {
+        I18NItems = new List<I18nItems> { CampaignImagesFactory.GetI18nItem() }
+    };
     var campaignSQL = new CampaignSQL();
 
-    _campaignImagesService.Setup(s => s.MapImageSQL(It.IsAny<Image>())).Returns(new ImageSQL("-", "-", "-", InfrastructureConstants.ImageStatus.Created));
+    _campaignImagesService.Setup(s => s.MapImageSQL(It.IsAny<Image>())).Throws(new NotImplementedException("View mapping error"));
 
     // Act
-    _campaignImagesService.Object.FillAllImagesInFullCampaignSQL(campaign, campaignSQL);
+    Action act = () => _campaignImagesService.Object.FillAllImagesInFullCampaignSQL(campaign, campaignSQL);
 
     // Assert
-    campaignSQL.Images.Should().NotBeNull();
-    campaignSQL.Images.Should().NotBeEmpty();
+    act.Should().Throw<NotImplementedException>().WithMessage("*View mapping error*");
 }
 
-
 [Fact]
-public void FillAllImagesData_ShouldMapImagesToCampaignData()
+public void FillAllImagesData_WhenMappingFails_ShouldThrow()
 {
     // Arrange
-    var campaign = new Campaign { I18NItems = new List<I18nItems> { CampaignImagesFactory.GetI18nItem() } };
+    var campaign = new Campaign
+    {
+        I18NItems = new List<I18nItems> { CampaignImagesFactory.GetI18nItem() }
+    };
     var campaignData = new CampaignData();
 
-    _campaignImagesService.Setup(s => s.MapImageData(It.IsAny<Image>())).Returns(new CampaignData.ImageData("-", "-", "-", 1, null));
+    _campaignImagesService.Setup(s => s.MapImageData(It.IsAny<Image>())).Throws(new NotImplementedException("View mapping error"));
 
     // Act
-    _campaignImagesService.Object.FillAllImagesData(campaign, campaignData);
+    Action act = () => _campaignImagesService.Object.FillAllImagesData(campaign, campaignData);
 
     // Assert
-    campaignData.Images.Should().NotBeNull();
-    campaignData.Images.Should().NotBeEmpty();
+    act.Should().Throw<NotImplementedException>().WithMessage("*View mapping error*");
 }
 
 [Fact]
-public void MapImageSQL_WithValidView_ShouldMapCorrectly()
+public void ListAllImages_WhenMapperFails_ShouldThrow()
 {
     // Arrange
-    var image = new Image { Id = "1", CountryImageId = "C1", UrlCountry = "http://img", View = "top" };
-    
+    var dto = CampaignImagesFactory.GetImageModelModificationDTO();
+    _mapper.Setup(m => m.Map<List<Image>>(It.IsAny<List<ImageModelCreationDTO>>()))
+           .Throws(new AutoMapperMappingException("Mapping failed"));
+
     // Act
-    var result = _campaignImagesService.Object.MapImageSQL(image);
+    Action act = () => _campaignImagesService.Object.ListAllImages(dto);
 
     // Assert
-    result.CountryImageId.Should().Be("C1");
-    result.UrlCountry.Should().Be("http://img");
+    act.Should().Throw<AutoMapperMappingException>().WithMessage("*Mapping failed*");
 }
 
 
 [Fact]
-public async Task DeleteCampaignImagesFromBlob_WithValidParams_ShouldCallHelper()
+public void MapImageSQL_WhenInvalidView_ThrowsException()
 {
     // Arrange
-    var images = new List<Image> { new Image() };
-    var campaignId = "C123";
-    _imageHelper.Setup(h => h.DeleteImagesFromBlob(images, It.IsAny<AzureStorageConfig>(), campaignId)).ReturnsAsync(true);
+    var image = new Image { View = "unknown-view" }; // No mapeable
 
     // Act
-    var result = await _campaignImagesService.Object.DeleteCampaignImagesFromBlob(images, campaignId);
+    Action act = () => _campaignImagesService.Object.MapImageSQL(image);
 
     // Assert
-    result.Should().BeTrue();
+    act.Should().Throw<NotImplementedException>();
+}
+
+[Fact]
+public void MapImageData_WhenInvalidView_ThrowsException()
+{
+    // Arrange
+    var image = new Image { View = "invalid-view" };
+
+    // Act
+    Action act = () => _campaignImagesService.Object.MapImageData(image);
+
+    // Assert
+    act.Should().Throw<NotImplementedException>();
 }
 
 
 [Fact]
-public async Task SetAllImages_WithUpdateUrlFalse_ShouldCallUpdateMethods()
+public async Task DeleteCampaignImagesFromBlob_WithEmptyId_ShouldThrowArgumentException()
+{
+    // Arrange
+    var images = new List<Image>();
+
+    // Act
+    Func<Task> act = async () => await _campaignImagesService.Object.DeleteCampaignImagesFromBlob(images, "");
+
+    // Assert
+    await act.Should().ThrowAsync<ArgumentException>().WithMessage("*cannot be null or whitespace*");
+}
+
+
+[Fact]
+public async Task SetAllImages_WhenProcessMainImageThrows_ShouldThrow()
 {
     // Arrange
     var campaign = CampaignImagesFactory.GetCampaignImageList();
     var images = CampaignImagesFactory.GetValidImageCommandList();
 
-    _campaignImagesService.Setup(s => s.UpdateMainImage(It.IsAny<ImageCommand>(), It.IsAny<SimplyCosmosCampaign>())).Returns(true);
-    _campaignImagesService.Setup(s => s.UpdateOtherImages(It.IsAny<SimplyCosmosCampaign>(), It.IsAny<List<ImageCommand>>())).Returns(true);
+    _campaignImagesService.Setup(p => p.ProcessMainImage(It.IsAny<ImageCommand>(), It.IsAny<SimplyCosmosCampaign>()))
+                          .ThrowsAsync(new Exception("Main image error"));
 
     // Act
-    var result = await _campaignImagesService.Object.SetAllImages(campaign, images, updateUrl: false);
+    Func<Task> act = async () => await _campaignImagesService.Object.SetAllImages(campaign, images, true);
 
     // Assert
-    result.Should().BeEmpty();
+    await act.Should().ThrowAsync<Exception>().WithMessage("*Main image error*");
 }
 
 
 [Fact]
-public void UpdateOtherImages_WithBike_ShouldUpdateSuccessfully()
+public void UpdateOtherImages_BikeImagesNotFound_ShouldThrow()
 {
     // Arrange
     var campaign = CampaignImagesFactory.GetCampaignWithBikeImageList();
-    var images = CampaignImagesFactory.GetValidImageCommandList();
+    campaign.BikeOtherImages = new List<Image>(); // vacía para forzar el fallo en First()
+    var images = new List<ImageCommand>
+    {
+        new ImageCommand { UrlCountry = "notfound", CountryImageId = "unknown" }
+    };
 
     // Act
-    var result = _campaignImagesService.Object.UpdateOtherImages(campaign, images);
+    Action act = () => _campaignImagesService.Object.UpdateOtherImages(campaign, images);
 
     // Assert
-    result.Should().BeTrue();
-    campaign.BikeOtherImages.Should().HaveCount(images.Count);
+    act.Should().Throw<InvalidOperationException>(); // Provocado por First() sin match
 }
