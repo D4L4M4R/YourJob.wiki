@@ -1,10 +1,25 @@
-De lo que me has pasado, en la línea
+var client = _factory.WithWebHostBuilder(builder =>
+{
+    builder.ConfigureTestServices(services =>
+    {
+        services.AddScoped<ICampaignService, CampaignService>();
+        services.AddScoped<ICampaignCosmosDBServices, CampaignCosmosDBServices>();
+    });
 
-app.Use(async (context, next) =>
+    builder.Configure(app =>
+    {
+        app.Use((context, next) =>
+        {
+            var claims = new List<Claim>
+            {
+                new Claim("name", "TestUser"),
+                new Claim(ClaimTypes.Name, "TestUser"),
+                new Claim(ClaimTypes.Role, "Admin")
+            };
+            var identity = new ClaimsIdentity(claims, "mock");
+            context.User = new ClaimsPrincipal(identity);
 
-Me señala el símbolo =>
-
-y me dice
-
-Severity	Code	Description	Project	File	Line	Suppression State
-Error (active)	CS1593	Delegate 'Func<RequestDelegate, RequestDelegate>' does not take 2 arguments	OmegaAdminAPI.Tests	C:\Projects\Omega-API\Plasma2API\XUnitTestOmegaAdminAPI\Controllers\CampaignsControllerTest_L2.cs	161	
+            return next(context); // ESTA LÍNEA es CLAVE
+        });
+    });
+}).CreateClient();
