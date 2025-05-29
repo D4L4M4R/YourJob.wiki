@@ -1,33 +1,21 @@
-En este test:
+[Fact]
+public void UpdateOtherImages_WithBike_ShouldUpdateSuccessfully()
+{
+    // Arrange
+    var campaign = CampaignImagesFactory.GetCampaignWithBikeImageList();
 
-        [Fact]
-        public void UpdateOtherImages_WithBike_ShouldUpdateSuccessfully()
-        {
-            // Arrange
-            var campaign = CampaignImagesFactory.GetCampaignWithBikeImageList();
-            var images = CampaignImagesFactory.GetValidImageCommandList();
+    var matchingCommand = new ImageCommand
+    {
+        UrlCountry = campaign.BikeOtherImages[0].UrlCountry,
+        CountryImageId = campaign.BikeOtherImages[0].CountryImageId
+    };
 
-            // Act
-            var result = _campaignImagesService.Object.UpdateOtherImages(campaign, images);
+    var images = new List<ImageCommand> { matchingCommand };
 
-            // Assert
-            result.Should().BeTrue();
-            campaign.BikeOtherImages.Should().HaveCount(images.Count);
-        }
+    // Act
+    var result = _campaignImagesService.Object.UpdateOtherImages(campaign, images);
 
-Me da este error:
-
-Message: 
-  System.InvalidOperationException : Sequence contains no matching element
-
-Stack Trace: 
-  ThrowHelper.ThrowNoMatchException()
-  Enumerable.First[TSource](IEnumerable`1 source, Func`2 predicate)
-  CampaignImagesService.UpdateOtherImages(SimplyCosmosCampaign campaign, List`1 otherImages) line 664
-  CampaignImagesServiceTest_L0.UpdateOtherImages_WithBike_ShouldUpdateSuccessfully() line 1018
-  RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
-  MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
-
-Pasa en lalínea:
-
-var imageCosmos = listOfImages.First(x => x.UrlCountry == image.UrlCountry && x.CountryImageId == image.CountryImageId);
+    // Assert
+    result.Should().BeTrue();
+    campaign.BikeOtherImages.Should().HaveCount(1);
+}
