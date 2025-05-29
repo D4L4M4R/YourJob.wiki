@@ -1,22 +1,10 @@
-var client = _factory.WithWebHostBuilder(builder =>
-{
-    builder.Configure(app =>
-    {
-        app.Use(async (context, next) =>
-        {
-            var claims = new List<Claim>
-            {
-                new Claim("name", "TestUser"),
-                new Claim(ClaimTypes.Name, "TestUser")
-            };
-            var identity = new ClaimsIdentity(claims, "mock");
-            context.User = new ClaimsPrincipal(identity);
-            await next.Invoke();
-        });
-    });
-    builder.ConfigureTestServices(services =>
-    {
-        services.AddScoped<ICampaignService, CampaignService>();
-        services.AddScoped<ICampaignCosmosDBServices, CampaignCosmosDBServices>();
-    });
-}).CreateClient();
+De lo que me has pasado, en la línea
+
+app.Use(async (context, next) =>
+
+Me señala el símbolo =>
+
+y me dice
+
+Severity	Code	Description	Project	File	Line	Suppression State
+Error (active)	CS1593	Delegate 'Func<RequestDelegate, RequestDelegate>' does not take 2 arguments	OmegaAdminAPI.Tests	C:\Projects\Omega-API\Plasma2API\XUnitTestOmegaAdminAPI\Controllers\CampaignsControllerTest_L2.cs	161	
