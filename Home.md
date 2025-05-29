@@ -1,84 +1,113 @@
-[Fact]
-public async Task ValidateValidValues_ForEachMarketplace_ShouldCallGetTenantsAndValidateData()
+public class CampaignValidationServiceTestable : CampaignValidationService
 {
-    // Arrange
-    var campaignCommand = GetCampaignCreateCommand(defaultMarketplaceId);
-    campaignCommand.SecondaryMarketplaces= new List<string>() { "MK2", "MK3" };
-
-    var calledTenants = new List<string>();
-    var calledValidate = new List<string>();
-    var errorDescription = new Dictionary<string, List<string>>();
-
-    var service = new CampaignValidationServiceTestable(
-        ownerRepository.Object,
-        plasmaLogger.Object,
-        countryDelegationRepository.Object,
-        cache,
-        partnerService.Object,
-        masterDataService.Object,
-        mediator.Object
-    );
-
-    service.GetTenantsCallback = (owner, country, marketplace, campaignIdLog, receivedJson) =>
+    public CampaignValidationServiceTestable(
+        IOwnerRepository ownerRepo,
+        IPlasmaLogger logger,
+        ICountryDelegationRepository countryRepo,
+        IMemoryCache cache,
+        IPartnerService partnerService,
+        IMasterDataService masterData,
+        IMediator mediator)
+        : base(ownerRepo, logger, countryRepo, cache, partnerService, masterData, mediator)
     {
-        calledTenants.Add(marketplace);
-        return Task.FromResult(("originTenant", "destinationTenant"));
-    };
+    }
 
-    service.ValidateDataCallback = (command, campaignIdLog, receivedJson, errorDesc, originTenant, destinationTenant, marketplace, owner) =>
-    {
-        calledValidate.Add(marketplace);
-        return Task.CompletedTask;
-    };
+    // Métodos virtuales que puedes sobreescribir si quieres controlar el comportamiento
+    protected internal override Task<(string, string)> GetTenants(
+        string owner, string countrySource, string marketplace, string campaignIdLog, string receivedJson)
+        => base.GetTenants(owner, countrySource, marketplace, campaignIdLog, receivedJson);
 
-    // Act
-    await service.ValidateValidValues(campaignCommand, "owner", "log123", "{}", errorDescription);
-
-    // Assert
-    Assert.Equal(3, calledTenants.Count);
-    Assert.Equal(3, calledValidate.Count);
-    Assert.Contains(defaultMarketplaceId, calledTenants);
-    Assert.Contains("MK2", calledTenants);
-    Assert.Contains("MK3", calledTenants);
+    protected internal override Task ValidateData(
+        CampaignCreateCommand cmd,
+        string campaignIdLog,
+        string receivedJson,
+        Dictionary<string, List<string>> errors,
+        string origin,
+        string dest,
+        string marketplace,
+        string owner)
+        => base.ValidateData(cmd, campaignIdLog, receivedJson, errors, origin, dest, marketplace, owner);
 }
+
+
+public class CampaignValidationServiceWithErrors : CampaignValidationServiceTestable
+{
+    public CampaignValidationServiceWithErrors(
+        IOwnerRepository ownerRepo,
+        IPlasmaLogger logger,
+        ICountryDelegationRepository countryRepo,
+        IMemoryCache cache,
+        IPartnerService partnerService,
+        IMasterDataService masterData,
+        IMediator mediator)
+        : base(ownerRepo, logger, countryRepo, cache, partnerService, masterData, mediator)
+    {
+    }
+
+    protected internal override Task ValidateData(
+        CampaignCreateCommand cmd,
+        string campaignIdLog,
+        string receivedJson,
+        Dictionary<string, List<string>> errors,
+        string origin,
+        string dest,
+        string marketplace,
+        string owner)
+    {
+        errors.AddItem("Brand", $"{marketplace} - Invalid brand");
+        errors.AddItem("Color", $"{marketplace} - Invalid color");
+        return Task.CompletedTask;
+    }
+}
+
+
+public class CampaignValidationServiceWithTenantException : CampaignValidationServiceTestable
+{
+    public CampaignValidationServiceWithTenantException(
+        IOwnerRepository ownerRepo,
+        IPlasmaLogger logger,
+        ICountryDelegationRepository countryRepo,
+        IMemoryCache cache,
+        IPartnerService partnerService,
+        IMasterDataService masterData,
+        IMediator mediator)
+        : base(ownerRepo, logger, countryRepo, cache, partnerService, masterData, mediator)
+    {
+    }
+
+    protected internal override Task<(string, string)> GetTenants(
+        string owner, string countrySource, string marketplace, string campaignIdLog, string receivedJson)
+        => throw new Exception("Error from GetTenants");
+}
+
+
+
+
+
 
 [Fact]
 public async Task ValidateValidValues_WhenValidateDataReturnsErrors_ShouldAddValidationErrors()
 {
     // Arrange
     var campaignCommand = GetCampaignCreateCommand(defaultMarketplaceId);
-
     var errorDescription = new Dictionary<string, List<string>>();
 
-    var service = new CampaignValidationServiceTestable(
+    var service = new CampaignValidationServiceTestableWithErrors(
         ownerRepository.Object,
         plasmaLogger.Object,
         countryDelegationRepository.Object,
         cache,
         partnerService.Object,
         masterDataService.Object,
-        mediator.Object
-    );
-
-    service.GetTenantsCallback = (_, _, _, _, _) =>
-    {
-        return Task.FromResult(("originTenant", "destinationTenant"));
-    };
-
-    service.ValidateDataCallback = (command, campaignIdLog, receivedJson, errors, originTenant, destinationTenant, marketplace, owner) =>
-    {
-        errors.AddItem("Brand", $"{defaultMarketplaceId} - Invalid brand");
-        errors.AddItem("Color", $"{defaultMarketplaceId} - Invalid color");
-        return Task.CompletedTask;
-    };
+        mediator.Object);
 
     // Act
     await service.ValidateValidValues(campaignCommand, "owner", "log123", "{}", errorDescription);
 
     // Assert
     Assert.Equal(2, errorDescription.Count);
-    Assert.True(errorDescription.ContainsKey("Brand"));
-    Assert.True(errorDescription.ContainsKey("Color"));
+    Assert.Contains("Brand", errorDescription.Keys);
+    Assert.Contains("Color", errorDescription.Keys);
     Assert.Contains($"{defaultMarketplaceId} - Invalid brand", errorDescription["Brand"]);
     Assert.Contains($"{defaultMarketplaceId} - Invalid color", errorDescription["Color"]);
 }
