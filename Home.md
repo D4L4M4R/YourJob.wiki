@@ -1,41 +1,34 @@
-public class FakeAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
-{
-    public FakeAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder, ISystemClock clock)
-        : base(options, logger, encoder, clock) { }
-
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+	public class MockAuthorizationOmegaAdminAPIFactoryProgram<TProgram>
+        : BaseOmegaAdminAPIFactoryProgram<TProgram> where TProgram : class
     {
-        var claims = new[]
+        /// <summary>
+        /// Configure test services
+        /// </summary>
+        /// <param name="builder"></param>
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            new Claim("name", "TestUser"),
-            new Claim(ClaimTypes.Name, "TestUser"),
-            new Claim(ClaimTypes.Role, "Admin"),
-        };
+            builder.ConfigureTestServices(services =>
+            {
+                // Don't run IHostedServices when running as a test
+                services.RemoveAll(typeof(IHostedService));
+                services.AddScoped<IOwnerService, OwnerService>();
+                services.AddScoped<IOwnerRepository, OwnerRepository>();
+				services.AddScoped<ICountryAccess, CountryAccessMock>();
+				services.AddSingleton<IAuthorizationHandler, RolesHandlerTesting>();
 
-        var identity = new ClaimsIdentity(claims, "Fake");
-        var principal = new ClaimsPrincipal(identity);
-        var ticket = new AuthenticationTicket(principal, "Fake");
+				services.Configure<AuthenticationOptions>(o =>
+				{
+					if (o.Schemes is List<AuthenticationSchemeBuilder> schemes)
+					{		
+						schemes.RemoveAll(s => s.Name == AuthenticationOmegaSchemes.AAD);
+						o.SchemeMap.Remove(AuthenticationOmegaSchemes.AAD);
+					}
+				});
 
-        return Task.FromResult(AuthenticateResult.Success(ticket));
+				//Add a authentication by default
+				services.AddAuthentication(AuthenticationOmegaSchemes.AAD)
+                .AddScheme<AuthenticationSchemeOptions, ConsoleAuthHandler>(
+						AuthenticationOmegaSchemes.AAD, options => { });
+            });
+        }
     }
-}
-
-
-var client = _factory.WithWebHostBuilder(builder =>
-{
-    builder.ConfigureTestServices(services =>
-    {
-        services.AddScoped<ICampaignService, CampaignService>();
-        services.AddScoped<ICampaignCosmosDBServices, CampaignCosmosDBServices>();
-
-        // Sobrescribimos el esquema de autenticación
-        services.AddAuthentication("Fake")
-                .AddScheme<AuthenticationSchemeOptions, FakeAuthHandler>("Fake", options => { });
-
-        services.PostConfigureAll<AuthenticationOptions>(options =>
-        {
-            options.DefaultAuthenticateScheme = "Fake";
-            options.DefaultChallengeScheme = "Fake";
-        });
-    });
-}).CreateClient();
