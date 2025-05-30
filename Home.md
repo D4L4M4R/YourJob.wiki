@@ -1,37 +1,64 @@
-[Fact]
-        public async Task UpdateSQLCampaign_ShouldUpdateSuccessfully()
-        {
-            var command = new CampaignCommand
-            {
-                CampaignGroupId = 1,
-                PlateNumber = "1234ABC",
-                Category = "TestCat",
-                UsedCar = true,
-                Sold = false
-            };
-
-            var campaignGroup = new CampaignGroupSQL(Mock.Of<CarSQL>(), "", true, false, "", "");
-
-            _campaignRepository.Setup(r => r.GetCampaignGroupById(command.CampaignGroupId.Value))
-                .ReturnsAsync(campaignGroup);
-
-            await _service.UpdateSQLCampaign(command);
-
-            campaignGroup.PlateNumber.Should().Be(command.PlateNumber);
-            campaignGroup.Category.Should().Be(command.Category);
-            campaignGroup.UsedCar.Should().Be(command.UsedCar);
-        }
+He ajustado el test que me has pasado porque no estaba bien:
 
         [Fact]
-        public async Task UpdateCosmosCampaign_ShouldUpdateSuccessfully()
+        public void UpdateCosmosCampaign_ShouldUpdateSuccessfully()
         {
-            var command = new CampaignCommand { CampaignOmegaId = "OMEGA123" };
-            var campaign = new Campaign { CampaignOmegaId = "OMEGA123" };
+            //Arrange
+            var command = GetCampaignModelModification();
+            var campaign = GetCampaign();
 
-            _campaignRepository.Setup(r => r.GetSimplyCampaignByOmegaId(command.CampaignOmegaId))
-                .ReturnsAsync(campaign);
+            var cServiceCustom = GetDefaultCampaignService();
 
-            await _service.UpdateCosmosCampaign(command);
+			//Act            
+            cServiceCustom.Object.UpdateCosmosCampaign(command, campaign);
 
-            _campaignRepository.Verify(r => r.UpdateCosmosCampaign(It.Is<Campaign>(c => c.CampaignOmegaId == command.CampaignOmegaId)), Times.Once);
+            //Assert
+            campaign.Category.Should().Be(command.Category);
+            campaign.ConditionType.Should().Be(command.ConditionType);
+            campaign.Currency.Should().Be(command.Currency);
+            campaign.FirstRegistrationDate.Should().Be(string.IsNullOrEmpty(command.FirstRegistrationDate) ? new Nullable<DateTime>() : DateTime.Parse(command.FirstRegistrationDate));
+            campaign.Location.Should().Be(command.Location);
+            campaign.Mileage.Should().Be(command.Mileage);
+            campaign.MileageUnitOfMeasure.Should().Be(command.MileageUnitOfMeasure);
+            campaign.PartnerBrand.Should().Be(command.PartnerBrand);
+            campaign.PartnerLogo.Should().Be(command.PartnerLogo);
+            campaign.PreviousOwnerCount.Should().Be(command.PreviousOwnerCount);
+            campaign.SubconditionType.Should().Be(command.SubconditionType);
+            campaign.Vat.Should().Be(command.Vat);
+            campaign.YearFirstRegistration.Should().Be(command.YearFirstRegistration);
+            campaign.WarrantyDuration.Should().Be(command.WarrantyDuration);
+            campaign.WarrantyDurationUnitOfMeasure.Should().Be(command.WarrantyDurationUnitOfMeasure);
         }
+
+Este es el método que está testeando:
+
+		internal protected virtual void UpdateCosmosCampaign(CampaignModelModificationDTO campaignModel, Campaign campaignCosmos)
+		{
+			campaignCosmos.Category = campaignModel.Category;
+			campaignCosmos.ConditionType = campaignModel.ConditionType;
+			campaignCosmos.Currency = campaignModel.Currency;
+			campaignCosmos.FirstRegistrationDate = string.IsNullOrEmpty(campaignModel.FirstRegistrationDate) ? new Nullable<DateTime>() : DateTime.Parse(campaignModel.FirstRegistrationDate);
+			campaignCosmos.Location = campaignModel.Location;
+			campaignCosmos.Mileage = campaignModel.Mileage;
+			campaignCosmos.MileageUnitOfMeasure = campaignModel.MileageUnitOfMeasure;
+			campaignCosmos.PartnerBrand = campaignModel.PartnerBrand;
+			campaignCosmos.PartnerLogo = campaignModel.PartnerLogo;
+			campaignCosmos.PreviousOwnerCount = campaignModel.PreviousOwnerCount;
+			campaignCosmos.SubconditionType = campaignModel.SubconditionType;
+			campaignCosmos.Vat = campaignModel.Vat;
+			campaignCosmos.YearFirstRegistration = campaignModel.YearFirstRegistration;
+			campaignCosmos.WarrantyDuration = campaignModel.WarrantyDuration;
+			campaignCosmos.WarrantyDurationUnitOfMeasure = campaignModel.WarrantyDurationUnitOfMeasure;
+			//I18Items
+			foreach (var i18nItemsMoodel in campaignModel.I18NItems)
+			{
+				var i18nItems = campaignCosmos.I18NItems.SingleOrDefault(x => x.Locale == i18nItemsMoodel.Locale);
+				if (i18nItems == null)
+				{
+					continue;
+				}
+				_mapper.Map(i18nItemsMoodel, i18nItems);
+			}
+		}
+
+Necesito añadir al final de mi test, los assert necesarios para cubrir el foreach del método
