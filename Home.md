@@ -1,10 +1,11 @@
-[Fact]
-        public async Task UpdateSQLCampaign_Should_Call_Repository()
+        [Fact]
+        public async Task UpdateSQLCampaign_ShouldCallRepositoryWithMappedCampaign()
         {
-            var command = _fixture.Create<CampaignCommand>();
-            var campaign = _fixture.Create<Campaign>();
+            var command = new CampaignCommand();
+            var campaign = new Campaign();
 
             _mapper.Setup(m => m.Map<Campaign>(command)).Returns(campaign);
+            _campaignRepository.Setup(r => r.UpdateCampaign(campaign)).Returns(Task.CompletedTask);
 
             await _service.UpdateSQLCampaign(command);
 
@@ -12,12 +13,13 @@
         }
 
         [Fact]
-        public async Task UpdateCosmosCampaign_Should_Call_Repository()
+        public async Task UpdateCosmosCampaign_ShouldCallRepositoryWithMappedCampaign()
         {
-            var command = _fixture.Create<CampaignCommand>();
-            var campaign = _fixture.Create<Campaign>();
+            var command = new CampaignCommand();
+            var campaign = new Campaign();
 
             _mapper.Setup(m => m.Map<Campaign>(command)).Returns(campaign);
+            _campaignRepository.Setup(r => r.UpdateCosmosCampaign(campaign)).Returns(Task.CompletedTask);
 
             await _service.UpdateCosmosCampaign(command);
 
