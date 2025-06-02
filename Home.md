@@ -1,118 +1,71 @@
-Vale, ahora necesito cubrir esta clase:
-
-using Ald.Omega.Dispatcher.Domain;
-using Ald.Omega.PlasmaLogger.Interfaces;
-using Infrastructure;
-using Microsoft.Extensions.Options;
-using Newtonsoft.Json;
-using Omega.Business.Base.Enums;
-using System.IO;
-using System.Net.Http;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace Ald.Omega.Dispatcher.Application.Services
-{
-    /// <summary>
-    /// Service to get Partner data
-    /// </summary>
-    public class PartnerService : IPartnerService
-    {
-        /// <summary>
-        /// PlasmaLogger
-        /// </summary>
-        protected readonly IPlasmaLogger _plasmaLogger;
-        /// <summary>
-        /// ServiceSettings
-        /// </summary>
-        private readonly ServiceSettings _serviceSettings;
-        /// <summary>
-        /// HttpClientFactory
-        /// </summary>
-        IHttpClientFactory _httpClientFactory = null;
-
-        /// <summary>
-        /// Constructor
-        /// </summary>
-        /// <param name="plasmaLogger"></param>
-        /// <param name="serviceSettings"></param>
-        /// <param name="httpClientFactory"></param>
-        public PartnerService(IPlasmaLogger plasmaLogger, IOptions<ServiceSettings> serviceSettings, IHttpClientFactory httpClientFactory)
+[Fact]
+        public async Task GetPartnerTenant_ShouldReturnTenant_WhenResponseIsValid()
         {
-            _plasmaLogger = plasmaLogger;
-            _serviceSettings = serviceSettings.Value;
-            _httpClientFactory = httpClientFactory;
-        }
-
-        /// <summary>
-        /// Get partner tenant
-        /// </summary>
-        /// <param name="code"></param>
-        /// <returns></returns>
-        public async Task<string> GetPartnerTenant(string code)
-        {
-            var client = _httpClientFactory.CreateClient("OmegaPartnerAPI");
-            var uri = _serviceSettings.uriPartner + "Partners/" + code;
-            var response = await client.GetAsync(uri);
-            if (!response.IsSuccessStatusCode)
+            // Arrange
+            var expectedTenant = "tenant-value";
+            var partner = new { Tenant = expectedTenant };
+            var responseMessage = new HttpResponseMessage(HttpStatusCode.OK)
             {
-                _plasmaLogger.WriteLog(code, LogCodes.Warning, errorDescription: $"{uri} to get partner returns {response?.StatusCode}");
-                return null;
-            }
+                Content = new StringContent(JsonConvert.SerializeObject(partner), Encoding.UTF8, "application/json")
+            };
 
-            var partner = await FromResultToJson<Partner>(response);
+            var httpClient = MockHttpClient(responseMessage);
+            _httpClientFactory.Setup(f => f.CreateClient("OmegaPartnerAPI")).Returns(httpClient);
+            var service = new PartnerService(_plasmaLogger.Object, _serviceSettings, _httpClientFactory.Object);
 
-            if(string.IsNullOrEmpty(partner.Tenant))
-            {
-                return code;
-            }
+            // Act
+            var result = await service.GetPartnerTenant("123");
 
-            return partner.Tenant;
+            // Assert
+            Assert.Equal(expectedTenant, result);
         }
 
-        private async Task<T> FromResultToJson<T>(HttpResponseMessage response)
+        [Fact]
+        public async Task GetPartnerTenant_ShouldReturnCode_WhenTenantIsNullOrEmpty()
         {
-            if (response != null && response.IsSuccessStatusCode)
+            // Arrange
+            var partner = new { Tenant = string.Empty };
+            var responseMessage = new HttpResponseMessage(HttpStatusCode.OK)
             {
-                var receiveStream = await response.Content.ReadAsStreamAsync();
-                var readStream = new StreamReader(receiveStream, Encoding.UTF8);
-                var text = readStream.ReadToEnd();
-                return JsonConvert.DeserializeObject<T>(text);
-            }
-            return default(T);
+                Content = new StringContent(JsonConvert.SerializeObject(partner), Encoding.UTF8, "application/json")
+            };
+
+            var httpClient = MockHttpClient(responseMessage);
+            _httpClientFactory.Setup(f => f.CreateClient("OmegaPartnerAPI")).Returns(httpClient);
+            var service = new PartnerService(_plasmaLogger.Object, _serviceSettings, _httpClientFactory.Object);
+
+            // Act
+            var result = await service.GetPartnerTenant("456");
+
+            // Assert
+            Assert.Equal("456", result);
         }
-    }
-}
 
-
-Ya tengo la clase de tests preparada:
-
-using Ald.Omega.PlasmaLogger.Interfaces;
-using Infrastructure;
-using Microsoft.Extensions.Options;
-using Moq;
-using Plasma2API.Services.Tests.Factories;
-using System.Diagnostics.CodeAnalysis;
-using System.Net.Http;
-using Xunit;
-
-namespace Plasma2API.Services.Test
-{
-    [Trait("Level", "L0")]
-    [ExcludeFromCodeCoverage]
-    public class PartnerServiceTest_L0
-    {
-        protected readonly Mock<IPlasmaLogger> _plasmaLogger;
-        protected readonly IOptions<ServiceSettings> _serviceSettings;
-        Mock<IHttpClientFactory> _httpClientFactory;
-
-        public PartnerServiceTest_L0()
+        [Fact]
+        public async Task GetPartnerTenant_ShouldLogWarningAndReturnNull_WhenResponseIsUnsuccessful()
         {
-            _plasmaLogger = new Mock<IPlasmaLogger>();
-            _serviceSettings = Options.Create<ServiceSettings>(SettingsFactory.GetServiceSettings());
-            _httpClientFactory = new Mock<IHttpClientFactory>();
+            // Arrange
+            var responseMessage = new HttpResponseMessage(HttpStatusCode.BadRequest);
+            var httpClient = MockHttpClient(responseMessage);
+
+            _httpClientFactory.Setup(f => f.CreateClient("OmegaPartnerAPI")).Returns(httpClient);
+            var service = new PartnerService(_plasmaLogger.Object, _serviceSettings, _httpClientFactory.Object);
+
+            // Act
+            var result = await service.GetPartnerTenant("789");
+
+            // Assert
+            Assert.Null(result);
+            _plasmaLogger.Verify(p => p.WriteLog("789", LogCodes.Warning, It.Is<string>(s => s.Contains("Partners/789"))), Times.Once);
         }
 
+        private HttpClient MockHttpClient(HttpResponseMessage responseMessage)
+        {
+            var handler = new Mock<HttpMessageHandler>();
+            handler
+                .Protected()
+                .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+                .ReturnsAsync(responseMessage);
 
-    }
-}
+            return new HttpClient(handler.Object);
+        }
