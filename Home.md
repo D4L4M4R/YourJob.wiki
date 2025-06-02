@@ -1,8 +1,1 @@
-Message: 
-Moq.MockException : 
-Expected invocation on the mock once, but was 0 times: x => x.SendGenericMessageAsync(It.IsAny<string>(), It.IsAny<BaseMessage>())
-
-Performed invocations:
-
-   Mock<IServiceBusGeneric:1> (x):
-   No invocations performed.
+service.Setup(prop => prop.SendOrderResultsToBus(It.IsAny<List<ProcessBusBase>>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>())).Returns(Task.CompletedTask);
