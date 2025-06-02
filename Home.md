@@ -1,69 +1,80 @@
 [Fact]
-public void FillOrderPatchDataBase_WithOrderPartnerPatchCommand_ShouldCallMapperAndFillMethod()
-{
-    // Arrange
-    var service = CreateDefaultServices();
-    var orderSQL = new OrderSQL();
-    var command = new OrderPartnerPatchCommand();
+        public void ChangeOrderStatusPartner_ShouldReturnExpectedResult()
+        {
+            var order = new OrderPartnerPatchCommand { Id = 1 };
+            _orderRepository.Setup(r => r.ChangeOrderStatusPartner(order)).Returns(true);
 
-    _mapper.Setup(m => m.Map<OrderSQL>(command)).Returns(orderSQL);
-    _orderRepository.Setup(o => o.FillOrderPatchDataBase(orderSQL, command)).Verifiable();
+            var result = _service.ChangeOrderStatusPartner(order);
 
-    // Act
-    service.Object.FillOrderPatchDataBase(command);
+            result.Should().BeTrue();
+        }
 
-    // Assert
-    _mapper.Verify(m => m.Map<OrderSQL>(command), Times.Once);
-    _orderRepository.Verify(o => o.FillOrderPatchDataBase(orderSQL, command), Times.Once);
-}
+        [Fact]
+        public void ChangeOrderStatusPartner_ShouldLogAndThrowException()
+        {
+            var order = new OrderPartnerPatchCommand { Id = 1 };
+            _orderRepository.Setup(r => r.ChangeOrderStatusPartner(order)).Throws(new Exception("DB error"));
 
-[Fact]
-public void SendOrderResultsToBus_ShouldCallRepositoryAndLog()
-{
-    // Arrange
-    var service = CreateDefaultServices();
-    var order = new OrderSQL();
+            Action act = () => _service.ChangeOrderStatusPartner(order);
 
-    _orderCosmosRepository.Setup(x => x.SendOrderResultsToBus(order)).Verifiable();
+            act.Should().Throw<Exception>().WithMessage("DB error");
+            _plasmaLogger.Verify(p => p.WriteLog(order.Id.ToString(), LogCodes.Error, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+        }
 
-    // Act
-    service.Object.SendOrderResultsToBus(order);
+        [Fact]
+        public void FillOrderPatchDataBase_WithPartnerPatchCommand_ShouldReturnFilledOrder()
+        {
+            var command = new OrderPartnerPatchCommand { OrderStatus = "Completed", InsuranceReference = "XYZ" };
+            var order = new OrderSQL();
 
-    // Assert
-    _orderCosmosRepository.Verify(x => x.SendOrderResultsToBus(order), Times.Once);
-    _plasmaLogger.Verify(p => p.WriteLog(It.IsAny<string>(), LogCodes.Info, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
-}
+            var result = _service.FillOrderPatchDataBase(command, order);
 
-[Fact]
-public void SendOrderResultsToBus_WithException_ShouldLogError()
-{
-    // Arrange
-    var service = CreateDefaultServices();
-    var order = new OrderSQL();
-    _orderCosmosRepository.Setup(x => x.SendOrderResultsToBus(order)).Throws(new Exception("Bus error"));
+            result.OrderStatus.Should().Be(command.OrderStatus);
+            result.InsuranceReference.Should().Be(command.InsuranceReference);
+        }
 
-    // Act
-    service.Object.SendOrderResultsToBus(order);
+        [Fact]
+        public void SendOrderResultsToBus_ShouldExecuteSuccessfully()
+        {
+            var order = new OrderSQL { Id = 10 };
+            _orderBusService.Setup(x => x.SendOrderResults(order)).Returns(Task.CompletedTask);
 
-    // Assert
-    _plasmaLogger.Verify(p => p.WriteLog(It.IsAny<string>(), LogCodes.Error, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
-}
+            Func<Task> act = async () => await _service.SendOrderResultsToBus(order);
 
-[Fact]
-public void DeliverPartnerOrder_ShouldCallDeliverOrderWithPartnerFlag()
-{
-    // Arrange
-    var order = new OrderSQL();
-    var service = new Mock<OrderService>(_orderRepository.Object, _orderCosmosRepository.Object, _plasmaLogger.Object, _mapper.Object, _modifiedFieldsClient.Object)
-    {
-        CallBase = true
-    };
+            act.Should().NotThrowAsync();
+        }
 
-    service.Setup(x => x.DeliverOrder(order, true)).Verifiable();
+        [Fact]
+        public void SendOrderResultsToBus_ShouldLogAndThrowException()
+        {
+            var order = new OrderSQL { Id = 10 };
+            _orderBusService.Setup(x => x.SendOrderResults(order)).ThrowsAsync(new Exception("Bus error"));
 
-    // Act
-    service.Object.DeliverPartnerOrder(order);
+            Func<Task> act = async () => await _service.SendOrderResultsToBus(order);
 
-    // Assert
-    service.Verify(x => x.DeliverOrder(order, true), Times.Once);
-}
+            act.Should().ThrowAsync<Exception>().WithMessage("Bus error");
+            _plasmaLogger.Verify(p => p.WriteLog(order.Id.ToString(), LogCodes.Error, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+        }
+
+        [Fact]
+        public void DeliverPartnerOrder_ShouldReturnExpectedValue()
+        {
+            var command = new OrderPartnerPatchCommand { Id = 1 };
+            _orderRepository.Setup(x => x.DeliverPartnerOrder(command)).Returns(true);
+
+            var result = _service.DeliverPartnerOrder(command);
+
+            result.Should().BeTrue();
+        }
+
+        [Fact]
+        public void DeliverPartnerOrder_ShouldLogAndThrowException()
+        {
+            var command = new OrderPartnerPatchCommand { Id = 1 };
+            _orderRepository.Setup(x => x.DeliverPartnerOrder(command)).Throws(new Exception("Delivery error"));
+
+            Action act = () => _service.DeliverPartnerOrder(command);
+
+            act.Should().Throw<Exception>().WithMessage("Delivery error");
+            _plasmaLogger.Verify(p => p.WriteLog(command.Id.ToString(), LogCodes.Error, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+        }
