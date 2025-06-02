@@ -1,33 +1,69 @@
 [Fact]
-public void ChangeOrderStatusPartner_ShouldReturnOrderAndNotThrow()
+public void FillOrderPatchDataBase_WithOrderPartnerPatchCommand_ShouldCallMapperAndFillMethod()
 {
-    //Arrange             
-    var order = FillOrderSQL(partnerType: true);
+    // Arrange
     var service = CreateDefaultServices();
-    string stockWarning;
-    _orderRepository.Setup(x => x.ManageChangeOrderStatus(It.IsAny<OrderPatchBase>(), out It.Ref<string>.IsAny, It.IsAny<OrderChangeInfo>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<OrderStatusEnum>()))
-        .Returns(true);
+    var orderSQL = new OrderSQL();
+    var command = new OrderPartnerPatchCommand();
 
-    //Act
-    var result = service.Object.ChangeOrderStatusPartner(FillOrder(order));
+    _mapper.Setup(m => m.Map<OrderSQL>(command)).Returns(orderSQL);
+    _orderRepository.Setup(o => o.FillOrderPatchDataBase(orderSQL, command)).Verifiable();
 
-    //Assert
-    result.Should().NotBeNull();
+    // Act
+    service.Object.FillOrderPatchDataBase(command);
+
+    // Assert
+    _mapper.Verify(m => m.Map<OrderSQL>(command), Times.Once);
+    _orderRepository.Verify(o => o.FillOrderPatchDataBase(orderSQL, command), Times.Once);
 }
 
 [Fact]
-public void ChangeOrderStatusPartner_WithException_ShouldThrowAndLog()
+public void SendOrderResultsToBus_ShouldCallRepositoryAndLog()
 {
-    //Arrange             
-    var order = FillOrderSQL(partnerType: true);
+    // Arrange
     var service = CreateDefaultServices();
-    _orderRepository.Setup(x => x.ManageChangeOrderStatus(It.IsAny<OrderPatchBase>(), out It.Ref<string>.IsAny, It.IsAny<OrderChangeInfo>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<OrderStatusEnum>()))
-        .Throws(new Exception("Partner error"));
+    var order = new OrderSQL();
 
-    //Act
-    var result = service.Object.ChangeOrderStatusPartner(FillOrder(order));
+    _orderCosmosRepository.Setup(x => x.SendOrderResultsToBus(order)).Verifiable();
 
-    //Assert
-    result.Should().NotBeNull();
-    _plasmaLogger.Verify(p => p.WriteLog(It.IsAny<string>(), It.IsAny<LogCodes>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+    // Act
+    service.Object.SendOrderResultsToBus(order);
+
+    // Assert
+    _orderCosmosRepository.Verify(x => x.SendOrderResultsToBus(order), Times.Once);
+    _plasmaLogger.Verify(p => p.WriteLog(It.IsAny<string>(), LogCodes.Info, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+}
+
+[Fact]
+public void SendOrderResultsToBus_WithException_ShouldLogError()
+{
+    // Arrange
+    var service = CreateDefaultServices();
+    var order = new OrderSQL();
+    _orderCosmosRepository.Setup(x => x.SendOrderResultsToBus(order)).Throws(new Exception("Bus error"));
+
+    // Act
+    service.Object.SendOrderResultsToBus(order);
+
+    // Assert
+    _plasmaLogger.Verify(p => p.WriteLog(It.IsAny<string>(), LogCodes.Error, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+}
+
+[Fact]
+public void DeliverPartnerOrder_ShouldCallDeliverOrderWithPartnerFlag()
+{
+    // Arrange
+    var order = new OrderSQL();
+    var service = new Mock<OrderService>(_orderRepository.Object, _orderCosmosRepository.Object, _plasmaLogger.Object, _mapper.Object, _modifiedFieldsClient.Object)
+    {
+        CallBase = true
+    };
+
+    service.Setup(x => x.DeliverOrder(order, true)).Verifiable();
+
+    // Act
+    service.Object.DeliverPartnerOrder(order);
+
+    // Assert
+    service.Verify(x => x.DeliverOrder(order, true), Times.Once);
 }
