@@ -1,3 +1,10 @@
+Me sigue diciendo:
+
+Message: 
+  Expected textToLog.Length to be greater than 0, but found 0.
+
+Esto es lo que tengo:
+
         [Fact]
         public void HandleModifiedFields_ShouldUpdateFields()
         {
@@ -8,7 +15,21 @@
             Mock<IAbstractFactoryModifiedFields> factoryModifiedFieldsClient =  new Mock<IAbstractFactoryModifiedFields>();
 
             _modifiedFieldsClient.Setup(x=> x.GetFactory(It.IsAny<string>())).Returns(factoryModifiedFieldsClient.Object);
-            factoryModifiedFieldsClient.Setup(x => x.CreateModifiedFields(It.IsAny<string>(), out textToLog, It.IsAny<Dictionary<string, string>>(), It.IsAny<string>(), It.IsAny<OrderReturnInfoSQL>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<string>(), It.IsAny<ReturnInfoOrderCountryPatch>())).Returns(new List<string>());
+            factoryModifiedFieldsClient.Setup(x => x.CreateModifiedFields(It.IsAny<string>(), out It.Ref<string>.IsAny, It.IsAny<Dictionary<string, string>>(), It.IsAny<string>(), It.IsAny<OrderReturnInfoSQL>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<string>(), It.IsAny<ReturnInfoOrderCountryPatch>()))
+                .Callback((string owner, 
+                           out string textToLog, 
+                           Dictionary<string, string> olderValues, 
+                           string olderStatus, 
+                           OrderReturnInfoSQL oldOrderReturnInfo, 
+                           string insuranceReference, 
+                           int ? termInMonths, 
+                           double ? monthFee, 
+                           string orderStatus, 
+                           ReturnInfoOrderCountryPatch orderReturnInfo) =>
+                {
+                    textToLog = "Expected log";
+                })
+                .Returns(new List<string>());
 
             // Act
             orderService.Object.HandleModifiedFields(It.IsAny<string>(), command, true, It.IsAny<string>(), It.IsAny<Dictionary<string, string>>(), It.IsAny<OrderReturnInfoSQL>(), out textToLog);
@@ -17,30 +38,4 @@
             textToLog.Length.Should().BeGreaterThan(0);
         }
 
-
-
-        protected internal virtual List<string> HandleModifiedFields(string country, OrderPartnerPatchCommand orderSQL, bool partnerAction, string olderStatus, Dictionary<string, string> olderValues, OrderReturnInfoSQL oldOrderReturnInfo, out string textToLog)
-        {
-            textToLog = string.Empty;
-
-            if (!partnerAction)
-            {
-                return new List<string>();
-            }
-
-            try
-            {
-                var marketplaceId = _orderRepository.GetOrderMarketplace(orderSQL.Id);
-                if (marketplaceId == null)
-                {
-                    _plasmaLogger.WriteLog(((orderSQL?.Id) ?? 0).ToString(), LogCodes.Error, errorDescription: $"marketplace null for the order {orderSQL?.Id}");
-                    throw new Exception($"marketplace null for the order {orderSQL?.Id}");
-                }
-                return _modifiedFieldsClient.GetFactory(marketplaceId).CreateModifiedFields(country, out textToLog, olderValues, olderStatus, oldOrderReturnInfo, orderSQL.InsuranceReference, orderSQL.TermInMonths, orderSQL.MonthFee, orderSQL.OrderStatus, orderSQL.ReturnInformation);
-            }
-            catch(Exception ex)
-            {
-                _plasmaLogger.WriteLog(((orderSQL?.Id)??0).ToString(), LogCodes.Error,errorDescription:$"Error getting the order marketplace for the order {orderSQL?.Id}",exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-                throw;
-            }
-        }
+Qué me falta o qué tengo mal?
