@@ -1,80 +1,92 @@
-[Fact]
-        public void ChangeOrderStatusPartner_ShouldReturnExpectedResult()
-        {
-            var order = new OrderPartnerPatchCommand { Id = 1 };
-            _orderRepository.Setup(r => r.ChangeOrderStatusPartner(order)).Returns(true);
-
-            var result = _service.ChangeOrderStatusPartner(order);
-
-            result.Should().BeTrue();
-        }
+Estoy intentando depurar este test:
 
         [Fact]
-        public void ChangeOrderStatusPartner_ShouldLogAndThrowException()
+        public async Task SendOrderResultsToBus_ShouldCallRepositoryAndLog()
         {
-            var order = new OrderPartnerPatchCommand { Id = 1 };
-            _orderRepository.Setup(r => r.ChangeOrderStatusPartner(order)).Throws(new Exception("DB error"));
-
-            Action act = () => _service.ChangeOrderStatusPartner(order);
-
-            act.Should().Throw<Exception>().WithMessage("DB error");
-            _plasmaLogger.Verify(p => p.WriteLog(order.Id.ToString(), LogCodes.Error, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
-        }
-
-        [Fact]
-        public void FillOrderPatchDataBase_WithPartnerPatchCommand_ShouldReturnFilledOrder()
-        {
-            var command = new OrderPartnerPatchCommand { OrderStatus = "Completed", InsuranceReference = "XYZ" };
+            // Arrange
+            var service = CreateDefaultServices();
             var order = new OrderSQL();
+            List<ProcessBusBase> busOrders = new List<ProcessBusBase>()
+            {
+                new ProcessBusBase
+                {
+                    Locale = "ES",
+                    BusEntity = new ErrorMessageBase { id = "112", ErrorDetail= "Detail of error" }
+                },
+                new ProcessBusBase
+                {
+                    Locale = "ES",
+                    BusEntity = new ErrorMessageBase { id = "221", ErrorDetail= "Detail of error 2" }
+                }
+            };
 
-            var result = _service.FillOrderPatchDataBase(command, order);
+            _serviceSettings.Value.SendServiceBusMessage = true;
 
-            result.OrderStatus.Should().Be(command.OrderStatus);
-            result.InsuranceReference.Should().Be(command.InsuranceReference);
+            topicSender.Setup(x => x.SendGenericMessageAsync(It.IsAny<string>(), It.IsAny<BaseMessage>())).ReturnsAsync(new Response());
+
+            // Act
+            await service.Object.SendOrderResultsToBus(busOrders, "ES", 1, 1);
+
+            // Assert
+            topicSender.Verify(x => x.SendGenericMessageAsync(It.IsAny<string>(), It.IsAny<BaseMessage>()), Times.Once);
+            _serviceBusMessageRepository.Verify(p => p.AddNewServiceBusMessageDataAsync(It.IsAny<ServiceBusMessageData>()), Times.Once);
         }
 
-        [Fact]
-        public void SendOrderResultsToBus_ShouldExecuteSuccessfully()
+Contra este método:
+
+        protected internal virtual async Task SendOrderResultsToBus(List<ProcessBusBase> busOrders, string owner, int id, int countryDelegationId)
         {
-            var order = new OrderSQL { Id = 10 };
-            _orderBusService.Setup(x => x.SendOrderResults(order)).Returns(Task.CompletedTask);
-
-            Func<Task> act = async () => await _service.SendOrderResultsToBus(order);
-
-            act.Should().NotThrowAsync();
+            foreach (var busc in busOrders)
+            {
+                //Send campaign to service bus
+                OrderMessage busOrder = busc.BusEntity as OrderMessage;
+                Response response = null;
+                bool busResult = false;
+                try
+                {
+                    if (_serviceSettings.Value.SendServiceBusMessage)
+                    {
+                        response = await serviceBusGeneric.SendGenericMessageAsync(busc.Locale, busOrder);
+                    }
+                    else
+                    {
+                        response = new Response() { result = true, message = busc.Locale, messageBody = JsonConvert.SerializeObject(busOrder), messageId = busc.Locale+"_"+Guid.NewGuid().ToString() };
+                    }
+                    busResult = response.result;
+                }
+                catch
+                {
+                    busResult = false;
+                }
+                if (!busResult)
+                {
+                    _plasmaLogger.WriteLog(null, null, errorDescription: $"{owner} - Error sending change order status to bus service with order id: {id}");
+                }
+                try
+                {
+                    var serviceBusMessageData = new ServiceBusMessageData(countryDelegationId,
+                        EntityTypeEnum.Order,
+                        busOrder.OrderId,
+                        response.messageId,
+                        response.messageBody,
+                        DateTime.Now.ToUniversalTime());
+                    
+                    await _serviceBusMessageRepository.AddNewServiceBusMessageDataAsync(serviceBusMessageData);
+                }
+                catch (Exception ex)
+                {
+                    _plasmaLogger.WriteLog(id.ToString(), LogCodes.Error, string.Empty, $"Order sent to service bus. ChangeOrderStatus. Locale {busc.Locale} Mk orderId {busOrder?.MarketplaceOrderId}", CustomJsonConvert.SerializeObject(ex));
+                }
+            }
         }
 
-        [Fact]
-        public void SendOrderResultsToBus_ShouldLogAndThrowException()
-        {
-            var order = new OrderSQL { Id = 10 };
-            _orderBusService.Setup(x => x.SendOrderResults(order)).ThrowsAsync(new Exception("Bus error"));
+Pero no consigo que entre en la función y siempre finaliza la ejecución con este mensaje:
 
-            Func<Task> act = async () => await _service.SendOrderResultsToBus(order);
-
-            act.Should().ThrowAsync<Exception>().WithMessage("Bus error");
-            _plasmaLogger.Verify(p => p.WriteLog(order.Id.ToString(), LogCodes.Error, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
-        }
-
-        [Fact]
-        public void DeliverPartnerOrder_ShouldReturnExpectedValue()
-        {
-            var command = new OrderPartnerPatchCommand { Id = 1 };
-            _orderRepository.Setup(x => x.DeliverPartnerOrder(command)).Returns(true);
-
-            var result = _service.DeliverPartnerOrder(command);
-
-            result.Should().BeTrue();
-        }
-
-        [Fact]
-        public void DeliverPartnerOrder_ShouldLogAndThrowException()
-        {
-            var command = new OrderPartnerPatchCommand { Id = 1 };
-            _orderRepository.Setup(x => x.DeliverPartnerOrder(command)).Throws(new Exception("Delivery error"));
-
-            Action act = () => _service.DeliverPartnerOrder(command);
-
-            act.Should().Throw<Exception>().WithMessage("Delivery error");
-            _plasmaLogger.Verify(p => p.WriteLog(command.Id.ToString(), LogCodes.Error, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
-        }
+Message: 
+  Moq.MockException : 
+  Expected invocation on the mock once, but was 0 times: x => x.SendGenericMessageAsync(It.IsAny<string>(), It.IsAny<BaseMessage>())
+  
+  Performed invocations:
+  
+     Mock<IServiceBusGeneric:1> (x):
+     No invocations performed.
