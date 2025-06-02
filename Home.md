@@ -1,41 +1,37 @@
-Me sigue diciendo:
+[Fact]
+public void HandleModifiedFields_ShouldUpdateFields()
+{
+    // Arrange
+    var command = FillOrderPartner();
+    var orderService = CreateDefaultServices(mockHandleModifiedFields: false);
 
-Message: 
-  Expected textToLog.Length to be greater than 0, but found 0.
+    string expectedLog = "Expected log";
+    string actualLog;
 
-Esto es lo que tengo:
+    var factoryModifiedFieldsClient = new Mock<IAbstractFactoryModifiedFields>();
 
-        [Fact]
-        public void HandleModifiedFields_ShouldUpdateFields()
-        {
-            // Arrange
-            var command = FillOrderPartner();
-            var orderService = CreateDefaultServices(mockHandleModifiedFields: false);
-            string textToLog;
-            Mock<IAbstractFactoryModifiedFields> factoryModifiedFieldsClient =  new Mock<IAbstractFactoryModifiedFields>();
+    _modifiedFieldsClient
+        .Setup(x => x.GetFactory(It.IsAny<string>()))
+        .Returns(factoryModifiedFieldsClient.Object);
 
-            _modifiedFieldsClient.Setup(x=> x.GetFactory(It.IsAny<string>())).Returns(factoryModifiedFieldsClient.Object);
-            factoryModifiedFieldsClient.Setup(x => x.CreateModifiedFields(It.IsAny<string>(), out It.Ref<string>.IsAny, It.IsAny<Dictionary<string, string>>(), It.IsAny<string>(), It.IsAny<OrderReturnInfoSQL>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<string>(), It.IsAny<ReturnInfoOrderCountryPatch>()))
-                .Callback((string owner, 
-                           out string textToLog, 
-                           Dictionary<string, string> olderValues, 
-                           string olderStatus, 
-                           OrderReturnInfoSQL oldOrderReturnInfo, 
-                           string insuranceReference, 
-                           int ? termInMonths, 
-                           double ? monthFee, 
-                           string orderStatus, 
-                           ReturnInfoOrderCountryPatch orderReturnInfo) =>
-                {
-                    textToLog = "Expected log";
-                })
-                .Returns(new List<string>());
+    // Setup del método con out parameter correctamente
+    factoryModifiedFieldsClient
+        .Setup(x => x.CreateModifiedFields(
+            It.IsAny<string>(),
+            out expectedLog,
+            It.IsAny<Dictionary<string, string>>(),
+            It.IsAny<string>(),
+            It.IsAny<OrderReturnInfoSQL>(),
+            It.IsAny<string>(),
+            It.IsAny<int>(),
+            It.IsAny<double>(),
+            It.IsAny<string>(),
+            It.IsAny<ReturnInfoOrderCountryPatch>()))
+        .Returns(new List<string>());
 
-            // Act
-            orderService.Object.HandleModifiedFields(It.IsAny<string>(), command, true, It.IsAny<string>(), It.IsAny<Dictionary<string, string>>(), It.IsAny<OrderReturnInfoSQL>(), out textToLog);
+    // Act
+    orderService.Object.HandleModifiedFields(It.IsAny<string>(), command, true, It.IsAny<string>(), It.IsAny<Dictionary<string, string>>(), It.IsAny<OrderReturnInfoSQL>(), out actualLog);
 
-            // Assert
-            textToLog.Length.Should().BeGreaterThan(0);
-        }
-
-Qué me falta o qué tengo mal?
+    // Assert
+    actualLog.Should().Be(expectedLog);
+}
