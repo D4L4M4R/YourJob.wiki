@@ -1,137 +1,118 @@
-[Fact]
-        public async Task UpdateSQLCampaign_ShouldCallRepositoryWithMappedCampaign()
+Vale, ahora necesito cubrir esta clase:
+
+using Ald.Omega.Dispatcher.Domain;
+using Ald.Omega.PlasmaLogger.Interfaces;
+using Infrastructure;
+using Microsoft.Extensions.Options;
+using Newtonsoft.Json;
+using Omega.Business.Base.Enums;
+using System.IO;
+using System.Net.Http;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Ald.Omega.Dispatcher.Application.Services
+{
+    /// <summary>
+    /// Service to get Partner data
+    /// </summary>
+    public class PartnerService : IPartnerService
+    {
+        /// <summary>
+        /// PlasmaLogger
+        /// </summary>
+        protected readonly IPlasmaLogger _plasmaLogger;
+        /// <summary>
+        /// ServiceSettings
+        /// </summary>
+        private readonly ServiceSettings _serviceSettings;
+        /// <summary>
+        /// HttpClientFactory
+        /// </summary>
+        IHttpClientFactory _httpClientFactory = null;
+
+        /// <summary>
+        /// Constructor
+        /// </summary>
+        /// <param name="plasmaLogger"></param>
+        /// <param name="serviceSettings"></param>
+        /// <param name="httpClientFactory"></param>
+        public PartnerService(IPlasmaLogger plasmaLogger, IOptions<ServiceSettings> serviceSettings, IHttpClientFactory httpClientFactory)
         {
-            var command = new CampaignCommand();
-            var campaign = new Campaign();
-
-            _mapper.Setup(m => m.Map<Campaign>(command)).Returns(campaign);
-            _campaignRepository.Setup(r => r.UpdateCampaign(campaign)).Returns(Task.CompletedTask);
-
-            await _service.UpdateSQLCampaign(command);
-
-            _campaignRepository.Verify(r => r.UpdateCampaign(campaign), Times.Once);
+            _plasmaLogger = plasmaLogger;
+            _serviceSettings = serviceSettings.Value;
+            _httpClientFactory = httpClientFactory;
         }
 
-        [Fact]
-        public async Task UpdateCosmosCampaign_ShouldCallRepositoryWithMappedCampaign()
+        /// <summary>
+        /// Get partner tenant
+        /// </summary>
+        /// <param name="code"></param>
+        /// <returns></returns>
+        public async Task<string> GetPartnerTenant(string code)
         {
-            var command = new CampaignCommand();
-            var campaign = new Campaign();
+            var client = _httpClientFactory.CreateClient("OmegaPartnerAPI");
+            var uri = _serviceSettings.uriPartner + "Partners/" + code;
+            var response = await client.GetAsync(uri);
+            if (!response.IsSuccessStatusCode)
+            {
+                _plasmaLogger.WriteLog(code, LogCodes.Warning, errorDescription: $"{uri} to get partner returns {response?.StatusCode}");
+                return null;
+            }
 
-            _mapper.Setup(m => m.Map<Campaign>(command)).Returns(campaign);
-            _campaignRepository.Setup(r => r.UpdateCosmosCampaign(campaign)).Returns(Task.CompletedTask);
+            var partner = await FromResultToJson<Partner>(response);
 
-            await _service.UpdateCosmosCampaign(command);
+            if(string.IsNullOrEmpty(partner.Tenant))
+            {
+                return code;
+            }
 
-            _campaignRepository.Verify(r => r.UpdateCosmosCampaign(campaign), Times.Once);
+            return partner.Tenant;
         }
 
-        [Fact]
-        public void DeliverPartnerOrder_ShouldReturnOkResult_WhenChangeStatusSucceeds()
+        private async Task<T> FromResultToJson<T>(HttpResponseMessage response)
         {
-            var service = CreateDefaultServices();
-            var command = FillOrder();
+            if (response != null && response.IsSuccessStatusCode)
+            {
+                var receiveStream = await response.Content.ReadAsStreamAsync();
+                var readStream = new StreamReader(receiveStream, Encoding.UTF8);
+                var text = readStream.ReadToEnd();
+                return JsonConvert.DeserializeObject<T>(text);
+            }
+            return default(T);
+        }
+    }
+}
 
-            _orderRepository.Setup(x => x.ManageChangeOrderStatus(
-                It.IsAny<OrderPatchDeliveryData>(),
-                out It.Ref<string>.IsAny,
-                It.IsAny<OrderChangeInfo>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OrderStatusEnum>())).Returns(true);
 
-            var result = service.Object.DeliverPartnerOrder(command);
+Ya tengo la clase de tests preparada:
 
-            result.ResultCode.Should().Be(ResultCodes.Ok);
+using Ald.Omega.PlasmaLogger.Interfaces;
+using Infrastructure;
+using Microsoft.Extensions.Options;
+using Moq;
+using Plasma2API.Services.Tests.Factories;
+using System.Diagnostics.CodeAnalysis;
+using System.Net.Http;
+using Xunit;
+
+namespace Plasma2API.Services.Test
+{
+    [Trait("Level", "L0")]
+    [ExcludeFromCodeCoverage]
+    public class PartnerServiceTest_L0
+    {
+        protected readonly Mock<IPlasmaLogger> _plasmaLogger;
+        protected readonly IOptions<ServiceSettings> _serviceSettings;
+        Mock<IHttpClientFactory> _httpClientFactory;
+
+        public PartnerServiceTest_L0()
+        {
+            _plasmaLogger = new Mock<IPlasmaLogger>();
+            _serviceSettings = Options.Create<ServiceSettings>(SettingsFactory.GetServiceSettings());
+            _httpClientFactory = new Mock<IHttpClientFactory>();
         }
 
-        [Fact]
-        public void DeliverPartnerOrder_ShouldReturnBadRequest_WhenChangeStatusFails()
-        {
-            var service = CreateDefaultServices();
-            var command = FillOrder();
 
-            _orderRepository.Setup(x => x.ManageChangeOrderStatus(
-                It.IsAny<OrderPatchDeliveryData>(),
-                out It.Ref<string>.IsAny,
-                It.IsAny<OrderChangeInfo>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OrderStatusEnum>())).Returns(false);
-
-            var result = service.Object.DeliverPartnerOrder(command);
-
-            result.ResultCode.Should().Be(ResultCodes.BadRequest);
-        }
-
-        [Fact]
-        public void DeliverPartnerOrder_ShouldThrowInitialStockException_WhenRaised()
-        {
-            var service = CreateDefaultServices();
-            var command = FillOrder();
-
-            _orderRepository.Setup(x => x.ManageChangeOrderStatus(
-                It.IsAny<OrderPatchDeliveryData>(),
-                out It.Ref<string>.IsAny,
-                It.IsAny<OrderChangeInfo>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OrderStatusEnum>())).Throws(new InitialStockException("stock error"));
-
-            Assert.Throws<InitialStockException>(() => service.Object.DeliverPartnerOrder(command));
-        }
-
-        [Fact]
-        public void DeliverPartnerOrder_ShouldThrowOutOfStockException_WhenRaised()
-        {
-            var service = CreateDefaultServices();
-            var command = FillOrder();
-
-            _orderRepository.Setup(x => x.ManageChangeOrderStatus(
-                It.IsAny<OrderPatchDeliveryData>(),
-                out It.Ref<string>.IsAny,
-                It.IsAny<OrderChangeInfo>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OrderStatusEnum>())).Throws(new OutOfStockException("stock error"));
-
-            Assert.Throws<OutOfStockException>(() => service.Object.DeliverPartnerOrder(command));
-        }
-
-        [Fact]
-        public void DeliverPartnerOrder_ShouldLogArgumentException_AndReturnBadRequest()
-        {
-            var service = CreateDefaultServices();
-            var command = FillOrder();
-
-            _orderRepository.Setup(x => x.ManageChangeOrderStatus(
-                It.IsAny<OrderPatchDeliveryData>(),
-                out It.Ref<string>.IsAny,
-                It.IsAny<OrderChangeInfo>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OrderStatusEnum>())).Throws(new ArgumentException("argument error"));
-
-            var result = service.Object.DeliverPartnerOrder(command);
-
-            result.ResultCode.Should().Be(ResultCodes.BadRequest);
-        }
-
-        [Fact]
-        public void DeliverPartnerOrder_ShouldCatchGenericException_AndReturnInternalError()
-        {
-            var service = CreateDefaultServices();
-            var command = FillOrder();
-
-            _orderRepository.Setup(x => x.ManageChangeOrderStatus(
-                It.IsAny<OrderPatchDeliveryData>(),
-                out It.Ref<string>.IsAny,
-                It.IsAny<OrderChangeInfo>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<OrderStatusEnum>())).Throws(new Exception("unexpected error"));
-
-            var result = service.Object.DeliverPartnerOrder(command);
-
-            result.ResultCode.Should().Be(ResultCodes.InternalError);
-        }
+    }
+}
