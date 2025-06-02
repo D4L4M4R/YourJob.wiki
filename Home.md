@@ -1,43 +1,46 @@
-[Fact]
-public void HandleModifiedFields_ShouldReturnModifiedFields()
-{
-    // Arrange
-    var command = FillOrderPartner();
-    var orderService = CreateDefaultServices(mockHandleModifiedFields: false);
-    string dummyLog; // solo para la llamada real
+He creado estos dos tests que pasan correctamente:
 
-    var factoryModifiedFieldsClient = new Mock<IAbstractFactoryModifiedFields>();
+        [Fact]
+        public void ChangeOrderStatusMarketplace_WithOutOfStockException_ShouldThrowOutOfStockExceptionAndLog()
+        {
+            //Arrange             
+            string stockWarning = string.Empty;
+            var order = FillOrderSQL(partnerType: false);
+            var service = CreateDefaultServices();
+            _orderRepository.Setup(x => x.ManageChangeOrderStatus(It.IsAny<OrderPatchBase>(), out It.Ref<string>.IsAny, It.IsAny<OrderChangeInfo>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<OrderStatusEnum>()))
+                .Throws(new OutOfStockException("Stock error"));
 
-    _modifiedFieldsClient
-        .Setup(x => x.GetFactory(It.IsAny<string>()))
-        .Returns(factoryModifiedFieldsClient.Object);
+            //Act
+            Action act = () => service.Object.ChangeOrderStatusMarketplace(FillOrder(order));
 
-    factoryModifiedFieldsClient
-        .Setup(x => x.CreateModifiedFields(
-            It.IsAny<string>(),
-            out It.Ref<string>.IsAny,
-            It.IsAny<Dictionary<string, string>>(),
-            It.IsAny<string>(),
-            It.IsAny<OrderReturnInfoSQL>(),
-            It.IsAny<string>(),
-            It.IsAny<int>(),
-            It.IsAny<double>(),
-            It.IsAny<string>(),
-            It.IsAny<ReturnInfoOrderCountryPatch>()))
-        .Returns(new List<string> { "Var one", "Var two" });
+            //Assert
+            act.Should().Throw<OutOfStockException>();
+            _plasmaLogger.Verify(p => p.WriteLog(It.IsAny<string>(), It.IsAny<LogCodes>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+        }
 
-    // Act
-    var result = orderService.Object.HandleModifiedFields(
-        "ES",
-        command,
-        true,
-        "oldStatus",
-        new Dictionary<string, string>(),
-        new OrderReturnInfoSQL(),
-        out dummyLog);
+        [Fact]
+        public void ChangeOrderStatusMarketplace_WithException_ShouldThrowAndLog()
+        {
+            //Arrange             
+            string stockWarning = string.Empty;
+            var order = FillOrderSQL(partnerType: false);
+            var service = CreateDefaultServices();
+            _orderRepository.Setup(x => x.ManageChangeOrderStatus(It.IsAny<OrderPatchBase>(), out It.Ref<string>.IsAny, It.IsAny<OrderChangeInfo>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<OrderStatusEnum>()))
+                .Throws(new Exception("Generic error"));
 
-    // Assert
-    result.Should().NotBeNull();
-    result.Should().HaveCount(2);
-    result.Should().Contain(new[] { "Var one", "Var two" });
-}
+            //Act
+            var result = service.Object.ChangeOrderStatusMarketplace(FillOrder(order));
+
+            //Assert
+            result.Should().NotBeNull();
+            _plasmaLogger.Verify(p => p.WriteLog(It.IsAny<string>(), It.IsAny<LogCodes>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+        }
+
+Necesito cubrir también las siguientes funciones:
+
+ChangeOrderStatusPartner
+FillOrderPatchDataBase with OrderPartnerPatchCommand type
+SendOrderResultsToBus
+DeliverPartnerOrder
+
+y en los que lancen excepciones, también necesito casos para cubrirlos, igual que en los dos tests que te he pasado ahora
