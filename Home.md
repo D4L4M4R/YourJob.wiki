@@ -1,38 +1,48 @@
-Ahora vamos con este:
+[Theory]
+[InlineData(null, true, "Published", true)]                   // success, create order
+[InlineData("", true, "Published", true)]                     // success with empty error
+[InlineData("Some error", true, "PublishingError", false)]    // error case, no order
+[InlineData(null, false, "Published", false)]                 // createAutoOrder already false
+public void ManageSubmitCampaignInAGroup_ShouldBehaveAsExpected(
+    string errorDetail,
+    bool initialCreateAutoOrder,
+    string expectedStatus,
+    bool expectOrderCreated)
+{
+    // Arrange
+    var delegation = new CountryDelegationFeed();
+    var campaign = new CampaignGroupSubmission.CampaignSubmission
+    {
+        ValidationStatus = CampaignStatus.Created.ToString()
+    };
 
-        internal protected virtual CampaignActions ManageSubmitCampaignInAGroup(string errorDetail, CampaignGroupSubmission campaignGroupSubmission, List<CampaignGroupSubmission.CampaignSubmission> campaignsToCreateOrder, ref bool createAutoOrder, CampaignGroupFeeds.CountryDelegationFeed campaignGroupCountryDelegation, CampaignMarketplaceStatus currentStatus)
-        {
-            CampaignActions action = CampaignActions.PublishCampaignMarketplace;
-            switch (currentStatus)
-            {
-                case CampaignMarketplaceStatus cs when
-                        cs == CampaignMarketplaceStatus.PublishingPendingToProcess:
-                    var newPublicationStatus = string.IsNullOrWhiteSpace(errorDetail) ? CampaignMarketplaceStatus.Published.ToString() : CampaignMarketplaceStatus.PublishingError.ToString();
+    var campaignGroupSubmission = new CampaignGroupSubmission
+    {
+        Campaigns = new List<CampaignGroupSubmission.CampaignSubmission> { campaign }
+    };
 
-                    createAutoOrder &= newPublicationStatus == CampaignMarketplaceStatus.Published.ToString();
+    var campaignsToCreateOrder = new List<CampaignGroupSubmission.CampaignSubmission>();
+    var createAutoOrder = initialCreateAutoOrder;
 
-                    campaignGroupCountryDelegation.PublicationStatus = newPublicationStatus;
-                    campaignGroupCountryDelegation.CancelPublicationDate = null;
-                    if (newPublicationStatus == CampaignMarketplaceStatus.Published.ToString())
-                        campaignGroupCountryDelegation.PublicationDate = DateTime.Now.ToUniversalTime();
-                    break;
-                //If the status is not PublishingPendingToProcess, we don't have to change anything
-                default:
-                    campaignGroupCountryDelegation.PublicationStatus = currentStatus.ToString();
-                    break;
-            }
-            if (createAutoOrder)
-            {
-                var campaignToCreateOrder = campaignGroupSubmission.Campaigns?.FirstOrDefault(x => x.ValidationStatus == CampaignStatus.Created.ToString());
-                if (campaignToCreateOrder != null)
-                {
-                    campaignsToCreateOrder.Add(campaignToCreateOrder);
-                }
-                else
-                {
-                    WriteLogHelper($"Error creating auto order for campaign group {campaignGroupSubmission.Id}: No created campaign found", "", LogCodes.Error);
-                }
-            }
+    var service = new Mock<ProcessFeedOtherCampaignOperations> { CallBase = true };
 
-            return action;
-        }
+    // Act
+    var result = service.Object.ManageSubmitCampaignInAGroup(
+        errorDetail,
+        campaignGroupSubmission,
+        campaignsToCreateOrder,
+        ref createAutoOrder,
+        delegation,
+        CampaignMarketplaceStatus.PublishingPendingToProcess);
+
+    // Assert
+    result.Should().Be(CampaignActions.PublishCampaignMarketplace);
+    delegation.PublicationStatus.Should().Be(expectedStatus);
+
+    if (expectedStatus == CampaignMarketplaceStatus.Published.ToString())
+        delegation.PublicationDate.Should().NotBeNull();
+    else
+        delegation.PublicationDate.Should().BeNull();
+
+    campaignsToCreateOrder.Count.Should().Be(expectOrderCreated ? 1 : 0);
+}
