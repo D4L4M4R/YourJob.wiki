@@ -1,49 +1,90 @@
 [Theory]
 [InlineData(null)]
+[InlineData(typeof(ReservationNotFoundException))]
+[InlineData(typeof(InvalidOperationException))]
+[InlineData(typeof(ArgumentException))]
 [InlineData(typeof(Exception))]
-public async Task GetReservationsByCampaignIdAsync_ShouldReturnReservationsOrThrow(Type exceptionType)
+public async Task ExtendsReservationAsync_ShouldExtendOrThrow(Type exceptionType)
 {
     // Arrange
-    int campaignId = 1;
-    var expectedReservations = new List<Reservation> { new Reservation(null, 1, DateTime.UtcNow.AddDays(1), "clientId") };
+    int reservationId = 1;
+    var untilUtc = DateTime.UtcNow.AddDays(2);
+    var campaign = GetSimplyCampaignSQL();
 
     if (exceptionType is null)
     {
         _reservationRepository
-            .Setup(r => r.GetReservationsByCampaignIdAsync(campaignId))
-            .ReturnsAsync(expectedReservations);
+            .Setup(r => r.ExtendsReservation(campaign.Id, reservationId, untilUtc));
     }
     else
     {
+        Exception ex = exceptionType.Name switch
+        {
+            nameof(ReservationNotFoundException) => new ReservationNotFoundException(0, 0),
+            nameof(InvalidOperationException) => new InvalidOperationException("Invalid operation"),
+            nameof(ArgumentException) => new ArgumentException("Invalid date"),
+            _ => new Exception("Generic error")
+        };
+
         _reservationRepository
-            .Setup(r => r.GetReservationsByCampaignIdAsync(campaignId))
-            .ThrowsAsync(new Exception("Generic error getting reservations"));
+            .Setup(r => r.ExtendsReservation(campaign.Id, reservationId, untilUtc))
+            .Throws(ex);
     }
+
+    _reservationNotificationManager
+        .Setup(m => m.SendMessageToServiceBus(
+            Actions.MessageTypes.ReservationExtended,
+            reservationId,
+            campaign.OmegaId,
+            campaign.CampaignCountryId,
+            campaign.OwnerSubscription,
+            campaign.OwnerCountryCode))
+        .ReturnsAsync(new Ald.Omega.Dispatcher.ServiceBus.ServiceBusBase.Response());
 
     var service = CreateService();
 
     // Act & Assert
     if (exceptionType is null)
     {
-        var result = await service.GetReservationsByCampaignIdAsync(campaignId);
+        await service.ExtendsReservationAsync(reservationId, untilUtc, campaign);
 
-        result.Should().BeEquivalentTo(expectedReservations);
-
-        _reservationRepository.Verify(r => r.GetReservationsByCampaignIdAsync(campaignId), Times.Once);
+        _reservationRepository.Verify(r => r.ExtendsReservation(campaign.Id, reservationId, untilUtc), Times.Once);
+        _reservationNotificationManager.Verify(m => m.SendMessageToServiceBus(
+            Actions.MessageTypes.ReservationExtended,
+            reservationId,
+            campaign.OmegaId,
+            campaign.CampaignCountryId,
+            campaign.OwnerSubscription,
+            campaign.OwnerCountryCode), Times.Once);
     }
     else
     {
-        var exception = await Record.ExceptionAsync(() => service.GetReservationsByCampaignIdAsync(campaignId));
+        var ex = await Record.ExceptionAsync(() => service.ExtendsReservationAsync(reservationId, untilUtc, campaign));
 
-        exception.Should().NotBeNull();
-        exception.Should().BeOfType<Exception>();
-        exception.Message.Should().Contain("Generic error getting reservations");
+        ex.Should().NotBeNull();
+        ex.Should().BeOfType(exceptionType);
 
-        _plasmaLogger.Verify(p => p.WriteLog(
-            It.IsAny<string>(),
-            LogCodes.Error,
-            It.IsAny<string>(),
-            It.Is<string>(s => s.Contains("Generic error getting reservations")),
-            It.IsAny<string>()), Times.Once);
+        switch (exceptionType.Name)
+        {
+            case nameof(ReservationNotFoundException):
+            case nameof(InvalidOperationException):
+            case nameof(ArgumentException):
+                _plasmaLogger.Verify(p => p.WriteLog(
+                    It.IsAny<string>(),
+                    It.IsAny<LogCodes>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>()), Times.Never);
+                break;
+
+            default:
+                _plasmaLogger.Verify(p => p.WriteLog(
+                    It.IsAny<string>(),
+                    LogCodes.Error,
+                    It.IsAny<string>(),
+                    It.Is<string>(s => s.Contains("ExtendsReservation")),
+                    It.IsAny<string>()), Times.Once);
+                break;
+        }
     }
 }
