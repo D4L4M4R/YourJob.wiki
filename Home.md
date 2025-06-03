@@ -1,5 +1,3 @@
-Así es como está quedando la clase de test:
-
 using Ald.Omega.Dispatcher.Domain;
 using Ald.Omega.PlasmaLogger.Interfaces;
 using Castle.Core.Configuration;
@@ -8,7 +6,6 @@ using CosmosDBServices.FlatFileServices;
 using Infrastructure;
 using MarketplaceCommunicator.Interfaces;
 using MarketplaceCommunicator.Models;
-using Microsoft.Extensions.Options;
 using Moq;
 using System.Collections.Generic;
 using System;
@@ -35,7 +32,7 @@ namespace MarketplaceCommunicator.Test.ResultProccesors
         private readonly Mock<ICampaignParentRepository> _campaignParentRepository;
         private readonly Mock<ICampaignOfferRepository> _campaignOfferRepository;
         private readonly Mock<IFlatFileCosmosDBServices> _flatFileCosmosDBServices;
-        private readonly Mock<IOptions<ServiceSettings>> _serviceSettings;
+        private readonly Mock<Microsoft.Extensions.Options.IOptions<ServiceSettings>> _serviceSettings;
         private readonly Mock<IMailsService> _mailsService;
         private readonly Mock<IConfiguration> _configuration;
         private readonly Mock<IServiceBusMessageRepository> _serviceBusMessageRepository;
@@ -58,20 +55,25 @@ namespace MarketplaceCommunicator.Test.ResultProccesors
             _batchRepository = new Mock<IBatchRepository>(MockBehavior.Strict);
             _serviceBusGeneric = new Mock<Ald.Omega.Dispatcher.ServiceBusServices.Interfaces.IServiceBusGeneric>(MockBehavior.Strict);
             _batchServiceBusSender = new Mock<IBatchServiceBusSender>(MockBehavior.Strict);
-            _serviceSettings = new Mock<IOptions<ServiceSettings>>(MockBehavior.Strict);
+            _serviceSettings = new Mock<Microsoft.Extensions.Options.IOptions<ServiceSettings>>(MockBehavior.Strict);
 
             _processFeedCampaign = new Mock<ProcessFeedCampaign>(
-                _campaignRepository.Object,
-                _plasmaLogger.Object,
-                _campaignCosmosDBServices.Object,
-                _campaignGroupRepository.Object,
-                _campaignOfferRepository.Object,
-                _flatFileCosmosDBServices.Object,
-                _serviceBusMessageRepository.Object,
-                _batchRepository.Object,
-                _serviceBusGeneric.Object,
-                _batchServiceBusSender.Object,
-                _serviceSettings.Object
+                _campaignRepository,
+                _plasmaLogger,
+                _countryDelegationRepository,
+                _campaignCosmosDBServices,
+                _campaignGroupRepository,
+                _campaignParentRepository,
+                _campaignOfferRepository,
+                _flatFileCosmosDBServices,
+                _serviceSettings,
+                _mailsService,
+                _configuration,
+                _serviceBusMessageRepository,
+                _batchRepository,
+                _httpClientFactory,
+                _serviceBusGeneric,
+                _batchServiceBusSender
                 );
         }
 
@@ -110,22 +112,28 @@ namespace MarketplaceCommunicator.Test.ResultProccesors
     }
 }
 
-Pero el test me arroja este mensaje:
+
+Por qué me da este error?
 
 Message: 
   Did not expect any exception, but found System.ArgumentException: Can not instantiate proxy of class: MarketplaceCommunicator.ResultProcessors.ProcessFeedCampaign.
   Could not find a constructor that would match given arguments:
-  Castle.Proxies.ICampaignRepositoryProxy
-  Castle.Proxies.IPlasmaLoggerProxy
-  Castle.Proxies.ICampaignCosmosDBServicesProxy
-  Castle.Proxies.ICampaignGroupRepositoryProxy
-  Castle.Proxies.ICampaignOfferRepositoryProxy
-  Castle.Proxies.IFlatFileCosmosDBServicesProxy
-  Castle.Proxies.IServiceBusMessageRepositoryProxy
-  Castle.Proxies.IBatchRepositoryProxy
-  Castle.Proxies.IServiceBusGenericProxy
-  Castle.Proxies.IBatchServiceBusSenderProxy
-  Castle.Proxies.IOptions`1Proxy
+  Moq.Mock`1[RepositorySQLServer.Repositories.ICampaignRepository]
+  Moq.Mock`1[Ald.Omega.PlasmaLogger.Interfaces.IPlasmaLogger]
+  <null>
+  Moq.Mock`1[CosmosDBServices.CampaignServices.ICampaignCosmosDBServices]
+  Moq.Mock`1[Ald.Omega.Dispatcher.Domain.ICampaignGroupRepository]
+  <null>
+  Moq.Mock`1[Ald.Omega.Dispatcher.Domain.ICampaignOfferRepository]
+  Moq.Mock`1[CosmosDBServices.FlatFileServices.IFlatFileCosmosDBServices]
+  Moq.Mock`1[Microsoft.Extensions.Options.IOptions`1[Infrastructure.ServiceSettings]]
+  <null>
+  <null>
+  Moq.Mock`1[Ald.Omega.Dispatcher.Domain.IServiceBusMessageRepository]
+  Moq.Mock`1[Ald.Omega.Dispatcher.Domain.IBatchRepository]
+  <null>
+  Moq.Mock`1[Ald.Omega.Dispatcher.ServiceBusServices.Interfaces.IServiceBusGeneric]
+  Moq.Mock`1[MarketplaceCommunicator.IBatchServiceBusSender]
    (Parameter 'constructorArguments')
    ---> System.MissingMethodException: Constructor on type 'Castle.Proxies.ProcessFeedCampaignProxy' not found.
      at System.RuntimeType.CreateInstanceImpl(BindingFlags bindingAttr, Binder binder, Object[] args, CultureInfo culture)
@@ -141,3 +149,5 @@ Message: 
      at MarketplaceCommunicator.Test.ResultProccesors.ProcessFeedCampaignTest_L0.<>c__DisplayClass18_0.<<Run_ShouldHandleCampaignGroupProcessing>b__0>d.MoveNext() in C:\Projects\Omega-API\Plasma2API\MarketplaceCommunicator.Test\ResultProccesors\ProcessFeedCampaignTest_L0.cs:line 90
   --- End of stack trace from previous location ---
      at FluentAssertions.Specialized.NonGenericAsyncFunctionAssertions.NotThrowAsync(String because, Object[] becauseArgs).
+
+ Qué parámetros diferentes estoy pasando en el constructor?
