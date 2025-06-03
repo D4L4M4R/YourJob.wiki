@@ -1,49 +1,143 @@
-[Fact]
-        public async Task Run_ShouldHandleCampaignGroupProcessing_AndParentPublishingStatus()
+Así es como está quedando la clase de test:
+
+using Ald.Omega.Dispatcher.Domain;
+using Ald.Omega.PlasmaLogger.Interfaces;
+using Castle.Core.Configuration;
+using CosmosDBServices.CampaignServices;
+using CosmosDBServices.FlatFileServices;
+using Infrastructure;
+using MarketplaceCommunicator.Interfaces;
+using MarketplaceCommunicator.Models;
+using Microsoft.Extensions.Options;
+using Moq;
+using System.Collections.Generic;
+using System;
+using System.Diagnostics.CodeAnalysis;
+using System.Net.Http;
+using Xunit;
+using static Infrastructure.InfrastructureConstants;
+using System.Threading.Tasks;
+using FluentAssertions;
+using MarketplaceCommunicator.ResultProcessors;
+using MarketplaceCommunicator.Test.Factories;
+
+namespace MarketplaceCommunicator.Test.ResultProccesors
+{
+    [Trait("Level", "L0")]
+    [ExcludeFromCodeCoverage]
+    public class ProcessFeedCampaignTest_L0
+    {
+        private readonly Mock<RepositorySQLServer.Repositories.ICampaignRepository> _campaignRepository;
+        private readonly Mock<IPlasmaLogger> _plasmaLogger;
+        private readonly Mock<ICountryDelegationRepository> _countryDelegationRepository;
+        private readonly Mock<ICampaignCosmosDBServices> _campaignCosmosDBServices;
+        private readonly Mock<ICampaignGroupRepository> _campaignGroupRepository;
+        private readonly Mock<ICampaignParentRepository> _campaignParentRepository;
+        private readonly Mock<ICampaignOfferRepository> _campaignOfferRepository;
+        private readonly Mock<IFlatFileCosmosDBServices> _flatFileCosmosDBServices;
+        private readonly Mock<IOptions<ServiceSettings>> _serviceSettings;
+        private readonly Mock<IMailsService> _mailsService;
+        private readonly Mock<IConfiguration> _configuration;
+        private readonly Mock<IServiceBusMessageRepository> _serviceBusMessageRepository;
+        private readonly Mock<IBatchRepository> _batchRepository;
+        private readonly Mock<IHttpClientFactory> _httpClientFactory;
+        private readonly Mock<Ald.Omega.Dispatcher.ServiceBusServices.Interfaces.IServiceBusGeneric> _serviceBusGeneric;
+        private readonly Mock<IBatchServiceBusSender> _batchServiceBusSender;
+
+        private readonly Mock<ProcessFeedCampaign> _processFeedCampaign;
+
+        public ProcessFeedCampaignTest_L0()
+        {
+            _campaignRepository = new Mock<RepositorySQLServer.Repositories.ICampaignRepository>(MockBehavior.Strict);
+            _plasmaLogger = new Mock<IPlasmaLogger>(MockBehavior.Strict);
+            _campaignCosmosDBServices = new Mock<ICampaignCosmosDBServices>(MockBehavior.Strict);
+            _campaignGroupRepository = new Mock<ICampaignGroupRepository>(MockBehavior.Strict);
+            _campaignOfferRepository = new Mock<ICampaignOfferRepository>(MockBehavior.Strict);
+            _flatFileCosmosDBServices = new Mock<IFlatFileCosmosDBServices>(MockBehavior.Strict);
+            _serviceBusMessageRepository = new Mock<IServiceBusMessageRepository>(MockBehavior.Strict);
+            _batchRepository = new Mock<IBatchRepository>(MockBehavior.Strict);
+            _serviceBusGeneric = new Mock<Ald.Omega.Dispatcher.ServiceBusServices.Interfaces.IServiceBusGeneric>(MockBehavior.Strict);
+            _batchServiceBusSender = new Mock<IBatchServiceBusSender>(MockBehavior.Strict);
+            _serviceSettings = new Mock<IOptions<ServiceSettings>>(MockBehavior.Strict);
+
+            _processFeedCampaign = new Mock<ProcessFeedCampaign>(
+                _campaignRepository.Object,
+                _plasmaLogger.Object,
+                _campaignCosmosDBServices.Object,
+                _campaignGroupRepository.Object,
+                _campaignOfferRepository.Object,
+                _flatFileCosmosDBServices.Object,
+                _serviceBusMessageRepository.Object,
+                _batchRepository.Object,
+                _serviceBusGeneric.Object,
+                _batchServiceBusSender.Object,
+                _serviceSettings.Object
+                );
+        }
+
+        [Fact]
+        public async Task Run_ShouldHandleCampaignGroupProcessing()
         {
             // Arrange
-            var service = CreateService();
-            var campaign = _fixture.Create<CampaignGroupSubmission.CampaignSubmission>();
-            var parentDelegation = new CampaignGroupSubmission.CampaignParentSubmission.CampaignParentCountryDelegation
-            {
-                CountryDelegationId = 1,
-                PublicationStatus = CampaignMarketplaceStatus.PublishingPendingToProcess.ToString()
-            };
-            var parent = new CampaignGroupSubmission.CampaignParentSubmission
-            {
-                SKU = "parentSKU",
-                CampaignParentCountryDelegation = new List<CampaignGroupSubmission.CampaignParentSubmission.CampaignParentCountryDelegation> { parentDelegation }
-            };
-            var group = new CampaignGroupSubmission
-            {
-                SKU = "sku1",
-                Campaigns = new List<CampaignGroupSubmission.CampaignSubmission> { campaign },
-                CampaignParent = parent,
-                CampaignGroupCountryDelegation = new List<CampaignGroupFeeds.CountryDelegationFeed>
-                {
-                    new CampaignGroupFeeds.CountryDelegationFeed { CountryDelegationId = 1, PublicationStatus = CampaignMarketplaceStatus.PublishingPendingToProcess.ToString() }
-                }
-            };
+            var campaignSubmission = GetCampaignsSubmission();
+            var campaignGroupSubmission = CampaignGroupSubmissionFactory.NewCampaignGroupSubmission();
 
-            var result = new SubmissionResult
-            {
-                SubmissionId = 1,
-                CountryDelegationId = 1,
-                Country = "ES",
-                FeedSubmissionId = "feed1",
-                FeedType = EnumFeedType.FeedSubmitCampaign.ToString(),
-                MarketplaceResult = new MarketplaceResultCampaign
-                {
-                    Results = new List<MarketplaceResultLine> { }
-                }
-            };
-
-            _groupRepo.Setup(g => g.GetCampaignGroupsBySubmission(It.IsAny<int>(), It.IsAny<int>()))
-                      .Returns(new List<CampaignGroupSubmission> { group });
+            SubmissionResult submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
 
             // Act
-            Func<Task> act = async () => await service.Run(result);
+            Func<Task> act = async () => await _processFeedCampaign.Object.Run(submissionResult);
 
             // Assert
             await act.Should().NotThrowAsync();
         }
+
+        private List<CampaignGroupSubmission.CampaignSubmission> GetCampaignsSubmission()
+        {
+            return new List<CampaignGroupSubmission.CampaignSubmission>()
+            {
+                new CampaignGroupSubmission.CampaignSubmission()
+                {
+                    CampaignCountryId = "1234",
+                    GroupSKU = "1234",
+                    Id = 1,
+                    LaunchDate = DateTime.Now,
+                    Owner = "LDA",
+                    OmegaId = "1234",
+                    ValidationStatus = CampaignStatus.Created.ToString()
+                }
+            };
+        }
+    }
+}
+
+Pero el test me arroja este mensaje:
+
+Message: 
+  Did not expect any exception, but found System.ArgumentException: Can not instantiate proxy of class: MarketplaceCommunicator.ResultProcessors.ProcessFeedCampaign.
+  Could not find a constructor that would match given arguments:
+  Castle.Proxies.ICampaignRepositoryProxy
+  Castle.Proxies.IPlasmaLoggerProxy
+  Castle.Proxies.ICampaignCosmosDBServicesProxy
+  Castle.Proxies.ICampaignGroupRepositoryProxy
+  Castle.Proxies.ICampaignOfferRepositoryProxy
+  Castle.Proxies.IFlatFileCosmosDBServicesProxy
+  Castle.Proxies.IServiceBusMessageRepositoryProxy
+  Castle.Proxies.IBatchRepositoryProxy
+  Castle.Proxies.IServiceBusGenericProxy
+  Castle.Proxies.IBatchServiceBusSenderProxy
+  Castle.Proxies.IOptions`1Proxy
+   (Parameter 'constructorArguments')
+   ---> System.MissingMethodException: Constructor on type 'Castle.Proxies.ProcessFeedCampaignProxy' not found.
+     at System.RuntimeType.CreateInstanceImpl(BindingFlags bindingAttr, Binder binder, Object[] args, CultureInfo culture)
+     at Castle.DynamicProxy.ProxyGenerator.CreateClassProxyInstance(Type proxyType, List`1 proxyArguments, Type classToProxy, Object[] constructorArguments)
+     --- End of inner exception stack trace ---
+     at Castle.DynamicProxy.ProxyGenerator.CreateClassProxyInstance(Type proxyType, List`1 proxyArguments, Type classToProxy, Object[] constructorArguments)
+     at Castle.DynamicProxy.ProxyGenerator.CreateClassProxy(Type classToProxy, Type[] additionalInterfacesToProxy, ProxyGenerationOptions options, Object[] constructorArguments, IInterceptor[] interceptors)
+     at Moq.CastleProxyFactory.CreateProxy(Type mockType, IInterceptor interceptor, Type[] interfaces, Object[] arguments) in /_/src/Moq/Interception/CastleProxyFactory.cs:line 62
+     at Moq.Mock`1.InitializeInstance() in /_/src/Moq/Mock`1.cs:line 309
+     at Moq.Mock`1.OnGetObject() in /_/src/Moq/Mock`1.cs:line 323
+     at Moq.Mock.get_Object() in /_/src/Moq/Mock.cs:line 181
+     at Moq.Mock`1.get_Object() in /_/src/Moq/Mock`1.cs:line 281
+     at MarketplaceCommunicator.Test.ResultProccesors.ProcessFeedCampaignTest_L0.<>c__DisplayClass18_0.<<Run_ShouldHandleCampaignGroupProcessing>b__0>d.MoveNext() in C:\Projects\Omega-API\Plasma2API\MarketplaceCommunicator.Test\ResultProccesors\ProcessFeedCampaignTest_L0.cs:line 90
+  --- End of stack trace from previous location ---
+     at FluentAssertions.Specialized.NonGenericAsyncFunctionAssertions.NotThrowAsync(String because, Object[] becauseArgs).
