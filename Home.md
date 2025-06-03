@@ -1,74 +1,82 @@
-[Fact]
-public async Task Run_Should_Exit_When_CampaignGroup_Is_Null()
+private void CreateOrdersIfMock(List<FullCampaignSQL> campaignsToCreateOrder)
 {
-    // Arrange
-    var submissionId = Guid.NewGuid();
+    if (campaignsToCreateOrder?.Any() ?? false)
+    {
+        var mockOrders = campaignsToCreateOrder
+            .Where(c => c.IsMock)
+            .ToList();
 
-    _campaignGroupRepository
-        .Setup(x => x.GetCampaignGroupBySubmissionId(submissionId))
-        .ReturnsAsync((CampaignGroupSQL?)null);
-
-    var operation = CreateService();
-
-    // Act
-    await operation.Run(submissionId);
-
-    // Assert
-    _campaignGroupRepository.Verify(x => x.GetCampaignGroupBySubmissionId(submissionId), Times.Once);
-    _requestRepository.Verify(x => x.GetBySubmissionIdAsync(It.IsAny<Guid>()), Times.Never);
+        if (mockOrders.Any())
+        {
+            _createCampaignService.CreateOrderFromCampaigns(mockOrders);
+        }
+    }
 }
 
 
 [Fact]
-public async Task Run_Should_LogError_When_GetBySubmissionIdAsync_Throws()
+public void CreateOrdersIfMock_Should_DoNothing_When_List_IsNull()
 {
     // Arrange
-    var submissionId = Guid.NewGuid();
-    var campaignGroupSQL = new CampaignGroupSQL();
-
-    _campaignGroupRepository
-        .Setup(x => x.GetCampaignGroupBySubmissionId(submissionId))
-        .ReturnsAsync(campaignGroupSQL);
-
-    _requestRepository
-        .Setup(x => x.GetBySubmissionIdAsync(submissionId))
-        .ThrowsAsync(new Exception("DB failure"));
-
-    var operation = CreateService();
+    var service = CreateService();
 
     // Act
-    await operation.Run(submissionId);
+    service.InvokeNonPublicMethod("CreateOrdersIfMock", (List<FullCampaignSQL>)null);
 
     // Assert
-    _plasmaLogger.Verify(x => x.WriteLog(
-        submissionId.ToString(),
-        LogCodes.Error,
-        It.IsAny<string>(),
-        It.Is<string>(msg => msg.Contains("Error in ProcessFeedOtherCampaignOperations")),
-        It.IsAny<string>()), Times.Once);
-}
-
-[Fact]
-public async Task Run_Should_Exit_When_Requests_Are_Empty()
-{
-    // Arrange
-    var submissionId = Guid.NewGuid();
-    var campaignGroupSQL = new CampaignGroupSQL();
-
-    _campaignGroupRepository
-        .Setup(x => x.GetCampaignGroupBySubmissionId(submissionId))
-        .ReturnsAsync(campaignGroupSQL);
-
-    _requestRepository
-        .Setup(x => x.GetBySubmissionIdAsync(submissionId))
-        .ReturnsAsync(new List<Request>());
-
-    var operation = CreateService();
-
-    // Act
-    await operation.Run(submissionId);
-
-    // Assert
-    _requestRepository.Verify(x => x.GetBySubmissionIdAsync(submissionId), Times.Once);
     _createCampaignService.Verify(x => x.CreateOrderFromCampaigns(It.IsAny<List<FullCampaignSQL>>()), Times.Never);
+}
+
+[Fact]
+public void CreateOrdersIfMock_Should_DoNothing_When_List_IsEmpty()
+{
+    // Arrange
+    var service = CreateService();
+
+    // Act
+    service.InvokeNonPublicMethod("CreateOrdersIfMock", new List<FullCampaignSQL>());
+
+    // Assert
+    _createCampaignService.Verify(x => x.CreateOrderFromCampaigns(It.IsAny<List<FullCampaignSQL>>()), Times.Never);
+}
+
+
+[Fact]
+public void CreateOrdersIfMock_Should_DoNothing_When_NoMockCampaigns()
+{
+    // Arrange
+    var campaigns = new List<FullCampaignSQL>
+    {
+        new FullCampaignSQL { IsMock = false },
+        new FullCampaignSQL { IsMock = false }
+    };
+
+    var service = CreateService();
+
+    // Act
+    service.InvokeNonPublicMethod("CreateOrdersIfMock", campaigns);
+
+    // Assert
+    _createCampaignService.Verify(x => x.CreateOrderFromCampaigns(It.IsAny<List<FullCampaignSQL>>()), Times.Never);
+}
+
+
+[Fact]
+public void CreateOrdersIfMock_Should_CallService_When_ThereAreMockCampaigns()
+{
+    // Arrange
+    var campaigns = new List<FullCampaignSQL>
+    {
+        new FullCampaignSQL { IsMock = false },
+        new FullCampaignSQL { IsMock = true }
+    };
+
+    var service = CreateService();
+
+    // Act
+    service.InvokeNonPublicMethod("CreateOrdersIfMock", campaigns);
+
+    // Assert
+    _createCampaignService.Verify(x => x.CreateOrderFromCampaigns(
+        It.Is<List<FullCampaignSQL>>(l => l.Count == 1 && l.All(c => c.IsMock))), Times.Once);
 }
