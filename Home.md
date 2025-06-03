@@ -1,33 +1,45 @@
 [Fact]
-public async Task CreateReservationFromCampaignIdAsync_ShouldCallAddReservationAsync()
+public async Task ConfirmReservationAsync_ShouldSendMessage_WhenSuccess()
 {
     // Arrange
-    var command = new CreateReservationCommand
+    int reservationId = 1;
+    var campaign = new SimplyCampaignSQL
     {
-        CampaignId = 1,
-        Quantity = 1,
-        UntilUtc = DateTime.UtcNow.AddDays(1),
-        ClientId = "client"
+        Id = 2,
+        OmegaId = "OMEGA1",
+        CampaignCountryId = "ES",
+        OwnerSubscription = "SUBS",
+        CountryCountryCode = "ES"
     };
+
+    var reservation = new Reservation
+    {
+        Id = reservationId,
+        Campaign = new Domain.Entities.Campaign { Id = campaign.Id }
+    };
+
+    _reservationRepository.Setup(r => r.ConfirmReservation(reservationId, campaign.Id)).Returns(reservation);
+
+    _reservationNotificationManager.Setup(m => m.SendMessageToServiceBus(
+        Actions.MessageTypes.ReservationConfirmed,
+        reservationId,
+        campaign.OmegaId,
+        campaign.CampaignCountryId,
+        campaign.OwnerSubscription,
+        campaign.CountryCountryCode))
+        .Returns(Task.FromResult((true, string.Empty)));
 
     var service = CreateService();
 
-    _reservationRepository.Setup(x => x.AddReservation(It.IsAny<ReservationData>()))
-        .Returns((new Reservation
-        {
-            Id = 123,
-            Campaign = new Domain.Entities.Campaign { OmegaId = "OMEGA1", CampaignCountryId = "ES" },
-            UntilUtc = DateTime.UtcNow.AddDays(1)
-        }, new Dictionary<string, List<int>>()));
+    // Act & Assert
+    await service.ConfirmReservationAsync(reservationId, campaign);
 
-    _reservationNotificationManager.Setup(x => x.SendMessageToServiceBus(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
-        .ReturnsAsync((true, ""));
-
-    _queue.Setup(q => q.SendMessageAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), default)).ReturnsAsync(Response.FromValue(Mock.Of<SendReceipt>(), null));
-
-    // Act
-    var (id, operationIds) = await service.CreateReservationFromCampaignIdAsync(command, "OWNER", "ES");
-
-    // Assert
-    Assert.Equal(123, id);
+    _reservationRepository.Verify(r => r.ConfirmReservation(reservationId, campaign.Id), Times.Once);
+    _reservationNotificationManager.Verify(m => m.SendMessageToServiceBus(
+        Actions.MessageTypes.ReservationConfirmed,
+        reservationId,
+        campaign.OmegaId,
+        campaign.CampaignCountryId,
+        campaign.OwnerSubscription,
+        campaign.CountryCountryCode), Times.Once);
 }
