@@ -1,416 +1,370 @@
-Muy atento ahora. Hemos cubierto la clase ProcessFeedOtherCampaignOperations y al final la clase de test ha quedado así:
-
 using Ald.Omega.Dispatcher.Domain;
-using Ald.Omega.Dispatcher.Domain.Enums;
 
 using Ald.Omega.Dispatcher.ServiceBus.Abstractions;
 using Omega.Business.Base.Enums;
 using Ald.Omega.PlasmaLogger.Interfaces;
 using CosmosDBServices.CampaignServices;
 using CosmosDBServices.FlatFileServices;
-using FluentAssertions;
 using Infrastructure;
+using MarketplaceCommunicator.Interfaces;
 using MarketplaceCommunicator.Models;
-using MarketplaceCommunicator.ResultProcessors;
-using MarketplaceCommunicator.Test.Factories;
+using MarketplaceHelper.Models;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
-using Moq;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
-using System.Net.Http;
-using System.Threading.Tasks;
-using Xunit;
-using static Infrastructure.InfrastructureConstants;
-using Ald.Omega.Dispatcher.ServiceBus.Interfaces;
-using MarketplaceHelper.Models;
-using Ald.OmegaAdmin.Business.Model;
-using MarketplaceWebService.Attributes;
-using MarketplaceWebServiceProducts.Model;
-using static Ald.Omega.Dispatcher.ServiceBus.Abstractions.Actions;
-using RepositorySQLServer.Repositories;
-using DocumentFormat.OpenXml.Office2010.Excel;
-using DocumentFormat.OpenXml.Spreadsheet;
 using System.Linq;
-using System.Reflection;
-using static Ald.Omega.Dispatcher.Domain.CampaignGroupFeeds;
+using System.Net.Http;
+using System.Text;
+using System.Threading.Tasks;
+using static Ald.Omega.Dispatcher.ServiceBus.Abstractions.Actions;
+using static Infrastructure.InfrastructureConstants;
+using Ald.Omega.Dispatcher.ServiceBus.Messages;
 
-namespace MarketplaceCommunicator.Test.ResultProccesors
+namespace MarketplaceCommunicator.ResultProcessors
 {
-    [Trait("Level", "L0")]
-    [ExcludeFromCodeCoverage]
-    public class ProcessFeedStockCampaignUnitTest_L0
+    /// <summary>
+    /// Feed campaign operations
+    /// </summary>
+    public class ProcessFeedCampaign : ProcessFeedCampaignBase, IProcessFeedBase
     {
-        protected readonly Mock<RepositorySQLServer.Repositories.ICampaignRepository> _campaignRepository;
-        private readonly Mock<IPlasmaLogger> _plasmaLogger;
-        private readonly Mock<ICountryDelegationRepository> _countryDelegationRepository;
-        protected readonly Mock<IRequestRepository> _requestRepository;
-        protected readonly Mock<ICampaignCosmosDBServices> _campaignCosmosDBServices;
-        protected readonly Mock<ICampaignGroupRepository> _campaignGroupRepository;
-        protected readonly Mock<ICampaignOfferRepository> _campaignOfferRepository;
-        private readonly Mock<IFlatFileCosmosDBServices> _flatFileCosmosDBServices;
-        protected readonly IOptions<ServiceSettings> _serviceSettings;
-        protected readonly Mock<IServiceBusMessageRepository> _serviceBusMessageRepository;
-        protected readonly Mock<IOwnerRepository> _ownerRepository;
-        private readonly Mock<IBatchRepository> _batchRepository;
-        private readonly Mock<IHttpClientFactory> _httpClientFactory;
-        protected readonly Mock<Ald.Omega.Dispatcher.ServiceBusServices.Interfaces.IServiceBusGeneric> _campaignsTopicSender;
-        protected readonly Mock<IBatchServiceBusSender> _batchsTopicSender;
+		/// <summary>
+		/// Service Settings
+		/// </summary>
+		private readonly IMailsService _mailsService;		
+        private readonly ICampaignParentRepository _campaignParentRepository;
+        List<CampaignGroupSubmission.CampaignSubmission> campaignsSQLToCreateOrder = null;
+        private readonly IHttpClientFactory _httpClientFactory;
 
-        private readonly Mock<ProcessFeedOtherCampaignOperations> _processFeedStockCampaign;
+        /// <summary>
+        /// Constructor
+        /// </summary>
+        /// <param name="campaignRepository"></param>
+        /// <param name="plasmaLogger"></param>
+        /// <param name="countryDelegationRepository"></param>
+        /// <param name="campaignCosmosDBServices"></param>
+        /// <param name="campaignGroupRepository"></param>
+        /// <param name="campaignParentRepository"></param>
+        /// <param name="campaignOfferRepository"></param>
+        /// <param name="flatFileCosmosDBServices"></param>
+        /// <param name="serviceSettings"></param>
+        /// <param name="mailsService"></param>
+        /// <param name="configuration"></param>
+        /// <param name="serviceBusMessageRepository"></param>
+        /// <param name="batchRepository"></param>
+        /// <param name="serviceBusGeneric"></param>
+        /// <param name="batchServiceBusSender"></param>
+        /// <param name="httpClientFactory"></param>
+        public ProcessFeedCampaign(RepositorySQLServer.Repositories.ICampaignRepository campaignRepository, 
+            IPlasmaLogger plasmaLogger, 
+            ICountryDelegationRepository countryDelegationRepository, 
+            ICampaignCosmosDBServices campaignCosmosDBServices, 
+            ICampaignGroupRepository campaignGroupRepository, 
+            ICampaignParentRepository campaignParentRepository, 
+            ICampaignOfferRepository campaignOfferRepository, 
+            IFlatFileCosmosDBServices flatFileCosmosDBServices, 
+            IOptions<ServiceSettings> serviceSettings, 
+            IMailsService mailsService, 
+            IConfiguration configuration, 
+            IServiceBusMessageRepository serviceBusMessageRepository, 
+            IBatchRepository batchRepository,      
+            IHttpClientFactory httpClientFactory,
+            Ald.Omega.Dispatcher.ServiceBusServices.Interfaces.IServiceBusGeneric serviceBusGeneric,
+            IBatchServiceBusSender batchServiceBusSender) : base(
+                campaignRepository, 
+                plasmaLogger, 
+                campaignCosmosDBServices, 
+                campaignGroupRepository, 
+                campaignOfferRepository, 
+                flatFileCosmosDBServices, 
+                serviceBusMessageRepository, 
+                batchRepository,
+                serviceBusGeneric,
+                batchServiceBusSender, serviceSettings)
+        {			
+			_mailsService = mailsService;
+            _campaignParentRepository = campaignParentRepository;
+            _httpClientFactory = httpClientFactory;
+        }
 
-        public ProcessFeedStockCampaignUnitTest_L0()
+        /// <summary>
+        /// Build objects
+        /// </summary>
+        /// <param name="submissionResult"></param>
+        /// <returns></returns>
+        public async Task Run(SubmissionResult submissionResult)
         {
-            _campaignRepository = new Mock<RepositorySQLServer.Repositories.ICampaignRepository>(MockBehavior.Strict);
-            _plasmaLogger = new Mock<IPlasmaLogger>(MockBehavior.Strict);
-            _countryDelegationRepository = new Mock<ICountryDelegationRepository>(MockBehavior.Strict);
-            _requestRepository = new Mock<IRequestRepository>(MockBehavior.Strict);
-            _campaignCosmosDBServices = new Mock<ICampaignCosmosDBServices>(MockBehavior.Strict);
-            _campaignGroupRepository = new Mock<ICampaignGroupRepository>(MockBehavior.Strict);
-            _campaignOfferRepository = new Mock<ICampaignOfferRepository>(MockBehavior.Strict);
-            _flatFileCosmosDBServices = new Mock<IFlatFileCosmosDBServices>(MockBehavior.Strict);
-            _serviceBusMessageRepository = new Mock<IServiceBusMessageRepository>(MockBehavior.Strict);
-            _ownerRepository = new Mock<IOwnerRepository>(MockBehavior.Strict);
-            _batchRepository = new Mock<IBatchRepository>(MockBehavior.Strict);
-            _httpClientFactory = new Mock<IHttpClientFactory>(MockBehavior.Strict);
-            _campaignsTopicSender = new Mock<Ald.Omega.Dispatcher.ServiceBusServices.Interfaces.IServiceBusGeneric>(MockBehavior.Strict);
-            _batchsTopicSender = new Mock<IBatchServiceBusSender>(MockBehavior.Strict);
+            List<CampaignGroupSubmission> campaignsGroupsSubmission = null;
+            List<ProcessBusBase> busCampaigns = null;
+            List<CampaignGroupSubmission> campaignGroupsSQLProcessed = null;
+            List<CampaignGroupSubmission.CampaignParentSubmission> campaignParentsSQLProcessed = null;
+            ProcessSubmissionData processSubmissionData = null;
+            campaignsSQLToCreateOrder = new List<CampaignGroupSubmission.CampaignSubmission>();
+            CampaignMarketplaceStatus newStatus = CampaignMarketplaceStatus.Published;
+            FeedStatus newFeedStatus = FeedStatus.ProcessedOK;
+            CampaignMessage busCampaign = null;
+            int campaignPublishedOK = 0;
+            var errorDetail = string.Empty;
 
-            _processFeedStockCampaign = new Mock<ProcessFeedOtherCampaignOperations>(
-                                                            _campaignRepository.Object,
-                                                            _plasmaLogger.Object,
-                                                            _countryDelegationRepository.Object,
-                                                            _requestRepository.Object,
-                                                            _campaignCosmosDBServices.Object,
-                                                            _campaignGroupRepository.Object,
-                                                            _campaignOfferRepository.Object,
-                                                            _flatFileCosmosDBServices.Object,
-                                                            _serviceSettings,
-                                                            _serviceBusMessageRepository.Object,
-                                                            _batchRepository.Object,
-                                                            _httpClientFactory.Object,
-                                                            _campaignsTopicSender.Object,
-                                                            _batchsTopicSender.Object)
+            int submissionId = submissionResult.SubmissionId;
+            string feedSubmissionId = submissionResult.FeedSubmissionId;
+            int countryDelegationId = submissionResult.CountryDelegationId;
+            string country = submissionResult.Country;
+
+            CampaignGroupSubmission.CampaignSubmission mainCampaignSQL = null;
+
+            campaignsGroupsSubmission = GetCampaignGroupsReal(submissionId, countryDelegationId);
+
+            busCampaigns = new List<ProcessBusBase>();
+            campaignGroupsSQLProcessed = new List<CampaignGroupSubmission>();
+            campaignParentsSQLProcessed = new List<CampaignGroupSubmission.CampaignParentSubmission>();         
+            
+            if (campaignsGroupsSubmission?.Count > 0)
+            {                
+                foreach (var groupSQL in campaignsGroupsSubmission)
+                {
+                    List<MarketplaceResultLine> campaignErrors = null;
+                    List<MarketplaceResultLine> campaignWarnings = null;
+                    List<MarketplaceResultLine> campaignParentErrors = null;
+                    if (submissionResult.MarketplaceResult != null && submissionResult.MarketplaceResult is MarketplaceResultCampaign)
+                    {
+                        //To identify if there is an error main campaign
+                        campaignErrors = (submissionResult.MarketplaceResult as MarketplaceResultCampaign).GetErrorsByIdentification(groupSQL.SKU, EnumErrorType.Error);
+                        campaignWarnings = (submissionResult.MarketplaceResult as MarketplaceResultCampaign).GetErrorsByIdentification(groupSQL.SKU, EnumErrorType.Warning);
+                        //////To identify if there is an error in the parent too
+                        campaignParentErrors = (submissionResult.MarketplaceResult as MarketplaceResultCampaign).GetErrorsByIdentification(groupSQL.CampaignParent.SKU, EnumErrorType.Error);
+                    }
+
+                    //The main campaign of the group. We arent storing its information
+                    mainCampaignSQL = groupSQL.Campaigns.FirstOrDefault();                    
+
+                    if (mainCampaignSQL != null)
+                    {                        
+                        FillObjectsProcessResultFeed(submissionResult, out newStatus, ref newFeedStatus, out busCampaign, out campaignPublishedOK, out errorDetail, campaignErrors, campaignWarnings, mainCampaignSQL, groupSQL);
+
+                        var campaignParentCountryDelegation = groupSQL.CampaignParent.CampaignParentCountryDelegation?.SingleOrDefault(x => x.CountryDelegationId == countryDelegationId && x.PublicationStatus == CampaignMarketplaceStatus.PublishingPendingToProcess.ToString());
+
+                        if (campaignParentCountryDelegation != null)
+                        {
+                            //If it was an error in the parent we prepare to save the new status
+                            if (campaignParentErrors?.Count>0)
+                            {                            
+                            
+                                campaignParentCountryDelegation.PublicationStatus = CampaignMarketplaceStatus.PublishingError.ToString();
+                                campaignParentCountryDelegation.PublicationErrorDetail = string.Join("; ", campaignParentErrors);
+                                campaignParentCountryDelegation.SubmissionError = string.Join("; ", campaignParentErrors);
+                                _plasmaLogger.WriteLog(submissionResult.FeedSubmissionId, LogCodes.SubmitCreateCampaignFeeds, "", $"Warning - CampaignParent '{groupSQL.CampaignParent?.Id}' is not published in Amazon");
+                            }
+                            else
+							{
+                                var currentTime = DateTime.Now.ToUniversalTime();
+                                campaignParentCountryDelegation.PublicationStatus = CampaignMarketplaceStatus.Published.ToString();
+                                campaignParentCountryDelegation.PublicationDate = new DateTime(currentTime.Year, currentTime.Month, currentTime.Day, currentTime.Hour, currentTime.Minute, currentTime.Second);
+                            }
+                            campaignParentsSQLProcessed.Add(groupSQL.CampaignParent);
+                        }
+                        
+                        campaignGroupsSQLProcessed.Add(groupSQL);                    
+
+                        busCampaigns.Add(new ProcessBusBase()
+                        {
+                            BusEntity = busCampaign,
+                            Locale = submissionResult.OwnerSubscriptionFilter
+                        });
+                        _plasmaLogger.WriteLog(submissionId.ToString(), LogCodes.SubmitCreateCampaignFeeds, "", $"current bus campaigns {busCampaigns.Count}");
+                    }
+                    else
+                    {
+                        _plasmaLogger.WriteLog(submissionId.ToString(), LogCodes.SubmitCreateCampaignFeeds, "", $"MainCampaignSQL not found");
+                    }
+                }
+            }
+            else
             {
-                CallBase = true
+                _plasmaLogger.WriteLog(submissionId.ToString(), LogCodes.SubmitCreateCampaignFeeds, "", $"There is no campaignsGroupsSQL to process SubmissionId:{submissionResult.SubmissionId} CD:{submissionResult.CountryDelegationId}");
+            }
+            if (submissionResult.HasErrors)
+            {
+                //Validate that all skus in the error list belong to a group within the submission
+                try
+                {
+                    newFeedStatus = CheckErrorSkus(submissionResult, campaignsGroupsSubmission, newFeedStatus);
+                }
+                catch (Exception ex)
+                {
+                    _plasmaLogger.WriteLog(submissionResult.FeedSubmissionId, LogCodes.SubmitCreateCampaignFeeds, "", "Error getting the flatfile from cosmos", CustomJsonConvert.SerializeObject(ex));
+                }
+            }
+
+			//If feed status is KO
+			if (newFeedStatus == FeedStatus.ProcessedKO)
+			{
+                //Update in cosmos the response result
+				await UpdateErrorResponseFlatFile(submissionResult);
+			}
+
+			processSubmissionData = new ProcessSubmissionData()
+            {
+                Country = country ?? countryDelegationId.ToString(),
+                SubmissionId = submissionId,
+                Status = newFeedStatus,
+                Campaigns = null,
+                CampaignGroups = campaignGroupsSQLProcessed,
+				FeedType = submissionResult.FeedType,
+				MarketplaceSubmissionId = feedSubmissionId,
+                ValidItems = campaignPublishedOK,
+                CampaignParents = campaignParentsSQLProcessed
             };
+            await StoreSubmitCampaignResult(processSubmissionData, busCampaigns, ActionEvolution.Feed, "ProcessFeedCampaign", countryDelegationId);
 
-            _plasmaLogger.Setup(x => x.WriteLog(It.IsAny<string>(), It.IsAny<LogCodes>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>())).Returns(true).Verifiable("Logger not executed");
-            _processFeedStockCampaign.Setup(x => x.WriteLogHelper(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<LogCodes>()));
+            if (submissionResult.MarketplaceType == "Mock" && submissionResult.FeedType!=EnumFeedType.UpdateImages.ToString())
+            {				
+                // Create new order in MockAmazon if mock
+                await CreateOrdersIfMock(campaignsSQLToCreateOrder);
+            }
+
         }
 
-        private void DefaultConfig()
+        
+        /// <summary>
+        /// Fill objects depends on the action "Update" "Creation" and it the submission was ok or wrong
+        /// </summary>
+        /// <param name="submissionResult"></param>
+        /// <param name="newStatus"></param>
+        /// <param name="newFeedStatus"></param>
+        /// <param name="busCampaign"></param>
+        /// <param name="campaignPublishedOK"></param>
+        /// <param name="errorDetail"></param>
+        /// <param name="campaignErrors"></param>
+        /// <param name="campaignWarnings"></param>
+        /// <param name="campaignSubmission"></param>
+        /// <param name="campaignGroupSubmission"></param>
+        private void FillObjectsProcessResultFeed(SubmissionResult submissionResult, out CampaignMarketplaceStatus newStatus, ref FeedStatus newFeedStatus, out CampaignMessage busCampaign, out int campaignPublishedOK, out string errorDetail, List<MarketplaceResultLine> campaignErrors, List<MarketplaceResultLine> campaignWarnings, CampaignGroupSubmission.CampaignSubmission campaignSubmission, CampaignGroupSubmission campaignGroupSubmission)
         {
-            _processFeedStockCampaign.Setup(x => x.GetCampaignGroupsReal(It.IsAny<int>(), It.IsAny<int>())).Returns(CampaignGroupSubmissionFactory.NewListCampaignGroupSubmission());
-            _requestRepository.Setup(x => x.GetBySubmissionIdAsync(It.IsAny<int>())).ReturnsAsync(new List<RequestSQL> { new RequestSQL() { Id = 1, EntityType = EntityTypeEnum.Campaign, EntityId = "1", CountryDelegation = new CountryDelegationSQL() { Id = 5 } } });
-            //_processFeedStockCampaign.Setup(x => x.GetErrorsByIdentification(It.IsAny<SubmissionResult>(), It.IsAny<CampaignGroupSubmission>())).Returns(new List<MarketplaceResultLine>());
-            _processFeedStockCampaign.Setup(x => x.ProcessCampaignOtherOperation(It.IsAny<SubmissionResult>(), It.IsAny<List<ProcessBusBase>>(), It.IsAny<List<CampaignGroupSubmission>>(), It.IsAny<RequestTypeEnum>(), It.IsAny<string>(), It.IsAny<CampaignGroupSubmission>(), It.IsAny<int>(), It.IsAny<List<CampaignGroupSubmission.CampaignSubmission>>(), It.IsAny<bool>()));
-            _processFeedStockCampaign.Setup(x => x.CreateOrdersIfMock(It.IsAny<List<CampaignGroupSubmission.CampaignSubmission>>())).Returns(Task.CompletedTask);
-            _processFeedStockCampaign.Setup(x => x.UpdateErrorResponseFlatFile(It.IsAny<SubmissionResult>())).Returns(Task.CompletedTask);
-            _processFeedStockCampaign.Setup(x => x.StoreSubmitCampaignResult(It.IsAny<ProcessSubmissionData>(), It.IsAny<List<ProcessBusBase>>(), It.IsAny<ActionEvolution>(), It.IsAny<string>(), It.IsAny<int>())).Returns(Task.FromResult(true));
-        }
+			string marketplaceId;
+            campaignPublishedOK = 0;
+			StringBuilder errorBuilder = new StringBuilder();
+			CampaignActions buscampaignsAction = CampaignActions.PublishCampaignMarketplace;
+            var campaignGroupCountryDelegation = campaignGroupSubmission.CampaignGroupCountryDelegation.Single(x => x.CountryDelegationId == submissionResult.CountryDelegationId);
 
-        [Fact]
-        public async Task Run_WithSubmissionResultData_ShouldWork()
-        {
-            // Arrange
-            SubmissionResult submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
-
-            DefaultConfig();
-
-            // Act
-            await _processFeedStockCampaign.Object.Run(submissionResult);
-
-            // Assert            
-            _processFeedStockCampaign.Verify(x => x.GetCampaignGroupsReal(It.IsAny<int>(), It.IsAny<int>()), Times.Once);
-            _requestRepository.Verify(x => x.GetBySubmissionIdAsync(It.IsAny<int>()), Times.Once);
-            //_processFeedStockCampaign.Verify(x => x.GetErrorsByIdentification(It.IsAny<SubmissionResult>(), It.IsAny<CampaignGroupSubmission>()), Times.Never);
-            _processFeedStockCampaign.Verify(x => x.ProcessCampaignOtherOperation(It.IsAny<SubmissionResult>(), It.IsAny<List<ProcessBusBase>>(), It.IsAny<List<CampaignGroupSubmission>>(), It.IsAny<RequestTypeEnum>(), It.IsAny<string>(), It.IsAny<CampaignGroupSubmission>(), It.IsAny<int>(), It.IsAny<List<CampaignGroupSubmission.CampaignSubmission>>(), It.IsAny<bool>()), Times.Once);
-            _processFeedStockCampaign.Verify(x => x.CreateOrdersIfMock(It.IsAny<List<CampaignGroupSubmission.CampaignSubmission>>()), Times.Never);
-            _processFeedStockCampaign.Verify(x => x.UpdateErrorResponseFlatFile(It.IsAny<SubmissionResult>()), Times.Never);
-            _processFeedStockCampaign.Verify(x => x.StoreSubmitCampaignResult(It.IsAny<ProcessSubmissionData>(), It.IsAny<List<ProcessBusBase>>(), It.IsAny<ActionEvolution>(), It.IsAny<string>(), It.IsAny<int>()), Times.Once);
-        }
-
-        [Fact]
-        public void GetCampaignGroupsReal_WithData_ShouldReturnCampaignGroupSubmissionList()
-        {
-            // Arrange     
-            List<CampaignGroupSubmission.CampaignSubmission> campaignsSQLToCreateOrder = new List<CampaignGroupSubmission.CampaignSubmission>();
-            _campaignGroupRepository.Setup(x => x.GetCampaignGroupSubmissionBySubmissionId(It.IsAny<int>(), It.IsAny<int>())).Returns(CampaignGroupSubmissionFactory.NewListCampaignGroupSubmission());
-
-            // Act
-            var result = _processFeedStockCampaign.Object.GetCampaignGroupsReal(12, 5);
-
-            // Assert 
-            result.Should().BeOfType<List<CampaignGroupSubmission>>();
-            _campaignGroupRepository.Verify(x => x.GetCampaignGroupSubmissionBySubmissionId(It.IsAny<int>(), It.IsAny<int>()), Times.Once);
-        }
-
-        [Theory]
-        [InlineData(34, false)]
-        [InlineData(21, false)]
-        [InlineData(1, false)]
-        [InlineData(1, true)]
-
-        public void ProcessCampaignUpdateStock_WithParameters_ShouldRNotThrowException(int requestTypeCode, bool createAutoOrder)
-        {
-            RequestTypeEnum requestType = RequestTypeEnum.New(requestTypeCode);
-            // Arrange 
-            var submissionResult = new SubmissionResult() { Locale = "ES", Requests = new List<SubmissionSimply.RequestSubmissionSimply>() };
-            List<ProcessBusBase> busCampaigns = new List<ProcessBusBase>();
-            List<CampaignGroupSubmission> campaignGroupsSQLProcessed = new List<CampaignGroupSubmission>();
-            string errorDetail = "";
-            CampaignGroupSubmission campaignGroupSQL = CampaignGroupSubmissionFactory.NewCampaignGroupSubmission();
-            int countryDelegationId = 5;
-            List<CampaignGroupSubmission.CampaignSubmission> campaignsToCreateOrder = new List<CampaignGroupSubmission.CampaignSubmission>();
-
-            //Act
-            Action act = () => _processFeedStockCampaign.Object.ProcessCampaignOtherOperation(submissionResult, busCampaigns, campaignGroupsSQLProcessed, requestType, errorDetail, campaignGroupSQL, countryDelegationId, campaignsToCreateOrder, createAutoOrder);
-
-            //Assert 
-            act.Should().NotThrow<Exception>();
-        }
-
-        [Fact]
-        public async Task Run_ShouldHandleEdgeCasesAndProcessRequestsCorrectly()
-        {
-            // Arrange
-            SubmissionResult submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
-
-            _campaignGroupRepository.Setup(x => x.GetCampaignGroupSubmissionBySubmissionId(It.IsAny<int>(), It.IsAny<int>())).Returns(CampaignGroupSubmissionFactory.NewListCampaignGroupSubmission());
-
-            DefaultConfig();
-
-            // Act
-            await _processFeedStockCampaign.Object.Run(submissionResult);
-
-            // Assert
-            _requestRepository.Verify(x => x.GetBySubmissionIdAsync(It.IsAny<int>()), Times.Once);
-        }
-
-        [Fact]
-        public void Run_WhenCampaignGroupIsNull_ShouldExit()
-        {
-            // Arrange
-            SubmissionResult submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
-
-            _requestRepository.Setup(x => x.GetBySubmissionIdAsync(It.IsAny<int>()))
-                .ReturnsAsync((List<RequestSQL>)null);
-
-            DefaultConfig();
-
-            // Act
-            Func<Task> act = async () => await _processFeedStockCampaign.Object.Run(submissionResult);
-
-            // Assert
-            _requestRepository.Verify(x => x.GetBySubmissionIdAsync(It.IsAny<int>()), Times.Never);
-            act.Should().ThrowAsync<InvalidOperationException>();
-        }
-
-        [Fact]
-        public async Task CreateOrdersIfMock_WhenListIsNull_ShouldDoNothing()
-        {
-            // Arrange
-            List<CampaignGroupSubmission.CampaignSubmission> campaignsSQLToCreateOrder = new List<CampaignGroupSubmission.CampaignSubmission>();
-
-            // Act
-            await _processFeedStockCampaign.Object.CreateOrdersIfMock(campaignsSQLToCreateOrder);
-
-            // Assert
-            _plasmaLogger.Verify(p => p.WriteLog(
-                            It.IsAny<string>(),
-                            It.IsAny<LogCodes>(),
-                            It.IsAny<string>(),
-                            It.IsAny<string>(),
-                            It.IsAny<string>()), Times.Never);
-        }
-
-        [Fact]
-        public void ProcessCampaignOtherOperation_WhenException_ShouldThrow()
-        {
-            // Arrange
-            SubmissionResult submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
-
-            // Act
-            Action act = () => _processFeedStockCampaign.Object.ProcessCampaignOtherOperation(It.IsAny<SubmissionResult>(), It.IsAny<List<ProcessBusBase>>(), It.IsAny<List<CampaignGroupSubmission>>(), It.IsAny<RequestTypeEnum>(), It.IsAny<string>(), null, It.IsAny<int>(), It.IsAny<List<CampaignGroupSubmission.CampaignSubmission>>(), It.IsAny<bool>());
-
-            // Assert
-            _requestRepository.Verify(x => x.GetBySubmissionIdAsync(It.IsAny<int>()), Times.Never);
-            act.Should().Throw<ArgumentException>();
-
-            // Act
-            act = () => _processFeedStockCampaign.Object.ProcessCampaignOtherOperation(It.IsAny<SubmissionResult>(), It.IsAny<List<ProcessBusBase>>(), It.IsAny<List<CampaignGroupSubmission>>(), It.IsAny<RequestTypeEnum>(), It.IsAny<string>(), new CampaignGroupSubmission(), It.IsAny<int>(), It.IsAny<List<CampaignGroupSubmission.CampaignSubmission>>(), It.IsAny<bool>());
-
-            // Assert
-            _requestRepository.Verify(x => x.GetBySubmissionIdAsync(It.IsAny<int>()), Times.Never);
-            act.Should().Throw<ArgumentException>();
-        }
-
-        [Theory]
-        [MemberData(nameof(GetRequestTypeToActionData))]
-        public void ProcessCampaignOtherOperation_ShouldSetExpectedAction(RequestTypeEnum requestType, CampaignActions expectedAction)
-        {
-            // Arrange
-            SubmissionResult submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
-            var busCampaigns = ServiceBusFactory.NewProcessBusBaseList();
-            var campaignGroupsSQLProcessed = CampaignGroupSubmissionFactory.NewListCampaignGroupSubmission();
-            var campaignGroupSubmission = CampaignGroupSubmissionFactory.NewCampaignGroupSubmission();
-            var campaignSubmission = GetCampaignsSubmission();
-            var countryDelegationId = campaignGroupSubmission.CampaignGroupCountryDelegation.First().CountryDelegationId;
-
-            var campaignGroupCountryDelegation = campaignGroupSubmission.CampaignGroupCountryDelegation.SingleOrDefault(x => x.CountryDelegationId == countryDelegationId);
-            var currentStatus = CampaignMarketplaceStatus.New(campaignGroupCountryDelegation.PublicationStatus);
-
-            _processFeedStockCampaign.Object.ProcessCampaignOtherOperation(submissionResult, busCampaigns, campaignGroupsSQLProcessed, requestType, It.IsAny<string>(), campaignGroupSubmission, countryDelegationId, campaignSubmission);
-
-            // Assert
-            switch (expectedAction)
+            if (campaignErrors == null || campaignErrors.Count == 0)
             {
-                case CampaignActions.UpdateCampaignMarketplace:
-                case CampaignActions.CloseOperation:
-                    campaignGroupCountryDelegation.PublicationStatus.Should().Be(currentStatus.ToString());
-                    break;
-                case CampaignActions.UpdateStock:
-                    var expectedStatus = (currentStatus == CampaignMarketplaceStatus.UpdatingStock ||
-                                          currentStatus == CampaignMarketplaceStatus.UpdatingStockNewCampaign)
-                                        ? CampaignMarketplaceStatus.Published.ToString()
-                                        : currentStatus.ToString();
+                campaignPublishedOK++;
+                if (submissionResult.FeedType != EnumFeedType.FeedUpdateCampaign.ToString() ||
+                    campaignGroupCountryDelegation.PublicationStatus != CampaignMarketplaceStatus.Published.ToString())
+                {
+                    campaignsSQLToCreateOrder.Add(campaignSubmission);
+                }
+                newFeedStatus = FeedStatus.ProcessedOK;
+                newStatus = CampaignMarketplaceStatus.Published;
+                //If it's an update, we dont set the published Date and the action UpdateCampaignMarketplace
+                if (submissionResult.Update)
+                {
+                    buscampaignsAction = CampaignActions.UpdateCampaignMarketplace;
+                }
+                //If it's an creation, we must set the published Date and the action PublishCampaignMarketplace
+                else
+                {
+                    buscampaignsAction = CampaignActions.PublishCampaignMarketplace;
 
-                    campaignGroupCountryDelegation.PublicationStatus.Should().Be(expectedStatus);
-                    break;
+                    // Set publication date when published
+                    var currentTime = DateTime.Now.ToUniversalTime();
+                    campaignGroupCountryDelegation.PublicationDate = new DateTime(currentTime.Year, currentTime.Month, currentTime.Day, currentTime.Hour, currentTime.Minute, currentTime.Second);
+                }
+            }
+            else
+            {
+                newFeedStatus = FeedStatus.ProcessedKO;
+				errorBuilder.Append($"Errors:\"");
+				
+
+				foreach (var error in campaignErrors)
+                {
+					errorBuilder.Append($"{error.ErrorMessage};");
+                }
+				errorBuilder.Append("\"");
+                newStatus = CampaignMarketplaceStatus.PublishingError;
+                //If it's an update, always the status should be Published and we are sending the error through the SB. The action is UpdateCampaignMarketplace
+                if (submissionResult.Update)
+                    //&& groupSQL?.SubmissionCampaignGroup?.Submission?.Requests?.FirstOrDefault()?.RequestTypeId != (int)RequestTypeEnum.CampaignReactivation)
+                {
+                    buscampaignsAction = CampaignActions.UpdateCampaignMarketplace;
+                    //Updating it should be Published not Error!!!
+                    newStatus = CampaignMarketplaceStatus.Published;
+                }
+                //If it's a creation, the status should be PublishingError and we are sending the error through the SB. The action is PublishCampaignMarketplace
+                else
+                {
+                    buscampaignsAction = CampaignActions.PublishCampaignMarketplace;
+                }
+            }
+
+            if(campaignWarnings != null && campaignWarnings.Count > 0)
+            {
+				errorBuilder.Append($",Warnings:\"");
+                foreach (var warning in campaignWarnings)
+                {
+					errorBuilder.Append($"\t{warning.ErrorMessage};");
+                }
+				errorBuilder.Append("\"");
+            }
+			errorDetail = errorBuilder.ToString();
+            campaignGroupCountryDelegation.PublicationStatus = newStatus.ToString();
+            campaignGroupCountryDelegation.PublicationErrorDetail = errorDetail;
+            campaignGroupCountryDelegation.SubmissionError = errorDetail;
+
+            marketplaceId = campaignGroupSubmission.MarketplaceIdEnc;
+
+            busCampaign = new CampaignMessage(buscampaignsAction, campaignSubmission.CampaignCountryId, campaignSubmission.LaunchDate, newStatus.ToString(), campaignSubmission.OmegaId, campaignSubmission.GroupSKU, campaignGroupSubmission.CampaignParent.SKU, marketplaceId)
+            {
+                ErrorDetail = errorDetail
+            };
+        }
+        private async Task CreateOrdersIfMock(List<CampaignGroupSubmission.CampaignSubmission> campaignsSQLToCreateOrder)
+        {
+
+            try
+            {
+                if (campaignsSQLToCreateOrder?.Count > 0)
+                {
+                    MockMarketplaceComunicator mockMarketplaceComunicator = new MockMarketplaceComunicator(_httpClientFactory, _plasmaLogger, _serviceSettings);
+                    await mockMarketplaceComunicator.CreateAutoOrderWithPublishedCampaigns(campaignsSQLToCreateOrder);
+                }
+            }
+            catch (Exception ex)
+            {
+                _plasmaLogger.WriteLog("-", LogCodes.Warning, "", $"Error CreateOrdersIfMock", exceptionMessage:CustomJsonConvert.SerializeObject(ex));
+                throw;
             }
         }
-
-        [Theory]
-        [MemberData(nameof(GetManageCancelCampaignTestData))]
-        public void ManageCancelCampaign_ShouldSetCorrectPublicationStatusAndDate(
-            CampaignMarketplaceStatus currentStatus,
-            string errorDetail,
-            string expectedPublicationStatus,
-            bool shouldSetCancelDate)
+        /// <summary>
+        /// Check if there are errors in other skus. Different of the included in the submission
+        /// </summary>
+        /// <param name="submissionResult"></param>
+        /// <param name="campaignGroupsSQL"></param>
+        /// <param name="feedStatus"></param>
+        /// <returns></returns>
+        private FeedStatus CheckErrorSkus(SubmissionResult submissionResult, List<CampaignGroupSubmission> campaignGroupsSQL, FeedStatus feedStatus)
         {
-            // Arrange
-            var delegation = new CampaignGroupFeeds.CountryDelegationFeed();
-
-            // Act
-            _processFeedStockCampaign.Object.ManageCancelCampaign(errorDetail, delegation, currentStatus);
-
-            // Assert
-            delegation.PublicationStatus.Should().Be(expectedPublicationStatus);
-
-            if (shouldSetCancelDate)
-                delegation.CancelPublicationDate.Should().NotBeNull();
-            else
-                delegation.CancelPublicationDate.Should().BeNull();
-        }
-
-        [Theory]
-        [InlineData(null, true, "Published", true)]                   // success, create order
-        [InlineData("", true, "Published", true)]                     // success with empty error
-        [InlineData("Some error", true, "PublishingError", false)]    // error case, no order
-        [InlineData(null, false, "Published", false)]                 // createAutoOrder already false
-        public void ManageSubmitCampaignInAGroup_ShouldBehaveAsExpected(
-            string errorDetail,
-            bool initialCreateAutoOrder,
-            string expectedStatus,
-            bool expectOrderCreated)
-        {
-            // Arrange
-            var delegation = new CountryDelegationFeed();
-            var campaign = new CampaignGroupSubmission.CampaignSubmission
+            if (submissionResult.MarketplaceResult != null)
             {
-                ValidationStatus = CampaignStatus.Created.ToString()
-            };
+                List<string> idsToLookFor = new List<string>();
+                var campaignsGroups = campaignGroupsSQL.Select(p => p.SKU).ToList();
+                var campaignsParents = campaignGroupsSQL.Select(p => p.CampaignParent.SKU).ToList();
 
-            var campaignGroupSubmission = new CampaignGroupSubmission
-            {
-                Campaigns = new List<CampaignGroupSubmission.CampaignSubmission> { campaign }
-            };
-
-            var campaignsToCreateOrder = new List<CampaignGroupSubmission.CampaignSubmission>();
-            var createAutoOrder = initialCreateAutoOrder;
-
-            // Act
-            var result = _processFeedStockCampaign.Object.ManageSubmitCampaignInAGroup(
-                errorDetail,
-                campaignGroupSubmission,
-                campaignsToCreateOrder,
-                ref createAutoOrder,
-                delegation,
-                CampaignMarketplaceStatus.PublishingPendingToProcess);
-
-            // Assert
-            result.Should().Be(CampaignActions.PublishCampaignMarketplace);
-            delegation.PublicationStatus.Should().Be(expectedStatus);
-
-            if (expectedStatus == CampaignMarketplaceStatus.Published.ToString())
-                delegation.PublicationDate.Should().NotBeNull();
-            else
-                delegation.PublicationDate.Should().BeNull();
-
-            campaignsToCreateOrder.Count.Should().Be(expectOrderCreated ? 1 : 0);
-        }
-
-
-
-        private List<CampaignGroupSubmission.CampaignSubmission> GetCampaignsSubmission()
-        {
-            return new List<CampaignGroupSubmission.CampaignSubmission>()
-            {
-                new CampaignGroupSubmission.CampaignSubmission()
+                idsToLookFor.AddRange(campaignsGroups);
+                idsToLookFor.AddRange(campaignsParents);
+                var notControlledLines = (submissionResult.MarketplaceResult as MarketplaceResultCampaign).GetNotEntitiesErrors(idsToLookFor);
+                if (notControlledLines?.Count > 0)
                 {
-                    CampaignCountryId = "1234",
-                    GroupSKU = "1234",
-                    Id = 1,
-                    LaunchDate = DateTime.Now,
-                    Owner = "LDA",
-                    OmegaId = "1234",
-                    ValidationStatus = CampaignStatus.Created.ToString()
+                    var errorDetail = string.Empty;
+                    notControlledLines.ForEach(p => errorDetail += ((p as MarketplaceResultLineCampaign).SKU + ";"));
+                    _plasmaLogger.WriteLog("-", LogCodes.Warning, "", $"There are errors in the result flatfile with sku that doesn't exists in the submission {errorDetail}");
+                    return FeedStatus.ProcessedKO;
                 }
-            };
+            }
+            return feedStatus;
         }
-
-        public static IEnumerable<object[]> GetRequestTypeToActionData()
-        {
-            yield return new object[] { RequestTypeEnum.ChangePrice, CampaignActions.UpdateCampaignMarketplace };
-            yield return new object[] { RequestTypeEnum.CampaignCloseOperation, CampaignActions.CloseOperation };
-            yield return new object[] { RequestTypeEnum.ChangeStockCancelOrder, CampaignActions.UpdateStock };
-            yield return new object[] { RequestTypeEnum.ChangeStockDecrease, CampaignActions.UpdateStock };
-            yield return new object[] { RequestTypeEnum.ChangeStockIncrease, CampaignActions.UpdateStock };
-            yield return new object[] { RequestTypeEnum.ChangeStockNewOrder, CampaignActions.UpdateStock };
-        }
-
-        public static IEnumerable<object[]> GetManageCancelCampaignTestData()
-        {
-            yield return new object[]
-            {
-                CampaignMarketplaceStatus.CancellationRequested,
-                "",
-                CampaignMarketplaceStatus.Cancelled.ToString(),
-                true
-            };
-            yield return new object[]
-            {
-                CampaignMarketplaceStatus.CancellationRequested,
-                "error",
-                CampaignMarketplaceStatus.CancelError.ToString(),
-                false
-            };
-            yield return new object[]
-            {
-                CampaignMarketplaceStatus.Published,
-                "",
-                CampaignMarketplaceStatus.Published.ToString(),
-                false
-            };
-            yield return new object[]
-            {
-                CampaignMarketplaceStatus.UpdatingStock,
-                "error",
-                CampaignMarketplaceStatus.UpdatingStock.ToString(),
-                false
-            };
-        }
-
+  
     }
 }
