@@ -1,91 +1,96 @@
-[Theory]
-[InlineData(null)]
-[InlineData(typeof(InitialStockException))]
-[InlineData(typeof(OutOfStockException))]
-[InlineData(typeof(InvalidOperationException))]
-[InlineData(typeof(Exception))] // Generic fallback
-public async Task AddReservationAsync_ShouldHandleVariousExceptions(Type addReservationException)
-{
-    // Arrange
-    var command = GetCreateReservationCommand();
-    var ownerCountryCode = "ES";
-    var countryCountryCode = "ES";
-    var campaign = GetCampaignSQL();
+ [Theory]
+ [InlineData(null)]
+ [InlineData(typeof(ReservationNotFoundException))]
+ [InlineData(typeof(InvalidOperationException))]
+ [InlineData(typeof(Exception))]
+ public async Task ConfirmReservationAsync_ShouldSendMessage_WhenSuccess(Type confirmReservationException)
+ {
+     // Arrange
+     Exception exceptionInstance;
+     int reservationId = 1;
+     var simplyCampaignSQL = GetSimplyCampaignSQL();
+     var campaign = GetCampaignSQL();
+     var reservation = new Ald.Omega.Dispatcher.Domain.Reservation(campaign, 1, DateTime.UtcNow.AddDays(6), "clientId");
 
-    var reservation = new Ald.Omega.Dispatcher.Domain.Reservation(campaign, 1, DateTime.UtcNow.AddDays(6), "clientId");
-    var operationIds = new Dictionary<string, List<int>> { { "op", new List<int> { 1 } } };
+     if (confirmReservationException is null)
+     {
+         _reservationRepository.Setup(r => r.ConfirmReservation(reservationId, simplyCampaignSQL.Id))
+             .Returns(reservation);
+     }
+     else
+     {
+         switch (confirmReservationException.Name)
+         {
+             case nameof(ReservationNotFoundException):
+                 exceptionInstance = new ReservationNotFoundException(0, 0);
+                 break;
 
-    if (addReservationException == null)
-    {
-        _reservationRepository
-            .Setup(r => r.AddReservation(It.IsAny<ReservationData>()))
-            .Returns((reservation, operationIds));
-    }
-    else
-    {
-        var exceptionInstance = (Exception)Activator.CreateInstance(addReservationException);
-        _reservationRepository
-            .Setup(r => r.AddReservation(It.IsAny<ReservationData>()))
-            .Throws(exceptionInstance);
-    }
+             case nameof(InvalidOperationException):
+                 exceptionInstance = new InvalidOperationException("Invalid operation");
+                 break;
 
-    _reservationNotificationManager
-        .Setup(m => m.SendMessageToServiceBus(
-            Actions.MessageTypes.ReservationCreated,
-            It.IsAny<int>(),
-            It.IsAny<string>(),
-            It.IsAny<string>(),
-            It.IsAny<string>(),
-            It.IsAny<string>()))
-        .ReturnsAsync(new Ald.Omega.Dispatcher.ServiceBus.ServiceBusBase.Response() { result = true });
+             default:
+                 exceptionInstance = new Exception("Generic exception");
+                 break;
+         }
 
-    _queue.Setup(q => q.SendMessageAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<TimeSpan>(), default))
-        .ReturnsAsync(Azure.Response.FromValue(Mock.Of<Azure.Storage.Queues.Models.SendReceipt>(), null));
+         _reservationRepository.Setup(r => r.ConfirmReservation(reservationId, simplyCampaignSQL.Id))
+             .Throws(exceptionInstance);
+     }
 
-    var service = CreateService();
+     _reservationNotificationManager
+         .Setup(m => m.SendMessageToServiceBus(
+             Actions.MessageTypes.ReservationCreated,
+             reservation.Id,
+             campaign.OmegaId,
+             campaign.CampaignCountryId,
+             It.IsAny<string>(),
+             It.IsAny<string>()))
+         .ReturnsAsync(new Ald.Omega.Dispatcher.ServiceBus.ServiceBusBase.Response());
 
-    // Act & Assert
-    if (addReservationException == null)
-    {
-        var result = await service.AddReservationAsync(command, ownerCountryCode, countryCountryCode);
-        result.Item1.Should().Be(reservation.Id);
-        result.Item2.Should().BeEquivalentTo(operationIds);
-    }
-    else
-    {
-        var ex = await Assert.ThrowsAsync<Exception>(() => service.AddReservationAsync(command, ownerCountryCode, countryCountryCode));
+     var service = CreateService();
 
-        switch (addReservationException.Name)
-        {
-            case nameof(InitialStockException):
-            case nameof(OutOfStockException):
-                _plasmaLogger.Verify(p => p.WriteLog(
-                    It.IsAny<string>(),
-                    LogCodes.Warning,
-                    It.IsAny<string>(),
-                    It.Is<string>(s => s.Contains("Order Managing stock")),
-                    It.IsAny<string>()), Times.Once);
-                break;
+     // Act & Assert
+     if (confirmReservationException is null)
+     {
+         await service.ConfirmReservationAsync(reservationId, simplyCampaignSQL);
 
-            case nameof(InvalidOperationException):
-                _plasmaLogger.Verify(p => p.WriteLog(
-                    It.IsAny<string>(),
-                    It.IsAny<LogCodes>(),
-                    It.IsAny<string>(),
-                    It.IsAny<string>(),
-                    It.IsAny<string>()), Times.Never); // No logging for InvalidOperation
-                break;
+         _reservationRepository.Verify(r => r.ConfirmReservation(reservationId, simplyCampaignSQL.Id), Times.Once);
+         _reservationNotificationManager.Verify(m => m.SendMessageToServiceBus(
+             Actions.MessageTypes.ReservationConfirmed,
+             reservationId,
+             simplyCampaignSQL.OmegaId,
+             simplyCampaignSQL.CampaignCountryId,
+             simplyCampaignSQL.OwnerSubscription,
+             simplyCampaignSQL.CountryCountryCode), Times.Once);
+     }
+     else
+     {
+         var exception = await Record.ExceptionAsync(() => service.ConfirmReservationAsync(reservationId, simplyCampaignSQL));
 
-            case nameof(Exception):
-                _plasmaLogger.Verify(p => p.WriteLog(
-                    It.IsAny<string>(),
-                    LogCodes.Error,
-                    It.IsAny<string>(),
-                    It.Is<string>(s => s.Contains("Generic error creating reservationSQL")),
-                    It.IsAny<string>()), Times.Once);
-                break;
-        }
-    }
+         exception.Should().NotBeNull();
+         exception.Should().BeOfType(confirmReservationException);
 
-    _reservationRepository.Verify(r => r.AddReservation(It.IsAny<ReservationData>()), Times.Once);
-}
+         switch (confirmReservationException.Name)
+         {
+             case nameof(ReservationNotFoundException):
+             case nameof(InvalidOperationException):
+                 _plasmaLogger.Verify(p => p.WriteLog(
+                      It.IsAny<string>(),
+                      It.IsAny<LogCodes>(),
+                      It.IsAny<string>(),
+                      It.IsAny<string>(),
+                      It.IsAny<string>()), Times.Never);
+                 break;
+
+             default:
+                 _plasmaLogger.Verify(p => p.WriteLog(
+                     It.IsAny<string>(),
+                     LogCodes.Error,
+                     It.IsAny<string>(),
+                     It.IsAny<string>(),
+                     It.IsAny<string>()), Times.Once);
+                 break;
+         }
+     }
+ }
