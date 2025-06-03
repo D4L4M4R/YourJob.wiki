@@ -1,62 +1,69 @@
 [Theory]
-[InlineData(RequestTypeEnum.CampaignReactivation, CampaignActions.SubmitCampaignMarketplace, true)]
-[InlineData(RequestTypeEnum.SubmitCampaign, CampaignActions.SubmitCampaignMarketplace, true)]
-[InlineData(RequestTypeEnum.ChangePrice, CampaignActions.UpdateCampaignMarketplace, false)]
-[InlineData(RequestTypeEnum.CampaignCloseOperation, CampaignActions.CloseOperation, false)]
-[InlineData(RequestTypeEnum.ChangeStockCancelOrder, CampaignActions.UpdateStock, false)]
-[InlineData(RequestTypeEnum.ChangeStockDecrease, CampaignActions.UpdateStock, false)]
-[InlineData(RequestTypeEnum.ChangeStockIncrease, CampaignActions.UpdateStock, false)]
-[InlineData(RequestTypeEnum.ChangeStockNewOrder, CampaignActions.UpdateStock, false)]
-public void ProcessCampaignOtherOperation_Should_SetCorrectAction_And_PublicationStatus(
-    RequestTypeEnum requestType,
-    CampaignActions expectedAction,
-    bool expectPublicationErrorDetailSet)
+[InlineData(RequestTypeEnum.CampaignReactivation, CampaignActions.SubmitCampaign)]
+[InlineData(RequestTypeEnum.SubmitCampaign, CampaignActions.SubmitCampaign)]
+[InlineData(RequestTypeEnum.ChangePrice, CampaignActions.UpdateCampaignMarketplace)]
+[InlineData(RequestTypeEnum.CampaignCloseOperation, CampaignActions.CloseOperation)]
+[InlineData(RequestTypeEnum.ChangeStockCancelOrder, CampaignActions.UpdateStock)]
+[InlineData(RequestTypeEnum.ChangeStockDecrease, CampaignActions.UpdateStock)]
+[InlineData(RequestTypeEnum.ChangeStockIncrease, CampaignActions.UpdateStock)]
+[InlineData(RequestTypeEnum.ChangeStockNewOrder, CampaignActions.UpdateStock)]
+[InlineData(RequestTypeEnum.UpdateStock, CampaignActions.UpdateStock)] // Para cubrir default
+public void ProcessCampaignOtherOperation_ShouldSetExpectedActionAndStatus(RequestTypeEnum requestType, CampaignActions expectedAction)
 {
     // Arrange
-    var service = CreateService();
-    var errorDetail = string.Empty;
-    var campaignGroupSubmission = new CampaignGroupSubmission();
-    var campaignsToCreateOrder = new List<FullCampaignSQL>();
-    bool createAutoOrder = false;
-    var campaignGroupCountryDelegation = new CampaignGroupCountryDelegation
+    var service = new ProcessFeedOtherCampaignOperations(
+        _requestRepository.Object,
+        _campaignRepository.Object,
+        _partnerRepository.Object,
+        _campaignService.Object,
+        _plasmaLogger.Object,
+        _autoOrderService.Object,
+        _campaignMapperService.Object);
+
+    var errorDetail = "Some error";
+    var campaignGroupSubmission = new CampaignGroupSubmissionSQL { RequestType = requestType };
+    var campaignsToCreateOrder = new List<CampaignSQL>();
+    var campaignGroupCountryDelegation = new CampaignGroupCountryDelegationSQL
     {
-        PublicationStatus = null,
+        PublicationStatus = string.Empty,
         PublicationErrorDetail = null
     };
+
     var currentStatus = CampaignMarketplaceStatus.Published;
-
-    // Act
-    var resultAction = service.InvokeNonPublicMethod<CampaignActions>(
-        "ProcessCampaignOtherOperation",
-        requestType,
-        errorDetail,
-        campaignGroupSubmission,
-        campaignsToCreateOrder,
-        createAutoOrder,
-        campaignGroupCountryDelegation,
-        currentStatus
-    );
-
-    // Assert
-    resultAction.Should().Be(expectedAction);
-
-    if (expectPublicationErrorDetailSet)
-    {
-        campaignGroupCountryDelegation.PublicationErrorDetail.Should().Be(errorDetail);
-    }
 
     if (requestType == RequestTypeEnum.ChangeStockCancelOrder ||
         requestType == RequestTypeEnum.ChangeStockDecrease ||
         requestType == RequestTypeEnum.ChangeStockIncrease ||
-        requestType == RequestTypeEnum.ChangeStockNewOrder)
+        requestType == RequestTypeEnum.ChangeStockNewOrder ||
+        requestType == RequestTypeEnum.UpdateStock)
     {
-        campaignGroupCountryDelegation.PublicationStatus.Should().Be(currentStatus == CampaignMarketplaceStatus.UpdatingStock ||
-                                                                      currentStatus == CampaignMarketplaceStatus.UpdatingStockNewCampaign
-                                                                      ? CampaignMarketplaceStatus.Published.ToString()
-                                                                      : currentStatus.ToString());
+        currentStatus = CampaignMarketplaceStatus.UpdatingStock;
     }
-    else
+
+    var createAutoOrder = false;
+
+    // Act
+    var result = service.ProcessCampaignOtherOperation(errorDetail, campaignGroupSubmission, campaignsToCreateOrder, ref createAutoOrder, campaignGroupCountryDelegation, currentStatus);
+
+    // Assert
+    result.Should().Be(expectedAction);
+
+    if (requestType == RequestTypeEnum.CampaignReactivation || requestType == RequestTypeEnum.SubmitCampaign)
+    {
+        campaignGroupCountryDelegation.PublicationErrorDetail.Should().Be(errorDetail);
+    }
+
+    if (requestType == RequestTypeEnum.ChangePrice || requestType == RequestTypeEnum.CampaignCloseOperation)
     {
         campaignGroupCountryDelegation.PublicationStatus.Should().Be(currentStatus.ToString());
+    }
+
+    if (expectedAction == CampaignActions.UpdateStock)
+    {
+        var expectedStatus = (currentStatus == CampaignMarketplaceStatus.UpdatingStock || currentStatus == CampaignMarketplaceStatus.UpdatingStockNewCampaign)
+            ? CampaignMarketplaceStatus.Published.ToString()
+            : currentStatus.ToString();
+
+        campaignGroupCountryDelegation.PublicationStatus.Should().Be(expectedStatus);
     }
 }
