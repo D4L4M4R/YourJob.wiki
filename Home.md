@@ -1,35 +1,62 @@
-Pasamos a ProcessCampaignOtherOperation. De aquí hay que cubrir este código:
-
-case RequestTypeEnum rt when rt == RequestTypeEnum.CampaignReactivation:
-case RequestTypeEnum rt2 when rt2 == RequestTypeEnum.SubmitCampaign:
-    action = ManageSubmitCampaignInAGroup(errorDetail, campaignGroupSubmission, campaignsToCreateOrder, ref createAutoOrder, campaignGroupCountryDelegation, currentStatus);
-    //Here it has sense to set the publication error detail
-    campaignGroupCountryDelegation.PublicationErrorDetail = errorDetail;
-    break;
-case RequestTypeEnum rt when rt == RequestTypeEnum.ChangePrice:
-    action = CampaignActions.UpdateCampaignMarketplace;
-    //Updating the campaign not change the campaignGroupCountry delegation status
-    campaignGroupCountryDelegation.PublicationStatus = currentStatus.ToString();
-    break;                    
-case RequestTypeEnum rt when rt == RequestTypeEnum.CampaignCloseOperation:
-    action = CampaignActions.CloseOperation;
-    //Updating the campaign not change the campaignGroupCountry delegation status
-    campaignGroupCountryDelegation.PublicationStatus = currentStatus.ToString();                                        
-    break;
-case RequestTypeEnum rt when rt == RequestTypeEnum.ChangeStockCancelOrder:
-case RequestTypeEnum rt2 when rt2 == RequestTypeEnum.ChangeStockDecrease:
-case RequestTypeEnum rt3 when rt3 == RequestTypeEnum.ChangeStockIncrease:
-case RequestTypeEnum rt4 when rt4 == RequestTypeEnum.ChangeStockNewOrder:                
-default:
-    action = CampaignActions.UpdateStock;
-    if (currentStatus == CampaignMarketplaceStatus.UpdatingStock || 
-        currentStatus == CampaignMarketplaceStatus.UpdatingStockNewCampaign)
+[Theory]
+[InlineData(RequestTypeEnum.CampaignReactivation, CampaignActions.SubmitCampaignMarketplace, true)]
+[InlineData(RequestTypeEnum.SubmitCampaign, CampaignActions.SubmitCampaignMarketplace, true)]
+[InlineData(RequestTypeEnum.ChangePrice, CampaignActions.UpdateCampaignMarketplace, false)]
+[InlineData(RequestTypeEnum.CampaignCloseOperation, CampaignActions.CloseOperation, false)]
+[InlineData(RequestTypeEnum.ChangeStockCancelOrder, CampaignActions.UpdateStock, false)]
+[InlineData(RequestTypeEnum.ChangeStockDecrease, CampaignActions.UpdateStock, false)]
+[InlineData(RequestTypeEnum.ChangeStockIncrease, CampaignActions.UpdateStock, false)]
+[InlineData(RequestTypeEnum.ChangeStockNewOrder, CampaignActions.UpdateStock, false)]
+public void ProcessCampaignOtherOperation_Should_SetCorrectAction_And_PublicationStatus(
+    RequestTypeEnum requestType,
+    CampaignActions expectedAction,
+    bool expectPublicationErrorDetailSet)
+{
+    // Arrange
+    var service = CreateService();
+    var errorDetail = string.Empty;
+    var campaignGroupSubmission = new CampaignGroupSubmission();
+    var campaignsToCreateOrder = new List<FullCampaignSQL>();
+    bool createAutoOrder = false;
+    var campaignGroupCountryDelegation = new CampaignGroupCountryDelegation
     {
-        campaignGroupCountryDelegation.PublicationStatus = CampaignMarketplaceStatus.Published.ToString();
+        PublicationStatus = null,
+        PublicationErrorDetail = null
+    };
+    var currentStatus = CampaignMarketplaceStatus.Published;
+
+    // Act
+    var resultAction = service.InvokeNonPublicMethod<CampaignActions>(
+        "ProcessCampaignOtherOperation",
+        requestType,
+        errorDetail,
+        campaignGroupSubmission,
+        campaignsToCreateOrder,
+        createAutoOrder,
+        campaignGroupCountryDelegation,
+        currentStatus
+    );
+
+    // Assert
+    resultAction.Should().Be(expectedAction);
+
+    if (expectPublicationErrorDetailSet)
+    {
+        campaignGroupCountryDelegation.PublicationErrorDetail.Should().Be(errorDetail);
+    }
+
+    if (requestType == RequestTypeEnum.ChangeStockCancelOrder ||
+        requestType == RequestTypeEnum.ChangeStockDecrease ||
+        requestType == RequestTypeEnum.ChangeStockIncrease ||
+        requestType == RequestTypeEnum.ChangeStockNewOrder)
+    {
+        campaignGroupCountryDelegation.PublicationStatus.Should().Be(currentStatus == CampaignMarketplaceStatus.UpdatingStock ||
+                                                                      currentStatus == CampaignMarketplaceStatus.UpdatingStockNewCampaign
+                                                                      ? CampaignMarketplaceStatus.Published.ToString()
+                                                                      : currentStatus.ToString());
     }
     else
     {
-        //Updating the campaign not change the campaignGroupCountry delegation status
-        campaignGroupCountryDelegation.PublicationStatus = currentStatus.ToString();
+        campaignGroupCountryDelegation.PublicationStatus.Should().Be(currentStatus.ToString());
     }
-    break;
+}
