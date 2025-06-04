@@ -1,170 +1,83 @@
-Vale, ya funcionan los 3 tests. La clase ha quedado así:
+Pasamos al método FillObjectsProcessResultFeed. Lo he cambiado a internal protected virtual, con lo que quedaría así:
 
-using Ald.Omega.Dispatcher.Domain;
-using Ald.Omega.PlasmaLogger.Interfaces;
-using CosmosDBServices.CampaignServices;
-using CosmosDBServices.FlatFileServices;
-using Infrastructure;
-using MarketplaceCommunicator.Interfaces;
-using MarketplaceCommunicator.Models;
-using Microsoft.Extensions.Options;
-using Moq;
-using System.Collections.Generic;
-using System;
-using System.Diagnostics.CodeAnalysis;
-using System.Net.Http;
-using Xunit;
-using static Infrastructure.InfrastructureConstants;
-using System.Threading.Tasks;
-using FluentAssertions;
-using MarketplaceCommunicator.ResultProcessors;
-using MarketplaceCommunicator.Test.Factories;
-using Omega.Business.Base.Enums;
-using Microsoft.Extensions.Configuration;
-using Moq.Protected;
-
-namespace MarketplaceCommunicator.Test.ResultProccesors
+internal protected virtual void FillObjectsProcessResultFeed(SubmissionResult submissionResult, out CampaignMarketplaceStatus newStatus, ref FeedStatus newFeedStatus, out CampaignMessage busCampaign, out int campaignPublishedOK, out string errorDetail, List<MarketplaceResultLine> campaignErrors, List<MarketplaceResultLine> campaignWarnings, CampaignGroupSubmission.CampaignSubmission campaignSubmission, CampaignGroupSubmission campaignGroupSubmission)
 {
-    [Trait("Level", "L0")]
-    [ExcludeFromCodeCoverage]
-    public class ProcessFeedCampaignTest_L0
+	string marketplaceId;
+    campaignPublishedOK = 0;
+	StringBuilder errorBuilder = new StringBuilder();
+	CampaignActions buscampaignsAction = CampaignActions.PublishCampaignMarketplace;
+    var campaignGroupCountryDelegation = campaignGroupSubmission.CampaignGroupCountryDelegation.Single(x => x.CountryDelegationId == submissionResult.CountryDelegationId);
+
+    if (campaignErrors == null || campaignErrors.Count == 0)
     {
-        private readonly Mock<RepositorySQLServer.Repositories.ICampaignRepository> _campaignRepository;
-        private readonly Mock<IPlasmaLogger> _plasmaLogger;
-        private readonly Mock<ICountryDelegationRepository> _countryDelegationRepository;
-        private readonly Mock<ICampaignCosmosDBServices> _campaignCosmosDBServices;
-        private readonly Mock<ICampaignGroupRepository> _campaignGroupRepository;
-        private readonly Mock<ICampaignParentRepository> _campaignParentRepository;
-        private readonly Mock<ICampaignOfferRepository> _campaignOfferRepository;
-        private readonly Mock<IFlatFileCosmosDBServices> _flatFileCosmosDBServices;
-        private readonly Mock<IOptions<ServiceSettings>> _serviceSettings;
-        private readonly Mock<IMailsService> _mailsService;
-        private readonly Mock<IConfiguration> _configuration;
-        private readonly Mock<IServiceBusMessageRepository> _serviceBusMessageRepository;
-        private readonly Mock<IBatchRepository> _batchRepository;
-        private readonly Mock<IHttpClientFactory> _httpClientFactory;
-        private readonly Mock<Ald.Omega.Dispatcher.ServiceBusServices.Interfaces.IServiceBusGeneric> _serviceBusGeneric;
-        private readonly Mock<IBatchServiceBusSender> _batchServiceBusSender;
-
-        private readonly Mock<ProcessFeedCampaign> _processFeedCampaign;
-
-        public ProcessFeedCampaignTest_L0()
+        campaignPublishedOK++;
+        if (submissionResult.FeedType != EnumFeedType.FeedUpdateCampaign.ToString() ||
+            campaignGroupCountryDelegation.PublicationStatus != CampaignMarketplaceStatus.Published.ToString())
         {
-            _campaignRepository = new Mock<RepositorySQLServer.Repositories.ICampaignRepository>(MockBehavior.Strict);
-            _plasmaLogger = new Mock<IPlasmaLogger>(MockBehavior.Strict);
-            _campaignCosmosDBServices = new Mock<ICampaignCosmosDBServices>(MockBehavior.Strict);
-            _campaignGroupRepository = new Mock<ICampaignGroupRepository>(MockBehavior.Strict);
-            _campaignOfferRepository = new Mock<ICampaignOfferRepository>(MockBehavior.Strict);
-            _flatFileCosmosDBServices = new Mock<IFlatFileCosmosDBServices>(MockBehavior.Strict);
-            _serviceBusMessageRepository = new Mock<IServiceBusMessageRepository>(MockBehavior.Strict);
-            _batchRepository = new Mock<IBatchRepository>(MockBehavior.Strict);
-            _serviceBusGeneric = new Mock<Ald.Omega.Dispatcher.ServiceBusServices.Interfaces.IServiceBusGeneric>(MockBehavior.Strict);
-            _batchServiceBusSender = new Mock<IBatchServiceBusSender>(MockBehavior.Strict);
-            _serviceSettings = new Mock<IOptions<ServiceSettings>>(MockBehavior.Strict);
-            _countryDelegationRepository= new Mock<ICountryDelegationRepository>(MockBehavior.Strict);
-            _campaignParentRepository = new Mock<ICampaignParentRepository>(MockBehavior.Strict);
-            _mailsService = new Mock<IMailsService>(MockBehavior.Strict);
-            _configuration = new Mock<IConfiguration>(MockBehavior.Strict);
-            _httpClientFactory = new Mock<IHttpClientFactory>(MockBehavior.Strict);
-
-            _processFeedCampaign = new Mock<ProcessFeedCampaign>(
-                _campaignRepository.Object,
-                _plasmaLogger.Object,
-                _countryDelegationRepository.Object,
-                _campaignCosmosDBServices.Object,
-                _campaignGroupRepository.Object,
-                _campaignParentRepository.Object,
-                _campaignOfferRepository.Object,
-                _flatFileCosmosDBServices.Object,
-                _serviceSettings.Object,
-                _mailsService.Object,
-                _configuration.Object,
-                _serviceBusMessageRepository.Object,
-                _batchRepository.Object,
-                _httpClientFactory.Object,
-                _serviceBusGeneric.Object,
-                _batchServiceBusSender.Object
-            );
-
-            _plasmaLogger.Setup(x => x.WriteLog(It.IsAny<string>(), It.IsAny<LogCodes>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>())).Returns(true).Verifiable("Logger not executed");
+            campaignsSQLToCreateOrder.Add(campaignSubmission);
         }
-
-        [Fact]
-        public async Task Run_ShouldHandleCampaignGroupProcessing()
+        newFeedStatus = FeedStatus.ProcessedOK;
+        newStatus = CampaignMarketplaceStatus.Published;
+        //If it's an update, we dont set the published Date and the action UpdateCampaignMarketplace
+        if (submissionResult.Update)
         {
-            // Arrange
-            //var campaignSubmission = GetCampaignsSubmission();
-            //var campaignGroupSubmission = CampaignGroupSubmissionFactory.NewCampaignGroupSubmission();
-
-            SubmissionResult submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
-
-            // Act
-            Func<Task> act = async () => await _processFeedCampaign.Object.Run(submissionResult);
-
-            // Assert
-            await act.Should().NotThrowAsync();
+            buscampaignsAction = CampaignActions.UpdateCampaignMarketplace;
         }
-
-        [Fact]
-        public async Task Run_WhenCampaignGroupsAreNull_ShouldLog()
+        //If it's an creation, we must set the published Date and the action PublishCampaignMarketplace
+        else
         {
-            // Arrange
-            var submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
+            buscampaignsAction = CampaignActions.PublishCampaignMarketplace;
 
-            _processFeedCampaign
-                .Protected()
-                .Setup<List<CampaignGroupSubmission>>(nameof(ProcessFeedCampaignBase.GetCampaignGroupsReal), ItExpr.IsAny<int>(), ItExpr.IsAny<int>())
-                .Returns((List<CampaignGroupSubmission>)null);
-
-            // Act
-            await _processFeedCampaign.Object.Run(submissionResult);
-
-            // Assert
-            _plasmaLogger.Verify();
-        }
-
-        [Fact]
-        public async Task Run_WhenCheckingErrorSkus_ShouldCatchException()
-        {
-            // Arrange
-            var submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
-            var groupList = new List<CampaignGroupSubmission>();
-
-            _processFeedCampaign
-                .Protected()
-                .Setup<List<CampaignGroupSubmission>>(nameof(ProcessFeedCampaignBase.GetCampaignGroupsReal), submissionResult.SubmissionId, submissionResult.CountryDelegationId)
-                .Returns(groupList);
-
-            _processFeedCampaign
-                .Protected()
-                .Setup<FeedStatus>(nameof(ProcessFeedCampaign.CheckErrorSkus), submissionResult, groupList, FeedStatus.ProcessedOK)
-                .Throws(new Exception("Fake cosmos error"));
-
-            // Act
-            await _processFeedCampaign.Object.Run(submissionResult);
-
-            // Assert
-            _plasmaLogger.Verify();
-        }
-
-
-        private List<CampaignGroupSubmission.CampaignSubmission> GetCampaignsSubmission()
-        {
-            return new List<CampaignGroupSubmission.CampaignSubmission>()
-            {
-                new CampaignGroupSubmission.CampaignSubmission()
-                {
-                    CampaignCountryId = "1234",
-                    GroupSKU = "1234",
-                    Id = 1,
-                    LaunchDate = DateTime.Now,
-                    Owner = "LDA",
-                    OmegaId = "1234",
-                    ValidationStatus = CampaignStatus.Created.ToString()
-                }
-            };
+            // Set publication date when published
+            var currentTime = DateTime.Now.ToUniversalTime();
+            campaignGroupCountryDelegation.PublicationDate = new DateTime(currentTime.Year, currentTime.Month, currentTime.Day, currentTime.Hour, currentTime.Minute, currentTime.Second);
         }
     }
-}
+    else
+    {
+        newFeedStatus = FeedStatus.ProcessedKO;
+		errorBuilder.Append($"Errors:\"");
+		
 
-Hemos cubierto todo el método Run con estos tests?
+		foreach (var error in campaignErrors)
+        {
+			errorBuilder.Append($"{error.ErrorMessage};");
+        }
+		errorBuilder.Append("\"");
+        newStatus = CampaignMarketplaceStatus.PublishingError;
+        //If it's an update, always the status should be Published and we are sending the error through the SB. The action is UpdateCampaignMarketplace
+        if (submissionResult.Update)
+            //&& groupSQL?.SubmissionCampaignGroup?.Submission?.Requests?.FirstOrDefault()?.RequestTypeId != (int)RequestTypeEnum.CampaignReactivation)
+        {
+            buscampaignsAction = CampaignActions.UpdateCampaignMarketplace;
+            //Updating it should be Published not Error!!!
+            newStatus = CampaignMarketplaceStatus.Published;
+        }
+        //If it's a creation, the status should be PublishingError and we are sending the error through the SB. The action is PublishCampaignMarketplace
+        else
+        {
+            buscampaignsAction = CampaignActions.PublishCampaignMarketplace;
+        }
+    }
+
+    if(campaignWarnings != null && campaignWarnings.Count > 0)
+    {
+		errorBuilder.Append($",Warnings:\"");
+        foreach (var warning in campaignWarnings)
+        {
+			errorBuilder.Append($"\t{warning.ErrorMessage};");
+        }
+		errorBuilder.Append("\"");
+    }
+	errorDetail = errorBuilder.ToString();
+    campaignGroupCountryDelegation.PublicationStatus = newStatus.ToString();
+    campaignGroupCountryDelegation.PublicationErrorDetail = errorDetail;
+    campaignGroupCountryDelegation.SubmissionError = errorDetail;
+
+    marketplaceId = campaignGroupSubmission.MarketplaceIdEnc;
+
+    busCampaign = new CampaignMessage(buscampaignsAction, campaignSubmission.CampaignCountryId, campaignSubmission.LaunchDate, newStatus.ToString(), campaignSubmission.OmegaId, campaignSubmission.GroupSKU, campaignGroupSubmission.CampaignParent.SKU, marketplaceId)
+    {
+        ErrorDetail = errorDetail
+    };
+}
