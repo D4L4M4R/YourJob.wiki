@@ -1,13 +1,14 @@
-[Fact]
-public void FillObjectsProcessResultFeed_WhenErrorsExist_ShouldSetPublishingErrorStatus()
+[Theory]
+[InlineData(false)]
+[InlineData(true)]
+public void FillObjectsProcessResultFeed_WhenErrorsExist_ShouldSetExpectedStatusBasedOnUpdateFlag(bool update)
 {
     // Arrange
     var submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
-    submissionResult.Update = false; // prueba también con true en otro test
+    submissionResult.Update = update;
 
     var campaignSubmission = GetCampaignsSubmission();
     var campaignGroupSubmission = CampaignGroupSubmissionFactory.NewCampaignGroupSubmission();
-
     campaignGroupSubmission.CampaignGroupCountryDelegation = new List<CampaignGroupFeeds.CountryDelegationFeed>
     {
         new() { CountryDelegationId = submissionResult.CountryDelegationId }
@@ -20,8 +21,7 @@ public void FillObjectsProcessResultFeed_WhenErrorsExist_ShouldSetPublishingErro
     };
 
     var warnings = new List<MarketplaceResultLine>();
-
-    var feedStatus = FeedStatus.ProcessedOK; // initial value
+    var feedStatus = FeedStatus.ProcessedOK;
     CampaignMarketplaceStatus status;
     CampaignMessage busMessage;
     string errorDetail;
@@ -47,17 +47,30 @@ public void FillObjectsProcessResultFeed_WhenErrorsExist_ShouldSetPublishingErro
     var countryDelegation = campaignGroupSubmission.CampaignGroupCountryDelegation
         .Single(x => x.CountryDelegationId == submissionResult.CountryDelegationId);
 
-    status.Should().Be(CampaignMarketplaceStatus.PublishingError);
     feedStatus.Should().Be(FeedStatus.ProcessedKO);
     publishedOK.Should().Be(0);
     errorDetail.Should().Contain("Errors");
     errorDetail.Should().Contain("Error 1");
     errorDetail.Should().Contain("Error 2");
-    countryDelegation.PublicationStatus.Should().Be(CampaignMarketplaceStatus.PublishingError.ToString());
-    countryDelegation.PublicationErrorDetail.Should().Be(errorDetail);
-    countryDelegation.SubmissionError.Should().Be(errorDetail);
 
     busMessage.Should().NotBeNull();
-    busMessage.Action.Should().Be(CampaignActions.PublishCampaignMarketplace.ToString());
-    busMessage.CampaignStatus.Should().Be(CampaignMarketplaceStatus.PublishingError.ToString());
+    busMessage.ErrorDetail.Should().Be(errorDetail);
+
+    if (update)
+    {
+        status.Should().Be(CampaignMarketplaceStatus.Published);
+        busMessage.Action.Should().Be(CampaignActions.UpdateCampaignMarketplace.ToString());
+        busMessage.CampaignStatus.Should().Be(CampaignMarketplaceStatus.Published.ToString());
+        countryDelegation.PublicationStatus.Should().Be(CampaignMarketplaceStatus.Published.ToString());
+    }
+    else
+    {
+        status.Should().Be(CampaignMarketplaceStatus.PublishingError);
+        busMessage.Action.Should().Be(CampaignActions.PublishCampaignMarketplace.ToString());
+        busMessage.CampaignStatus.Should().Be(CampaignMarketplaceStatus.PublishingError.ToString());
+        countryDelegation.PublicationStatus.Should().Be(CampaignMarketplaceStatus.PublishingError.ToString());
+    }
+
+    countryDelegation.PublicationErrorDetail.Should().Be(errorDetail);
+    countryDelegation.SubmissionError.Should().Be(errorDetail);
 }
