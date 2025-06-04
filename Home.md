@@ -1,25 +1,16 @@
-[Fact]
-public async Task Run_ShouldLogWhenCampaignGroupsAreNull()
+internal protected virtual List<CampaignGroupSubmission> GetCampaignGroupsReal(int submissionId, int countryDelegationId)
 {
-    // Arrange
-    var submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
+    List<CampaignGroupSubmission> campaignsGroupsSQL;
 
-    _processFeedCampaign
-        .Protected()
-        .Setup<List<CampaignGroupSubmission>>("GetCampaignGroupsReal", ItExpr.IsAny<int>(), ItExpr.IsAny<int>())
-        .Returns((List<CampaignGroupSubmission>)null);
+    try
+    {
+        campaignsGroupsSQL = _campaignGroupRepository.GetCampaignGroupSubmissionBySubmissionId(submissionId, countryDelegationId).ToList();
+    }
+    catch (Exception ex)
+    {
+        _plasmaLogger.WriteLog(submissionId.ToString(), LogCodes.Error, "", $"Error GetCampaignGroupSubmissionBySubmissionId", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+        throw;
+    }
 
-    _plasmaLogger
-        .Setup(x => x.WriteLog(
-            submissionResult.SubmissionId.ToString(),
-            LogCodes.SubmitCreateCampaignFeeds,
-            "",
-            $"There is no campaignsGroupsSQL to process SubmissionId:{submissionResult.SubmissionId} CD:{submissionResult.CountryDelegationId}"))
-        .Verifiable();
-
-    // Act
-    await _processFeedCampaign.Object.Run(submissionResult);
-
-    // Assert
-    _plasmaLogger.Verify();
+    return campaignsGroupsSQL;
 }
