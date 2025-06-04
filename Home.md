@@ -1,12 +1,18 @@
-public abstract class MarketplaceResultLine
+public class TestMarketplaceResultLine : MarketplaceResultLine
 {
-    public int LineNumber { get; set; }
-
-    public int OriginalRecordNumber { get; set; }
-
-    public string ErrorCode { get; set; }
-
-    public string ErrorType { get; set; }
-
-    public string ErrorMessage { get; set; }
+    public TestMarketplaceResultLine(string errorMessage)
+    {
+        ErrorMessage = errorMessage;
+        LineNumber = 1;
+        OriginalRecordNumber = 1;
+        ErrorCode = "TEST_CODE";
+        ErrorType = "TEST_TYPE";
+    }
 }
+
+
+var errors = new List<MarketplaceResultLine>
+{
+    new TestMarketplaceResultLine("Error 1"),
+    new TestMarketplaceResultLine("Error 2")
+};
