@@ -1,7 +1,2 @@
-private class TestMarketplaceResultLine : MarketplaceResultLine
-{
-    public TestMarketplaceResultLine(string message)
-    {
-        ErrorMessage = message;
-    }
-}
+Severity	Code	Description	Project	File	Line	Suppression State
+Error (active)	CS1503	Argument 7: cannot convert from 'System.Collections.Generic.List<MarketplaceCommunicator.Test.ResultProccesors.ProcessFeedCampaignTest_L0.TestMarketplaceResultLine>' to 'System.Collections.Generic.List<MarketplaceHelper.Models.MarketplaceResultLine>'	MarketplaceCommunicator.Test	C:\Projects\Omega-API\Plasma2API\MarketplaceCommunicator.Test\ResultProccesors\ProcessFeedCampaignTest_L0.cs	251	
