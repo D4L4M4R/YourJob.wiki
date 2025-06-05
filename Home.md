@@ -1,20 +1,14 @@
+El test ha quedado así:
+
 [Fact]
 public async Task Run_WhenFeedStatusBecomesProcessedKO_ShouldCallUpdateErrorResponseFlatFile()
 {
     // Arrange
     var submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
 
-    // Este campo es el que influye directamente en FeedStatus dentro del método real
     var errorLines = new List<MarketplaceResultLine>
     {
-        new TestMarketplaceResultLine
-        {
-            ErrorType = EnumErrorType.Error.ToString(),
-            ErrorCode = "CODE",
-            ErrorMessage = "Some error",
-            LineNumber = 1,
-            OriginalRecordNumber = 1
-        }
+        new TestMarketplaceResultLine("Error 1")
     };
 
     // Mock para que GetErrorsByIdentification devuelva errores
@@ -27,16 +21,16 @@ public async Task Run_WhenFeedStatusBecomesProcessedKO_ShouldCallUpdateErrorResp
         .Setup(x => x.GetErrorsByIdentification(It.IsAny<string>(), EnumErrorType.Warning))
         .Returns(new List<MarketplaceResultLine>());
 
-    submissionResult.MarketplaceResult = resultMock.Object;
+    //submissionResult.MarketplaceResult = resultMock.Object;
 
     var offer = new CampaignOfferSQL
     {
         Id = 1,
         InternalCampaignId = 1,
-        Status = CampaignOfferStatusEnum.Pending.ToString(),
+        Status = CampaignOfferStatusEnum.PublishingPendingToProcess.ToString(),
         Campaign = new CampaignSQL("1", 1, "1", new CountrySQL(),
             new CampaignGroupSQL(
-                new CarSQL("e", "c", "b", "w", new CampaignParentSQL(1, "sku", "", "", "", 0, 0, "", "", "", "", new OwnerSQL("ES", "es-ES", "ES", "ES", "ES"), "")),
+                new CarSQL("e", "c", "b", "w", new CampaignParentSQL(1, "sku", "Ford", "Fiesta", "Berlina", 100, 100, "100", "Manual", "Diesel", "Manual", new OwnerSQL("ES", "es-ES", "ES", "ES", "ES"), "sku")),
                 "123", true, false, "SKU", "CATEGORY"), InfrastructureConstants.EUR)
     };
 
@@ -56,5 +50,34 @@ public async Task Run_WhenFeedStatusBecomesProcessedKO_ShouldCallUpdateErrorResp
     await _processFeedCampaignOffer.Object.Run(submissionResult);
 
     // Assert
-    called.Should().BeTrue("UpdateErrorResponseFlatFile debe ejecutarse si hay errores en el resultado del marketplace");
+    called.Should().BeTrue();
 }
+
+public class TestMarketplaceResultLine : MarketplaceResultLine
+{
+    public TestMarketplaceResultLine(string errorMessage)
+    {
+        ErrorMessage = errorMessage;
+        LineNumber = 1;
+        OriginalRecordNumber = 1;
+        ErrorCode = "TEST_CODE";
+        ErrorType = "TEST_TYPE";
+    }
+}
+
+
+Pero devuelve esto:
+
+Message: 
+  Expected called to be True, but found False.
+
+Stack Trace: 
+  LateBoundTestFramework.Throw(String message)
+  TestFrameworkProvider.Throw(String message)
+  DefaultAssertionStrategy.HandleFailure(String message)
+  AssertionScope.FailWith(Func`1 failReasonFunc)
+  AssertionScope.FailWith(Func`1 failReasonFunc)
+  AssertionScope.FailWith(String message, Object[] args)
+  BooleanAssertions`1.BeTrue(String because, Object[] becauseArgs)
+  ProcessFeedCampaignOfferTest_L0.Run_WhenFeedStatusBecomesProcessedKO_ShouldCallUpdateErrorResponseFlatFile() line 195
+  --- End of stack trace from previous location ---
