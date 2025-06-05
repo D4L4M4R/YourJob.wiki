@@ -1,1 +1,14 @@
-public void SaveCampaignProcessFeedErrorResult(CampaignGroupFeeds campaignGroup, CampaignGroupFeeds.CampaignFeed campaign, out List<int> batchUpdate, out List<int> operationsClosed, int countryDelegationId, string source = "OmegaAPI", string notes = "", ActionEvolution action = null, string statusFrom = null, string statusTo = null, int? batchId = null);
+_campaignRepository
+    .Setup(x => x.SaveCampaignProcessFeedErrorResult(
+        It.IsAny<CampaignGroupFeeds>(),
+        It.IsAny<CampaignFeed>(),
+        out It.Ref<List<int>>.IsAny,
+        out It.Ref<List<int>>.IsAny,
+        It.IsAny<int>(),
+        It.IsAny<string>(),
+        It.IsAny<string>(),
+        It.IsAny<ActionEvolution>(),
+        It.IsAny<string>(),
+        It.IsAny<string>(),
+        It.IsAny<int?>()
+    ));
