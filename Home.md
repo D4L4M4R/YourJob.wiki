@@ -2,12 +2,9 @@
 public async Task ProcessErrorCampaign_WhenFromImages_ShouldSetImageErrorStatusAndLog()
 {
     // Arrange
-    var campaign = new Campaign { Id = "CID", CountryDelegationId = 1 };
-    var campaignSQL = new CampaignSQL("CID", 1, "O1", new CountrySQL(), new CampaignGroupSQL(), InfrastructureConstants.EUR);
-    var campaignGroupFeed = new CampaignGroupFeeds
-    {
-        Campaigns = new List<CampaignSQL> { campaignSQL }
-    };
+    var campaign = GetCampaign();
+    var campaignSQL = GetCampaignSQL();
+    var campaignGroupFeed = new CampaignGroupFeeds() { Campaigns = new List<CampaignFeed>() { new CampaignFeed("1234", 1, "1", "ES", "ES", "ES", "", 1, "", null, null, "", "Created") } };
 
     _campaignRepository
         .Setup(x => x.SaveCampaignProcessFeedErrorResult(
@@ -28,14 +25,52 @@ public async Task ProcessErrorCampaign_WhenFromImages_ShouldSetImageErrorStatusA
         }));
 
     _campaignCosmosServices
-        .Setup(x => x.UpdateCampaign(campaign, 1))
-        .Returns(Task.CompletedTask);
+        .Setup(x => x.UpdateCampaign(campaign, "1"))
+        .Returns(Task.FromResult(new Campaign()));
 
-    var action = new ActionEvolution("ErrorProcessingImages", "");
+    var action = ActionEvolution.New("error-processing-images");
 
     // Act
     await _processResultCampaign.Object.ProcessErrorCampaign(campaign, campaignGroupFeed, "error", false, action, 1, fromImages: true);
 
     // Assert
-    _campaignCosmosServices.Verify(x => x.UpdateCampaign(campaign, 1), Times.Once);
+    _campaignCosmosServices.Verify(x => x.UpdateCampaign(campaign, "1"), Times.Once);
+}
+
+private Campaign GetCampaign()
+{
+    return new Campaign()
+    {
+        CountrySource = "ES",
+        CampaignId = "12345",
+        Currency = "EUR",
+        ActualStock = 1
+    };
+}
+
+private CampaignSQL GetCampaignSQL()
+{
+    var cg = new CampaignGroupSQL()
+    {
+        Car = new CarSQL("-", "-", "-", "-",
+                new CampaignParentSQL()
+                {
+                    Cars = new List<CarSQL> { new CarSQL("-", "-", "-", "-", new CampaignParentSQL())
+                    {
+                        Groups = new List<CampaignGroupSQL>()
+                        {
+                            new CampaignGroupSQL()
+                        }
+                    }}
+                }),
+        Campaigns = new List<CampaignSQL>()
+            {
+                new CampaignSQL()
+            }
+    };
+    var country = new CountrySQL();
+    return new CampaignSQL("1234", 1, "1234", country: country, campaignGroup: cg, InfrastructureConstants.EUR)
+    {
+        Id = 1
+    };
 }
