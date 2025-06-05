@@ -1,100 +1,81 @@
-public async Task Run(SubmissionResult submissionResult)
+[Fact]
+public async Task Run_WhenFeedStatusIsProcessedKO_ShouldCallUpdateErrorResponseFlatFile()
 {
-    List<CampaignOfferSQL> campaignOffers = null;
-    List<string> campaignsProcessed = null;
-    List<ProcessBusBase> busCampaigns = null;
-    List<CampaignOfferSQL> campaignOffersSQLProcessed = null;
-    ProcessSubmissionData processSubmissionData = null;
-    campaignsSQLToCreateOrder = new List<CampaignSQL>();
-    CampaignOfferStatusEnum newStatus = CampaignOfferStatusEnum.Published;
-    FeedStatus newFeedStatus = FeedStatus.ProcessedOK;
-    string campaignId = string.Empty;
-    CampaignMessage busCampaign = null;
-    int campaignOfferPublishedOK = 0;
-    var errorDetail = string.Empty;
+    // Arrange
+    var submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
 
-    int submissionId = submissionResult.SubmissionId;
-    string feedSubmissionId = submissionResult.FeedSubmissionId;
-    int countryDelegationId = submissionResult.CountryDelegationId;
-    string country = submissionResult.Country;
-    string parentSku = string.Empty;
-
-    campaignOffers = await GetCampaignOffersReal(submissionId, countryDelegationId);
-
-    busCampaigns = new List<ProcessBusBase>();
-    campaignOffersSQLProcessed = new List<CampaignOfferSQL>();            
-    campaignsProcessed = new List<string>();
-
-    if (campaignOffers?.Count > 0)
+    var campaignOffer = new CampaignOfferSQL
     {
-        #region Only for testing purposes
-        //----------------------------------------------
-        //submissionResult.CampaignSubmitError = new List<CampaignSubmissionResultError>()
-        //{
-        //    new CampaignSubmissionResultError()
-        //    {
-        //        Errors = new List<SubmissionErrorInfo>()
-        //        {
-        //            new SubmissionErrorInfo()
-        //            {
-        //                ErrorCode = "234324",
-        //                ErrorMessage = "Error de prueba",
-        //                ErrorType = "Tipo de prueba"
-        //            }
-        //        },
-        //        OriginalRecordNumber = 1,
-        //        Sku = "32432423"                    
-        //    }
-        //};
-        //submissionResult.RecordsSuccessful = 0;
-        //-----------------------------------------------
-        #endregion
-        foreach (var campaignOffer in campaignOffers)
-        {
-            List<MarketplaceResultLine> campaignOfferErrors = null;
-            List<MarketplaceResultLine> campaignOfferWarnings = null;
-
-            if (submissionResult.MarketplaceResult != null && submissionResult.MarketplaceResult is MarketplaceResultCampaign)
-            {
-                campaignOfferErrors = (submissionResult.MarketplaceResult as MarketplaceResultCampaign).GetErrorsByIdentification(campaignOffer.Campaign.CampaignGroup.SKU, EnumErrorType.Error);
-                campaignOfferWarnings = (submissionResult.MarketplaceResult as MarketplaceResultCampaign).GetErrorsByIdentification(campaignOffer.Campaign.CampaignGroup.SKU, EnumErrorType.Warning);
-            }
-
-            FillObjectsProcessResultFeed(submissionResult, out newStatus, ref newFeedStatus, out busCampaign, out campaignOfferPublishedOK, out errorDetail, campaignOfferErrors, campaignOfferWarnings, campaignOffer);
-
-            
-            campaignOffer.Status = newStatus.ToString();
-            campaignOffersSQLProcessed.Add(campaignOffer);                    
-
-            busCampaigns.Add(new ProcessBusBase()
-            {
-                BusEntity = busCampaign,
-                Locale = submissionResult.OwnerSubscriptionFilter
-            });
-            _plasmaLogger.WriteLog(submissionId.ToString(), LogCodes.SubmitCreateCampaignFeeds, "", $"current bus campaigns {busCampaigns.Count}");
-        }
-    }
-    else
-    {
-        _plasmaLogger.WriteLog(submissionId.ToString(), LogCodes.SubmitCreateCampaignFeeds, "", $"There is no campaignsGroupsSQL to process SubmissionId:{submissionResult.SubmissionId} CD:{submissionResult.CountryDelegationId}");
-    }            
-
-    //If feed status is KO
-    if (newFeedStatus == FeedStatus.ProcessedKO)
-    {
-        //Update in cosmos the response result
-        await UpdateErrorResponseFlatFile(submissionResult);
-    }
-
-    processSubmissionData = new ProcessSubmissionData()
-    {
-        Country = country ?? countryDelegationId.ToString(),
-        SubmissionId = submissionId,
-        Status = newFeedStatus,
-        Campaigns = null,
-        CampaignOffers = campaignOffersSQLProcessed,
-        MarketplaceSubmissionId = feedSubmissionId,
-        ValidItems = campaignOfferPublishedOK
+        Id = 5,
+        InternalCampaignId = 5,
+        Status = CampaignOfferStatusEnum.Published.ToString(),
+        Campaign = new CampaignSQL("1", 1, "1", country: new CountrySQL(),
+            campaignGroup: new CampaignGroupSQL(
+                new CarSQL("engine", "conf", "black", "white",
+                    new CampaignParentSQL(1, "sku", "", "", "", 0, 0, "", "", "", "", new OwnerSQL("ES", "es-ES", "ES", "ES", "ES"), "")
+                ),
+                "1234ABC", true, false, "SKU", "CAT"
+            ),
+            InfrastructureConstants.EUR)
     };
-    await StoreSubmitCampaignResult(processSubmissionData, busCampaigns, ActionEvolution.CampaignOfferFeedProcessed, "ProcessFeedCampaignOffer", countryDelegationId);
+
+    _campaignOfferRepository
+        .Setup(x => x.GetBySubmissionId(It.IsAny<int>(), It.IsAny<int>()))
+        .ReturnsAsync(new List<CampaignOfferSQL> { campaignOffer });
+
+    var processFeedCampaignOffer = new Mock<ProcessFeedCampaignOffer>(
+        _campaignRepository.Object,
+        _plasmaLogger.Object,
+        _countryDelegationRepository.Object,
+        _campaignCosmosDBServices.Object,
+        _campaignGroupRepository.Object,
+        _campaignOfferRepository.Object,
+        _flatFileCosmosDBServices.Object,
+        _serviceSettings.Object,
+        _mailsService.Object,
+        _configuration.Object,
+        _serviceBusMessageRepository.Object,
+        _batchRepository.Object,
+        _serviceBusGeneric.Object,
+        _batchServiceBusSender.Object)
+    {
+        CallBase = true
+    };
+
+    // Forzamos que FillObjectsProcessResultFeed deje el feed en estado KO
+    processFeedCampaignOffer
+        .Protected()
+        .Setup("FillObjectsProcessResultFeed",
+            ItExpr.IsAny<SubmissionResult>(),
+            out It.Ref<CampaignOfferStatusEnum>.IsAny,
+            ref It.Ref<FeedStatus>.IsAny,
+            out It.Ref<CampaignMessage>.IsAny,
+            out It.Ref<int>.IsAny,
+            out It.Ref<string>.IsAny,
+            ItExpr.IsAny<List<MarketplaceResultLine>>(),
+            ItExpr.IsAny<List<MarketplaceResultLine>>(),
+            ItExpr.IsAny<CampaignOfferSQL>())
+        .Callback(new FillObjectsProcessResultFeedDelegate((SubmissionResult _, out CampaignOfferStatusEnum status, ref FeedStatus feedStatus, out CampaignMessage msg, out int count, out string err, List<MarketplaceResultLine> _, List<MarketplaceResultLine> _, CampaignOfferSQL _) =>
+        {
+            status = CampaignOfferStatusEnum.Published;
+            feedStatus = FeedStatus.ProcessedKO;
+            msg = new CampaignMessage();
+            count = 0;
+            err = "";
+        }));
+
+    // Mock de método virtual que queremos comprobar
+    processFeedCampaignOffer
+        .Protected()
+        .Setup<Task>("UpdateErrorResponseFlatFile", ItExpr.IsAny<SubmissionResult>())
+        .Returns(Task.CompletedTask)
+        .Verifiable();
+
+    // Act
+    await processFeedCampaignOffer.Object.Run(submissionResult);
+
+    // Assert
+    processFeedCampaignOffer
+        .Protected()
+        .Verify("UpdateErrorResponseFlatFile", Times.Once(), ItExpr.IsAny<SubmissionResult>());
 }
