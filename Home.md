@@ -1,39 +1,70 @@
-[Fact]
-public async Task UpdateCampaignsImagesOK_WhenSuccess_ShouldReturnTrueAndEmptyString()
+protected internal virtual async Task<(bool, string)> UpdateCampaignsImagesOK(Campaign campaign, CampaignImagesData campaignImagesData, List<Image> imageList, string campaignId)
 {
-	// Arrange
-	var campaign = CampaignCosmosFactory.GetCorrectCampaign("1234", DateTime.Now, 2019, "OPEL", "CORSA", "Sedan", "1", "1234");
-	var campaignSQL = CampaignSQLFactory.GetCorrectCampaignData("1234", 2019, "OPEL", "CORSA", "Sedan", 1, "1234");
-	var images = new List<Image> { new Image { Id = "1", CampaignIdOmega = "1234", CountrySource = "ES" } };
+	string errorMessage = string.Empty;
 
-	_campaignRepository
-		.Setup(r => r.UpdateCampaignImagesOK(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<string>(), out It.Ref<List<int>>.IsAny))
-		.Returns(true);
+	var previousStatus = campaignImagesData.ValidationStatus;
+	var newStatusCampaign = CampaignStatus.Created.ToString();
 
-	// Act
-	var result = await _processImages.Object.UpdateCampaignsImagesOK(campaign, campaignSQL, images, campaign.CampaignId);
+	//Set campaign validation status
+	campaignImagesData.SetValidationStatus(CampaignStatus.Created);
 
-	// Assert
-	result.Should().Be((true, ""));
-}
+	var campaignGroupCountryDelegations = campaignImagesData.CampaignGroupCountryDelegations.Where(x => x.PublicationStatus == CampaignMarketplaceStatus.Waiting.ToString());
+	foreach (var campaignGroupCountryDelegation in campaignGroupCountryDelegations)
+	{
+		campaignGroupCountryDelegation.Create(campaignImagesData.LaunchDate);
+	} 
+	var batchUpdate = new List<int>();
+	try
+	{
+		_campaignRepository.UpdateCampaignCreatedFromProcessingImages(campaignImagesData, statusFrom: previousStatus, batchUpdate: out batchUpdate);
+	}
+	catch (Exception ex)
+	{
+		_plasmaLogger.WriteLog(campaignId, LogCodes.Error, errorDescription: $"Campaign update problem after process images {campaign.Id} in SQL: {ex.Message}", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+		errorMessage = ex.Message;
+		return (false, errorMessage);
+	}
 
+	//If an error occurs updating cosmos, after processing ok images and updating sql, we considerer the process ok
+	campaign.CampaignStatus = CampaignStatus.Created.Code;
+	try
+	{
+		var campaignUpdated = await _campaignCosmosServices.UpdateCampaign(campaign, campaign.CountryDelegationId.ToString());
+	}
+	catch (Exception ex)
+	{
+		_plasmaLogger.WriteLog(campaignId, LogCodes.Error, errorDescription: $"Error updating campaign {campaign.Id} in cosmos after process it ok", exceptionMessage: ex.Message);
+	}
 
-[Fact]
-public async Task ProcessCampaignImages_WithValidImages_ShouldReturnTrue()
-{
-	// Arrange
-	var images = new List<Image> { new Image { Id = "1", CampaignIdOmega = "1234", CountrySource = "ES" } };
-	var imagesSQL = new List<ImageSQL> { new ImageSQL("1", "", "-") };
-	var resultList = new List<ProcessImageResultModel>();
-	var campaign = CampaignCosmosFactory.GetCorrectCampaign("1234", DateTime.Now, 2019, "OPEL", "CORSA", "Sedan", "1", "1234");
+	try
+	{
+		if (batchUpdate.Any())
+		{					
 
-	_imageHelper.Setup(x => x.SendImagesToMarketplace(images[0], campaign)).ReturnsAsync(true);
+			var batchs = (_batchRepository.GetByListId(batchUpdate)).ToList();
+			if (batchs?.Any() ?? false)
+			{
+				var countryDelegationId = _countryDelegationRepository.GetCountryDelegationIdByOwnerMarketplaceId(campaignImagesData.OwnerId,MarketplaceEnum.ALDFlex.MarketplaceId);
+				if (!countryDelegationId.HasValue)
+				{
+					_plasmaLogger.WriteLog($"Process Images: No country delegation id to send sb batch message", LogCodes.Warning, string.Empty, errorDescription: $"Process Images: No country delegation id to send sb batch message CampaignId:{campaignImagesData.Id} - BatchId:{batchs.FirstOrDefault().Id}");
+				}
+				else
+				{
 
-	// Act
-	var result = await _processImages.Object.ProcessCampaignImages(images, imagesSQL, resultList, campaign);
+					foreach (var batch in batchs)
+					{
+						await SendBatchBus(batch, countryDelegationId.Value);
+					}
+				}
+			}
+		}
+	}
+	catch (Exception ex)
+	{
+		_plasmaLogger.WriteLog(campaignId, LogCodes.Error, errorDescription: $"Error sending batchs to service bus: {ex.Message}", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+		throw;
+	}
 
-	// Assert
-	result.Should().BeTrue();
-	resultList.Should().HaveCount(1);
-	resultList[0].Success.Should().BeTrue();
+	return (true, errorMessage);
 }
