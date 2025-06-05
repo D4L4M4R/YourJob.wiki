@@ -1,26 +1,50 @@
 [Fact]
-public async Task SendCampaignBus_WhenSendThrows_ShouldCatchAndLog()
+public async Task ProcessErrorCampaign_WhenNotFromImages_ShouldSetPublicationErrorStatus()
 {
     // Arrange
-    var campaignFeed = new CampaignFeed("OMEGA123", 1, "ES", "ES", "FILTER", "ES", "SKU123", 1, "Error", DateTime.UtcNow, DateTime.UtcNow.AddDays(3), "PSKU", "Created");
-    var settings = new ServiceSettings { SendServiceBusMessage = true };
+    var campaign = GetCampaign();
+    var campaignGroupFeed = new CampaignGroupFeeds()
+    {
+        CampaignGroupCountryDelegation = new List<CountryDelegationFeed>()
+        {
+            new CountryDelegationFeed() { CountryDelegationId = 1, MarketplaceIdEnc = "MKP" }
+        },
+        Campaigns = new List<CampaignFeed>()
+        {
+            new CampaignFeed("1234", 1, "ES", "ES", "FILTER", "ES", "SKU", 1, "error", DateTime.UtcNow, DateTime.UtcNow.AddDays(3), "PSKU", "Created")
+        }
+    };
 
-    _serviceSettings.Setup(x => x.Value).Returns(settings);
+    _campaignRepository
+        .Setup(x => x.SaveCampaignProcessFeedErrorResult(
+            It.IsAny<CampaignGroupFeeds>(),
+            It.IsAny<CampaignFeed>(),
+            out It.Ref<List<int>>.IsAny,
+            out It.Ref<List<int>>.IsAny,
+            It.IsAny<int>(),
+            It.IsAny<string>(),
+            It.IsAny<string>(),
+            It.IsAny<ActionEvolution>(),
+            It.IsAny<string>(),
+            It.IsAny<string>(),
+            It.IsAny<int?>()
+        ));
 
-    _serviceBusGeneric
-        .Setup(x => x.SendGenericMessageAsync(It.IsAny<string>(), It.IsAny<BaseMessage>()))
-        .ThrowsAsync(new Exception("Send failed"));
+    _campaignCosmosServices
+        .Setup(x => x.UpdateCampaign(campaign, "1"))
+        .ReturnsAsync(new Campaign());
+
+    var action = ActionEvolution.New("Feed");
 
     // Act
-    var result = await _processResultCampaign.Object.SendCampaignBus(campaignFeed, "ErrorMessage", 1, "status");
+    await _processResultCampaign.Object.ProcessErrorCampaign(campaign, campaignGroupFeed, "some error", false, action, 1, fromImages: false);
 
     // Assert
-    result.Should().BeFalse();
-
+    _campaignCosmosServices.Verify(x => x.UpdateCampaign(It.IsAny<Campaign>(), It.IsAny<string>()), Times.Once);
     _plasmaLogger.Verify(x => x.WriteLog(
-        campaignFeed.OmegaId,
-        LogCodes.Error,
+        campaign.Id,
+        LogCodes.ProcessFeedCampaign,
         It.IsAny<string>(),
-        It.Is<string>(msg => msg.Contains("Send failed"))
+        It.Is<string>(s => s.Contains("some error"))
     ), Times.Once);
 }
