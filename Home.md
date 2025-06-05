@@ -1,55 +1,240 @@
-He cambiado en el método ProcessErrorCampaign esto
+using Ald.Omega.Dispatcher.Domain;
+using Ald.Omega.Dispatcher.Domain.Enums;
+using Omega.Business.Base.Enums;
+using Ald.Omega.PlasmaLogger.Interfaces;
+using CosmosDBServices.CampaignServices;
+using Infrastructure;
+using Newtonsoft.Json;
+using RepositoryCosmosDB.Models;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using static Ald.Omega.Dispatcher.ServiceBus.Abstractions.Actions;
+using static Infrastructure.InfrastructureConstants;
+using Ald.Omega.Dispatcher.ServiceBus.ServiceBusBase;
+using Ald.Omega.Dispatcher.ServiceBus.Messages;
+using Microsoft.Extensions.Options;
 
-if (batchUpdate.Any())
+namespace MarketplaceCommunicator.Helpers
+{
 
-por esto
+    /// <summary>
+    /// Process the result for any process done with a campaign
+    /// </summary>
+    public class ProcessResultCampaign : IProcessResultCampaign
+	{
+		private readonly RepositorySQLServer.Repositories.ICampaignRepository _campaignRepository;		
+		private readonly IPlasmaLogger _plasmaLogger;
+		private readonly ICampaignCosmosDBServices _campaignCosmosServices;
+        private readonly IServiceBusMessageRepository _serviceBusMessageRepository;        
+		private readonly IBatchRepository _batchRepository;
+		private readonly Ald.Omega.Dispatcher.ServiceBusServices.Interfaces.IServiceBusGeneric _serviceBusGeneric;
+        private readonly IBatchServiceBusSender _batchServiceBusSender;
+        private readonly IOptions<ServiceSettings> _serviceSettings;
 
-if (batchUpdate?.Any() ?? false)
+        /// <summary>
+        /// Cons
+        /// </summary>
+        /// <param name="campaignRepository"></param>
+        /// <param name="plasmaLogger"></param>
+        /// <param name="campaignCosmosServices"></param>
+        /// <param name="serviceBusMessageRepository"></param>
+        /// <param name="ownerRepository"></param>
+        /// <param name="batchRepository"></param>
+        /// <param name="serviceBusGeneric"></param>
+        /// <param name="batchServiceBusSender"></param>
+        /// <param name="serviceSettings"></param>
+        public ProcessResultCampaign(RepositorySQLServer.Repositories.ICampaignRepository campaignRepository, IPlasmaLogger plasmaLogger, ICampaignCosmosDBServices campaignCosmosServices, IServiceBusMessageRepository serviceBusMessageRepository, IOwnerRepository ownerRepository, IBatchRepository batchRepository, Ald.Omega.Dispatcher.ServiceBusServices.Interfaces.IServiceBusGeneric serviceBusGeneric, IBatchServiceBusSender batchServiceBusSender,
+			IOptions<ServiceSettings> serviceSettings)
+		{
+			_campaignRepository = campaignRepository;
+			_plasmaLogger = plasmaLogger;
+			_campaignCosmosServices = campaignCosmosServices;
+            _serviceBusMessageRepository = serviceBusMessageRepository;            
+			_batchRepository = batchRepository;
+			_serviceBusGeneric = serviceBusGeneric;
+			_batchServiceBusSender = batchServiceBusSender;
+            _serviceSettings = serviceSettings;
+        }
 
+		/// <summary>
+		/// Process the error when something fails into the process campaign result
+		/// </summary>
+		/// <param name="campaign"></param>
+		/// <param name="campaignGroupFeed"></param>
+		/// <param name="errorMessage"></param>
+		/// <param name="serviceBusMessage"></param>
+		/// <param name="action"></param>		
+		/// <param name="countryDelegationId"></param>		
+		/// <param name="fromImages">Process error campaign comes from the processing images</param>		
+		/// <param name="notes"></param>	
+		/// <param name="updateCampaignStatus"></param>
+		/// <param name="batchId"></param>
+		/// <returns></returns>
+		public async Task ProcessErrorCampaign(Campaign campaign, CampaignGroupFeeds campaignGroupFeed, string errorMessage, bool serviceBusMessage, ActionEvolution action, int countryDelegationId, bool fromImages, string notes = "", bool updateCampaignStatus = false, int? batchId = null)
+		{
+			var campaignId = campaign.Id;
+			string newStatusString;
+			var campaignSQL = campaignGroupFeed.Campaigns.OrderByDescending(o => o.Id).First();
+			var previousStatus = campaignSQL.ValidationStatus;
+			var batchUpdate = new List<int>();
+			List<int> operationsIdsClosed = null;
+            var campaignGroupCountryDelegation = campaignGroupFeed.CampaignGroupCountryDelegation?.SingleOrDefault(x => x.CountryDelegationId == countryDelegationId);
+			var marketplaceId = campaignGroupCountryDelegation.MarketplaceIdEnc;
+			if (!fromImages)
+			{
+				var newStatus = CampaignMarketplaceStatus.PublishingError;
+				newStatusString = newStatus.ToString();
+				previousStatus = campaignGroupCountryDelegation.PublicationStatus;
 
-Este test ya funciona:
+				if (campaignGroupCountryDelegation != null)
+				{
+					campaignGroupCountryDelegation.PublicationStatus = newStatus.ToString();
+					campaignGroupCountryDelegation.PublicationErrorDetail = errorMessage;
+					campaignGroupCountryDelegation.SubmissionError = errorMessage;
+				}
+			}
+			else
+			{
+				var newStatus = CampaignStatus.ImagesError;
+				newStatusString = newStatus.ToString();
+				campaign.CampaignStatus = newStatus.Code;
+				campaign.CampaignStatusSQL = newStatus.Code;
+				campaignSQL.SetValidationStatus(newStatus);
+				campaignSQL.SetErrorDetail(errorMessage);
+			}
 
- [Fact]
- public async Task ProcessErrorCampaign_WhenFromImages_ShouldSetImageErrorStatusAndLog()
- {
-     // Arrange
-     var campaign = GetCampaign();
-     var campaignSQL = GetCampaignSQL();
-     var campaignGroupFeed = new CampaignGroupFeeds()
-     {
-         CampaignGroupCountryDelegation = new List<CountryDelegationFeed>() { new CountryDelegationFeed() { CountryDelegationId = 1, } },
-         Campaigns = new List<CampaignFeed>()
-         {
-             new CampaignFeed("1234", 1, "1", "ES", "ES", "ES", "", 1, "", null, null, "", "Created")
-         }
-     };
+			try
+			{
+				_campaignRepository.SaveCampaignProcessFeedErrorResult(campaignGroupFeed, campaignSQL, out batchUpdate, out operationsIdsClosed, countryDelegationId, notes: notes, action: action, statusFrom: previousStatus, statusTo: newStatusString, batchId: batchId);
+			}
+			catch (Exception ex)
+			{
+				_plasmaLogger.WriteLog(campaignId, LogCodes.Error, errorDescription: $"Error updating campaign in SQL: {ex.Message}", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+				throw;
+			}
 
-     _campaignRepository
-         .Setup(x => x.SaveCampaignProcessFeedErrorResult(
-             It.IsAny<CampaignGroupFeeds>(),
-             It.IsAny<CampaignFeed>(),
-             out It.Ref<List<int>>.IsAny,
-             out It.Ref<List<int>>.IsAny,
-             It.IsAny<int>(),
-             It.IsAny<string>(),
-             It.IsAny<string>(),
-             It.IsAny<ActionEvolution>(),
-             It.IsAny<string>(),
-             It.IsAny<string>(),
-             It.IsAny<int?>()
-         ));
+			try
+			{
+				await _campaignCosmosServices.UpdateCampaign(campaign, campaign.CountryDelegationId);
+			}
+			catch (Exception ex)
+			{
+				_plasmaLogger.WriteLog(campaignId, LogCodes.Error, errorDescription: $"Error updating campaign in Cosmos: {ex.Message}", exceptionMessage: CustomJsonConvert.SerializeObject(ex));
+			}
+			if (batchUpdate?.Any() ?? false)
+			{
+				var batchs = (_batchRepository.GetByListId(batchUpdate)).ToList();
+				foreach (var batch in batchs)
+				{
+					await SendBatchBus(batch, errorMessage, countryDelegationId);
+				}
+			}
 
-     _campaignCosmosServices
-         .Setup(x => x.UpdateCampaign(campaign, "1"))
-         .Returns(Task.FromResult(new Campaign()));
+			if (serviceBusMessage)
+			{
+				await SendCampaignBus(campaignGroupFeed.Campaigns.First(), errorMessage, countryDelegationId, newStatusString, marketplaceId, operationsIdsClosed);
+			}
 
-     var action = ActionEvolution.New("error-processing-images");
+			switch (action.Code)
+			{
+				case "ErrorProcessingImages":
+				case "ErrorUpdateImages":
+					_plasmaLogger.WriteLog(campaignId, LogCodes.ProcessImageKo, errorDescription: errorMessage);
+					break;
+				case "Feed":
+					_plasmaLogger.WriteLog(campaignId, LogCodes.ProcessFeedCampaign, errorDescription: errorMessage);
+					break;
+				default:
+					_plasmaLogger.WriteLog(campaignId, LogCodes.Error, errorDescription: errorMessage);
+					break;
+			}
+		}
 
-     // Act
-     await _processResultCampaign.Object.ProcessErrorCampaign(campaign, campaignGroupFeed, "error", false, action, 1, fromImages: true);
+		/// <summary>
+		/// Send message to bus for Batch
+		/// </summary>
+		/// <param name="batch"></param>
+		/// <param name="error"></param>
+		/// <param name="countryDelegationId"></param>
+		/// <returns></returns>
+		private async Task<bool> SendBatchBus(BatchSQL batch, string error, int countryDelegationId)
+		{
+			return await _batchServiceBusSender.SendBatchBus(batch, countryDelegationId);	
+		}
 
-     // Assert
-     _campaignCosmosServices.Verify(x => x.UpdateCampaign(It.IsAny<Campaign>(), It.IsAny<string>()), Times.Once);
- }
+        /// <summary>
+        /// Sent the result of the process of campaign to the bus.
+        /// </summary>
+        /// <param name="campaignFeed"></param>
+        /// <param name="error"></param>
+        /// <param name="countryDelegationId"></param>
+        /// <param name="status"></param>
+        /// <param name="marketplaceId"></param>
+        /// <param name="operationsIdsClosed"></param>
+        /// <returns></returns>
+        internal protected virtual async Task<bool> SendCampaignBus(CampaignGroupFeeds.CampaignFeed campaignFeed, string error, int countryDelegationId, string status, string marketplaceId = "", List<int> operationsIdsClosed = null)
+		{
+			CampaignMessage busCampaign = new CampaignMessage(CampaignActions.PublishCampaignMarketplace, campaignFeed.CampaignCountryId, campaignFeed.LaunchDate, status, campaignFeed.OmegaId, campaignFeed.GroupSKU, campaignFeed.ParentSKU, marketplaceId, operationsIdsClosed);
 
-Pasemos al siguiente
+			Response response = null;
+			bool busResult = false;
+
+			busCampaign.ErrorDetail = error;
+
+			try
+			{
+				if (_serviceSettings.Value.SendServiceBusMessage)
+				{
+					response = await _serviceBusGeneric.SendGenericMessageAsync(campaignFeed.OwnerSubscriptionFilter, busCampaign);
+				}
+				else
+				{
+					response = new Response() { result = true, messageBody = JsonConvert.SerializeObject(busCampaign), messageId = campaignFeed.OwnerSubscriptionFilter+"_"+Guid.NewGuid().ToString() };
+				}
+                busResult = response.result;
+			}
+			catch(Exception ex)
+			{
+				WriteLogHelper("Error sending bus message in feed Submission Result", LogCodes.Error, campaignFeed.OmegaId, CustomJsonConvert.SerializeObject(ex));
+				busResult = false;
+			}
+			if (busResult)
+			{
+				try
+				{
+					var serviceBusMessageData = new ServiceBusMessageData(countryDelegationId,
+						EntityTypeEnum.Campaign,
+						busCampaign.OmegaId,
+						response.messageId,
+						response.messageBody,
+						DateTime.Now.ToUniversalTime());
+                    
+                    await _serviceBusMessageRepository.AddNewServiceBusMessageDataAsync(serviceBusMessageData);
+                }
+				catch (Exception ex)
+				{
+					WriteLogHelper("Error saving bus message in feed Submission Result", LogCodes.Error, campaignFeed.OmegaId, CustomJsonConvert.SerializeObject(ex));
+				}
+			}
+			else
+			{
+				WriteLogHelper($"Error sending campaign to bus service in feed Submission Result response message: {response?.message} ", LogCodes.Error, campaignFeed.OmegaId);
+			}
+			return busResult;
+		}
+
+		/// <summary>
+		/// Helper to write to the log
+		/// </summary>
+		/// <param name="message"></param>
+		/// <param name="logCodes"></param>
+		/// <param name="campaginId"></param>
+		/// <param name="exceptionMessage"></param>
+		private void WriteLogHelper(string message, LogCodes logCodes, string campaginId, string exceptionMessage = "")
+		{
+			_plasmaLogger.WriteLog(campaginId, logCodes, "", errorDescription: message, exceptionMessage: exceptionMessage);
+		}
+	}
+}
