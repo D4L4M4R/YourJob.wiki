@@ -1,7 +1,6 @@
 [Fact]
-public void FillObjectsProcessResultFeed_NoErrors_SetsPublishedStatusAndBusCampaign()
+public void FillObjectsProcessResultFeed_WithErrors_SetsPublishingErrorStatus()
 {
-    // Arrange
     var campaignOffer = CampaignOfferFactory.New("PublishingPendingToProcess");
     var submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
     FeedStatus feedStatus = FeedStatus.Processing;
@@ -10,7 +9,8 @@ public void FillObjectsProcessResultFeed_NoErrors_SetsPublishedStatusAndBusCampa
     string errorDetail;
     CampaignOfferStatusEnum newStatus;
 
-    // Act
+    var errors = new List<MarketplaceResultLine> { new MarketplaceResultLine { ErrorMessage = "Error fatal" } };
+
     _processFeedCampaignOffer.Object.FillObjectsProcessResultFeed(
         submissionResult,
         out newStatus,
@@ -18,16 +18,14 @@ public void FillObjectsProcessResultFeed_NoErrors_SetsPublishedStatusAndBusCampa
         out busCampaign,
         out publishedOK,
         out errorDetail,
-        campaignErrors: new List<MarketplaceResultLine>(),
+        campaignErrors: errors,
         campaignWarnings: new List<MarketplaceResultLine>(),
         campaignOffer
     );
 
-    // Assert
-    newStatus.Should().Be(CampaignOfferStatusEnum.Published);
-    feedStatus.Should().Be(FeedStatus.ProcessedOK);
-    publishedOK.Should().Be(1);
-    errorDetail.Should().BeEmpty();
-    campaignOffer.Status.Should().Be(CampaignOfferStatusEnum.Published.ToString());
+    newStatus.Should().Be(CampaignOfferStatusEnum.PublishingError);
+    feedStatus.Should().Be(FeedStatus.ProcessedKO);
+    publishedOK.Should().Be(0);
+    errorDetail.Should().Contain("Error fatal");
     busCampaign.Should().NotBeNull();
 }
