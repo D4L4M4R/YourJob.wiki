@@ -252,6 +252,7 @@ using Infrastructure;
 using MarketplaceCommunicator.Helpers;
 using Microsoft.Extensions.Options;
 using Moq;
+using Omega.Business.Base.Enums;
 using System.Diagnostics.CodeAnalysis;
 using Xunit;
 
@@ -299,6 +300,8 @@ namespace MarketplaceCommunicator.Test.Helpers
             {
                 CallBase = true
             };
+         
+            _plasmaLogger.Setup(x => x.WriteLog(It.IsAny<string>(), It.IsAny<LogCodes>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>())).Returns(true).Verifiable("Logger not executed");
         }
     }
 }
