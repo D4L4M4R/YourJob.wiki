@@ -1,83 +1,75 @@
-El test ha quedado así:
+Se me está alargando mucho. No voy a seguir con el método Run. Pasamos al siguiente (si no está cubierto ya con los tests Run_WhenNoCampaignOffers_ShouldWriteLogAndReturn y Run_WhenNoErrors_ShouldSetPublishedStatus):
 
-[Fact]
-public async Task Run_WhenFeedStatusBecomesProcessedKO_ShouldCallUpdateErrorResponseFlatFile()
+
+internal protected virtual void FillObjectsProcessResultFeed(SubmissionResult submissionResult, out CampaignOfferStatusEnum newStatus, ref FeedStatus newFeedStatus, out CampaignMessage busCampaign, out int campaignOfferPublishedOK, out string errorDetail, List<MarketplaceResultLine> campaignErrors, List<MarketplaceResultLine> campaignWarnings, CampaignOfferSQL campaignOffer)
 {
-    // Arrange
-    var submissionResult = SubmissionResultFactory.NewSubmissionResultCampaignOk();
+    campaignOfferPublishedOK = 0;
+    errorDetail = string.Empty;
+    CampaignActions buscampaignsAction = CampaignActions.PublishCampaignOfferMarketplace;
+    CampaignOfferStatusEnum offerPreviousStatus = (CampaignOfferStatusEnum)Enum.Parse(typeof(CampaignOfferStatusEnum), campaignOffer.Status);
 
-    var errorLines = new List<MarketplaceResultLine>
+    if (campaignErrors == null || campaignErrors.Count == 0)
     {
-        new TestMarketplaceResultLine("Error 1")
-    };
+        campaignOfferPublishedOK++;
+        newFeedStatus = FeedStatus.ProcessedOK;
 
-    // Mock para que GetErrorsByIdentification devuelva errores
-    var resultMock = new Mock<MarketplaceResultCampaign>();
-    resultMock
-        .Setup(x => x.GetErrorsByIdentification(It.IsAny<string>(), EnumErrorType.Error))
-        .Returns(errorLines);
+        //Set new status according to previous status
+        switch (offerPreviousStatus)
+        {
+            case CampaignOfferStatusEnum.PublishingPendingToProcess:
+                newStatus = CampaignOfferStatusEnum.Published;
+                break;
+            case CampaignOfferStatusEnum.CancelPendingToProcess:
+                newStatus = CampaignOfferStatusEnum.Cancelled;
+                break;
+            default:
+                newStatus = offerPreviousStatus;
+                break;
+        }
 
-    resultMock
-        .Setup(x => x.GetErrorsByIdentification(It.IsAny<string>(), EnumErrorType.Warning))
-        .Returns(new List<MarketplaceResultLine>());
-
-    //submissionResult.MarketplaceResult = resultMock.Object;
-
-    var offer = new CampaignOfferSQL
-    {
-        Id = 1,
-        InternalCampaignId = 1,
-        Status = CampaignOfferStatusEnum.PublishingPendingToProcess.ToString(),
-        Campaign = new CampaignSQL("1", 1, "1", new CountrySQL(),
-            new CampaignGroupSQL(
-                new CarSQL("e", "c", "b", "w", new CampaignParentSQL(1, "sku", "Ford", "Fiesta", "Berlina", 100, 100, "100", "Manual", "Diesel", "Manual", new OwnerSQL("ES", "es-ES", "ES", "ES", "ES"), "sku")),
-                "123", true, false, "SKU", "CATEGORY"), InfrastructureConstants.EUR)
-    };
-
-    _campaignOfferRepository
-        .Setup(x => x.GetBySubmissionId(It.IsAny<int>(), It.IsAny<int>()))
-        .ReturnsAsync(new List<CampaignOfferSQL> { offer });
-
-    var called = false;
-
-    _processFeedCampaignOffer
-        .Protected()
-        .Setup<Task>("UpdateErrorResponseFlatFile", ItExpr.IsAny<SubmissionResult>())
-        .Callback(() => called = true)
-        .Returns(Task.CompletedTask);
-
-    // Act
-    await _processFeedCampaignOffer.Object.Run(submissionResult);
-
-    // Assert
-    called.Should().BeTrue();
-}
-
-public class TestMarketplaceResultLine : MarketplaceResultLine
-{
-    public TestMarketplaceResultLine(string errorMessage)
-    {
-        ErrorMessage = errorMessage;
-        LineNumber = 1;
-        OriginalRecordNumber = 1;
-        ErrorCode = "TEST_CODE";
-        ErrorType = "TEST_TYPE";
+        // get campaign publication date when published
+        var currentTime = DateTime.Now.ToUniversalTime();
     }
+    else
+    {
+        newFeedStatus = FeedStatus.ProcessedKO;
+        errorDetail = $"Errors:\"";
+        foreach (var error in campaignErrors)
+        {
+            errorDetail += $"{error.ErrorMessage};";
+        }
+        errorDetail += "\"";
+
+        //Set new status according to previous status
+        switch (offerPreviousStatus)
+        {
+            case CampaignOfferStatusEnum.PublishingPendingToProcess:
+                newStatus = CampaignOfferStatusEnum.PublishingError;
+                break;
+            case CampaignOfferStatusEnum.CancelPendingToProcess:
+                newStatus = CampaignOfferStatusEnum.CancelError;
+                break;
+            default:
+                newStatus = offerPreviousStatus;
+                break;
+        }
+    }
+
+    if (campaignWarnings != null && campaignWarnings.Count > 0)
+    {
+        errorDetail += $",Warnings:\"";
+        foreach (var warning in campaignWarnings)
+        {
+            errorDetail += $"\t{warning.ErrorMessage};";
+        }
+        errorDetail += "\"";
+    }
+
+    campaignOffer.Status = newStatus.ToString();
+    campaignOffer.Campaign.SetErrorDetail(errorDetail);
+    var campaignSQL = campaignOffer.Campaign;
+    busCampaign = new CampaignMessage(buscampaignsAction, campaignSQL.CampaignCountryId, campaignSQL.LaunchDate, newStatus.ToString(), campaignSQL.OmegaId, campaignSQL.CampaignGroup.SKU, campaignSQL.CampaignGroup.Car.CampaignParent.SKU)
+    {
+        ErrorDetail = errorDetail
+    };
 }
-
-
-Pero devuelve esto:
-
-Message: 
-  Expected called to be True, but found False.
-
-Stack Trace: 
-  LateBoundTestFramework.Throw(String message)
-  TestFrameworkProvider.Throw(String message)
-  DefaultAssertionStrategy.HandleFailure(String message)
-  AssertionScope.FailWith(Func`1 failReasonFunc)
-  AssertionScope.FailWith(Func`1 failReasonFunc)
-  AssertionScope.FailWith(String message, Object[] args)
-  BooleanAssertions`1.BeTrue(String because, Object[] becauseArgs)
-  ProcessFeedCampaignOfferTest_L0.Run_WhenFeedStatusBecomesProcessedKO_ShouldCallUpdateErrorResponseFlatFile() line 195
-  --- End of stack trace from previous location ---
