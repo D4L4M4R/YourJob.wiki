@@ -1,25 +1,28 @@
 [Fact]
-public async Task ProcessCampaignImages_WithMatchingImages_ShouldAddToResultListAndReturnTrue()
+public async Task UpdateCampaignsImagesOK_WhenBatchUpdateExistsButGetByListIdReturnsNull_ShouldSkipBusSend()
 {
-    //ARRANGE
-    var resultList = new List<ProcessImageResultModel>();
-    var campaign = CampaignCosmosFactory.GetCorrectCampaign("1234", DateTime.Now, 2019, "OPEL", "CORSA", "Sedan", "1", "1234");
+	// Arrange
+	var campaign = CampaignCosmosFactory.GetCorrectCampaign("1234", DateTime.Now, 2020, "BMW", "Serie 3", "Sedan", "1", "1234");
+	var campaignImagesData = CampaignSQLFactory.GetCorrectCampaignData("1234", 2020, "BMW", "Serie 3", "Sedan", 1, "1234");
 
-    var imageList = new List<Image>
-    {
-        new Image { Id = "matchId", CampaignIdOmega = "1234", CountrySource = "ES" }
-    };
+	var batchUpdate = new List<int> { 999 };
 
-    var imageSQLList = new List<ImageSQL>
-    {
-        new ImageSQL("matchId", "1234", "ES")
-    };
+	_campaignRepository.Setup(x =>
+		x.UpdateCampaignCreatedFromProcessingImages(It.IsAny<CampaignImagesData>(), It.IsAny<string>(), out batchUpdate))
+		.Callback(new UpdateCampaignCreatedFromProcessingImagesCallback((CampaignImagesData _, string _, out List<int> outBatch) =>
+		{
+			outBatch = batchUpdate;
+		}));
 
-    //ACT
-    var result = await _processImages.Object.ProcessCampaignImages(imageList, imageSQLList, resultList, campaign);
+	_batchRepository.Setup(x => x.GetByListId(It.IsAny<List<int>>())).Returns((IEnumerable<BatchSQL>)null); // No hay batches
 
-    //ASSERT
-    result.Should().BeTrue();
-    resultList.Should().ContainSingle();
-    resultList[0].Id.Should().Be("matchId");
+	// Act
+	var result = await _processImages.Object.UpdateCampaignsImagesOK(campaign, campaignImagesData, new List<Image>(), "1234");
+
+	// Assert
+	result.Item1.Should().BeTrue();
+	result.Item2.Should().BeEmpty();
+
+	_batchsTopicSender.Verify(x => x.SendBatchBus(It.IsAny<BatchSQL>(), It.IsAny<int>()), Times.Never);
+	_plasmaLogger.Verify(x => x.WriteLog(It.IsAny<string>(), It.IsAny<LogCodes>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
 }
