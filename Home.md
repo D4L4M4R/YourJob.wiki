@@ -1,5 +1,5 @@
 [Fact]
-public async Task UpdateCampaignsImagesOK_WithExceptionSendingBatches_ShouldLogAndThrow()
+public async Task UpdateCampaignsImagesOK_WhenNoCountryDelegationId_ShouldLogWarning()
 {
     // Arrange
     var campaign = CampaignCosmosFactory.GetCorrectCampaign("1234", DateTime.Now, 2019, "OPEL", "CORSA", "Sedan", "1", "1234");
@@ -13,20 +13,21 @@ public async Task UpdateCampaignsImagesOK_WithExceptionSendingBatches_ShouldLogA
 
     var batch = new Batch { Id = 123 };
     _batchRepository.Setup(x => x.GetByListId(It.IsAny<List<int>>())).Returns(new List<Batch> { batch });
-    _countryDelegationRepository.Setup(x => x.GetCountryDelegationIdByOwnerMarketplaceId(It.IsAny<int>(), It.IsAny<int>())).Returns(999);
-    _batchsTopicSender.Setup(x => x.SendBatchToServiceBus(It.IsAny<Batch>(), 999)).ThrowsAsync(new Exception("SB error"));
+    _countryDelegationRepository.Setup(x => x.GetCountryDelegationIdByOwnerMarketplaceId(It.IsAny<int>(), It.IsAny<int>())).Returns((int?)null);
 
     // Act
-    Func<Task> act = () => _processImages.Object.UpdateCampaignsImagesOK(campaign, campaignImagesData, new List<Image>(), campaign.CampaignId);
+    var result = await _processImages.Object.UpdateCampaignsImagesOK(campaign, campaignImagesData, new List<Image>(), campaign.CampaignId);
 
     // Assert
-    await act.Should().ThrowAsync<Exception>().WithMessage("*SB error*");
+    result.Should().Be((true, string.Empty));
     _plasmaLogger.Verify(x =>
         x.WriteLog(
-            campaign.CampaignId,
-            LogCodes.Error,
-            It.Is<string>(s => s.Contains("Error sending batchs to service bus")),
+            It.Is<string>(s => s.Contains("Process Images: No country delegation id")),
+            LogCodes.Warning,
             It.IsAny<string>(),
+            It.Is<string>(s => s.Contains("CampaignId") && s.Contains("BatchId")),
             It.IsAny<string>()),
         Times.Once);
+
+    _batchsTopicSender.Verify(x => x.SendBatchToServiceBus(It.IsAny<Batch>(), It.IsAny<int>()), Times.Never);
 }
