@@ -1,47 +1,96 @@
-[Fact]
-public async Task ProcessResultAsync_ShouldProcessSuccessfully()
+protected internal override async Task<bool> ProcessResultAsync()
 {
-    // ARRANGE
-    var orderHeaders = OrderHeaderToReadCustomizedInfoFactory.NewListOrderHeaderToReadCustomizedInfo();
-    var order = orderHeaders.First().Orders.First();
+	List<ProcessBusBase> busOrders = null;
+    BuyerCustomizationInfoFactory buyerCustomerInfo = null;
+    string error = string.Empty;
+    PricingGroupSQL pricingSelected = null;
+    OrderStatusEnum newOrderStatus = OrderStatusEnum.Processed;
+    if (orderHeaderSQLs != null)
+	{
+        buyerCustomerInfo = new BuyerCustomizationInfoFactory(_customizationService);
+        busOrders = new List<ProcessBusBase>();
+        OrderActions actionEnum = OrderActions.Error;
+        foreach (var orderHeader in orderHeaderSQLs)
+		{
+			if (orderHeader.Orders != null)
+			{
+                foreach (var orderSQL in orderHeader.Orders)
+                {
+                    if(orderSQL.OrderStatus == OrderStatusEnum.Error.ToString())
+                    {
+                        continue;
+                    }
+                    pricingSelected = null;
+                    newOrderStatus = OrderStatusEnum.Processed;
 
-    order.OptionValue = "1";
-    order.PriceDeltaValue = 45;
-    order.Currency = null;
+                    //When we finish to process the buyerCustomization, we leave the order item with the status of the header (Processed, Rejected, Delivered)
+                    var orderHeaderStatusE = OrderHeaderStatus.New(orderHeader.OrderStatus);
 
-    _readBuyerCustomizedInfo.Object.orderCustomizedFiles = new Dictionary<string, string>
-    {
-        { order.OmegaId, "{}" }
-    };
+                    if (orderHeaderStatusE == OrderHeaderStatus.ConfirmedToCustomer)
+                        newOrderStatus = OrderStatusEnum.ConfirmedToCustomer;
+                    else if (orderHeaderStatusE == OrderHeaderStatus.RejectedbyCustomer)
+                        newOrderStatus = OrderStatusEnum.RejectedbyCustomer;
+                    else if (orderHeaderStatusE == OrderHeaderStatus.Processed)
+                        newOrderStatus = OrderStatusEnum.Processed;
 
-    _readBuyerCustomizedInfo.Object.orderHeaderSQLs = orderHeaders;
+                    orderSQL.OrderStatus = newOrderStatus.Code;
+                    if (!string.IsNullOrWhiteSpace(orderSQL.OptionValue))
+                    {
+                        try
+                        {
+                            pricingSelected = buyerCustomerInfo.ReadChoice(orderSQL, orderSQL.OptionValue, orderHeader.PurchaseDate, orderHeader.MarketplaceIdEnc, out error);
+                        }
+                        catch (Exception ex)
+                        {
+                            orderSQL.OrderStatus = OrderStatusEnum.Error.ToString();
+                            _plasmaLogger.WriteLog(orderSQL.Id.ToString(), LogCodes.Error, orderCustomizedFiles[orderSQL.OmegaId], "Error getting customization.", CustomJsonConvert.SerializeObject(ex));
+                            continue;
+                        }
+                        if (pricingSelected != null)
+                        {
+                            orderSQL.PricingId = pricingSelected.PricingId;
+                            orderSQL.TermInMonths = pricingSelected.TermInMonths;
+                            orderSQL.YearKms = pricingSelected.YearKms;
+                            if (string.IsNullOrWhiteSpace(orderSQL.Currency))
+                            {
+                                _plasmaLogger.WriteLog(orderSQL.Id.ToString(), LogCodes.Warning,"",$"No currency read buyer customized Info. € was assigned");
+                                orderSQL.Currency = InfrastructureConstants.EUR;
+                            }
+                        }
+                    }
+                    if (!string.IsNullOrWhiteSpace(error))
+                    {
+                        orderSQL.OrderStatus = OrderStatusEnum.Error.ToString();
+                        _plasmaLogger.WriteLog(orderSQL.Id.ToString(), LogCodes.Error, string.Empty, error, error);
+                        continue;
+                    }
+                    if(orderSQL.OrderStatus==OrderStatusEnum.Error.ToString())
+                        actionEnum = OrderActions.Error;
+                    else
+                        actionEnum = OrderActions.OrderStatusUpdated;
 
-    _customizationService
-        .Setup(x => x.GetPricingGroups(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<string>()))
-        .Returns(new List<PricingGroupSQL>
-        {
-            new PricingGroupSQL
-            {
-                OptionValue = "1",
-                TermInMonths = 36,
-                YearKms = 15000,
-                PricingId = "PRICING123"
-            }
-        });
+                    //Push orders to the bus
+                    var notifyYearKmsTermInMonths = orderSQL.OrderStatus != OrderStatusEnum.PreProcessed.ToString();
+                    busOrders.Add(new ProcessBusBase()
+                    {
+                        Locale = orderHeader.OwnerSubscriptionKey,
+                        BusEntity = new OrderMessage(actionEnum, OrderStatusEnum.New(orderSQL.OrderStatus).Description, OrderHeaderStatus.New(orderHeader.OrderStatus).Description, orderSQL.CampaignOmegaId, orderSQL.CampaignGroupId.ToString(), orderHeader.LastUpdateDate, orderHeader.PurchaseDate, orderHeader.NumberOfOrderItems, orderHeader.AmazonOrderId, orderSQL.AmazonItemOrderId, orderSQL.Quantity, orderSQL.OmegaId, orderSQL.MonthFee, notifyYearKmsTermInMonths ? orderSQL.YearKms : null, notifyYearKmsTermInMonths ? orderSQL.TermInMonths : null, orderSQL.Price, orderSQL.PricingId, orderSQL.OptionValue, null, orderHeader.MarketplaceIdEnc)
+                    });
+                }
+				orderHeader.OrderStatus = OrderHeaderStatus.Processed.ToString();                       
 
-    _orderRepository
-        .Setup(x => x.UpdateOrderHeaderStatus(It.IsAny<OrderHeaderToReadCustomizedInfo>()))
-        .Verifiable();
-
-    // ACT
-    var result = await _readBuyerCustomizedInfo.Object.ProcessResultAsync();
-
-    // ASSERT
-    result.Should().BeTrue();
-    order.OrderStatus.Should().Be(OrderStatusEnum.Processed.ToString());
-    order.PricingId.Should().Be("PRICING123");
-    order.TermInMonths.Should().Be(36);
-    order.YearKms.Should().Be(15000);
-    order.Currency.Should().Be("€");
-    _orderRepository.Verify(x => x.UpdateOrderHeaderStatus(It.IsAny<OrderHeaderToReadCustomizedInfo>()), Times.Once);
+                try
+                {
+                    _orderRepository.UpdateOrderHeaderStatus(orderHeader);
+                }
+                catch (Exception ex)
+                {
+                    _plasmaLogger.WriteLog(orderHeader.Id.ToString(), LogCodes.Error,string.Empty,"Error saving order header when reading OrderCustomizedInfo.", CustomJsonConvert.SerializeObject(ex));
+                    return false;
+                }
+			}
+		}
+		await SendBusMessage(busOrders, orderHeaderSQLs.FirstOrDefault()?.CountryDelegationId);
+	}
+	return true;
 }
