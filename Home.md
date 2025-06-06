@@ -1,31 +1,16 @@
-[Fact]
-public async Task UpdateCampaignsImagesOK_WhenNoBatchesReturned_ShouldCompleteSuccessfully()
+protected internal virtual async Task<bool> ProcessCampaignImages(List<Image> listImages, List<ImageSQL> imagesSQL, List<ProcessImageResultModel> processImageResults, Campaign campaign)
 {
-    // Arrange
-    var campaign = CampaignCosmosFactory.GetCorrectCampaign("1234", DateTime.Now, 2019, "OPEL", "CORSA", "Sedan", "1", "1234");
-    var campaignImagesData = CampaignSQLFactory.GetCorrectCampaignData("1234", 2019, "OPEL", "CORSA", "Sedan", 1, "1234");
+    if (listImages == null || !listImages.Any())
+        return false;
 
-    var campaignGroupCountryDelegation = new CampaignGroupCountryDelegation
+    if (imagesSQL == null || !imagesSQL.Any())
+        return false;
+
+    foreach (var image in listImages)
     {
-        PublicationStatus = CampaignMarketplaceStatus.Waiting.ToString()
-    };
-    campaignImagesData.CampaignGroupCountryDelegations = new List<CampaignGroupCountryDelegation> { campaignGroupCountryDelegation };
+        var result = _imageHelper.ProcessSingleImage(image, imagesSQL, _azureStorageConfig.Value, campaign.CampaignId, campaign.CountrySource, campaign.CountryDelegationId);
+        processImageResults.Add(result);
+    }
 
-    // Se devuelven 2 IDs pero ningún batch correspondiente
-    _batchRepository.Setup(x => x.GetByListId(It.IsAny<List<int>>())).Returns(new List<Batch>());
-    
-    // Devolvemos un valor válido para evitar warning logs
-    _countryDelegationRepository.Setup(x => x.GetCountryDelegationIdByOwnerMarketplaceId(It.IsAny<int>(), It.IsAny<int>()))
-        .Returns(1);
-
-    // Act
-    var result = await _processImages.Object.UpdateCampaignsImagesOK(campaign, campaignImagesData, new List<Image>(), campaign.CampaignId);
-
-    // Assert
-    result.Should().Be((true, string.Empty));
-    
-    _batchsTopicSender.Verify(x => x.SendBatchToServiceBus(It.IsAny<Batch>(), It.IsAny<int>()), Times.Never);
-    _plasmaLogger.Verify(x =>
-        x.WriteLog(It.IsAny<string>(), LogCodes.Warning, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()),
-        Times.Never);
+    return true;
 }
