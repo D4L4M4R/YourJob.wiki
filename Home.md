@@ -1,32 +1,31 @@
 [Fact]
-public async Task UpdateCampaignsImagesOK_WhenBatchesExistButNoCountryDelegationId_ShouldLogWarning()
+public async Task UpdateCampaignsImagesOK_WhenBatchAndCountryDelegationExist_ShouldSendBatch()
 {
-	// Arrange
-	var campaign = CampaignCosmosFactory.GetCorrectCampaign("1234", DateTime.Now, 2020, "BMW", "Serie 3", "Sedan", "1", "1234");
-	var campaignImagesData = CampaignSQLFactory.GetCorrectCampaignData("1234", 2020, "BMW", "Serie 3", "Sedan", 1, "1234");
+    // Arrange
+    var campaign = CampaignCosmosFactory.GetCorrectCampaign("1234", DateTime.Now, 2019, "OPEL", "CORSA", "Sedan", "1", "1234");
+    var campaignImagesData = CampaignSQLFactory.GetCorrectCampaignData("1235", 2019, "OPEL", "CORSA", "Sedan", 1, "1235");
+    var imageList = new List<Image>() { new Image() { CampaignIdOmega = "1234", Id = "1", CountrySource = "ES" } };
 
-	var batchUpdate = new List<int> { 999 };
-	var fakeBatch = new BatchSQL { Id = 999 };
+    var batchId = 123;
+    var batchUpdate = new List<int> { batchId };
 
-	_campaignRepository.Setup(x =>
-		x.UpdateCampaignCreatedFromProcessingImages(It.IsAny<CampaignImagesData>(), It.IsAny<string>(), out batchUpdate))
-		.Callback(new UpdateCampaignCreatedFromProcessingImagesCallback((CampaignImagesData _, string _, out List<int> outBatch) =>
-		{
-			outBatch = batchUpdate;
-		}));
+    var batch = new Batch() { Id = batchId };
 
-	_batchRepository.Setup(x => x.GetByListId(It.IsAny<List<int>>())).Returns(new List<BatchSQL> { fakeBatch });
-	_countryDelegationRepository.Setup(x =>
-		x.GetCountryDelegationIdByOwnerMarketplaceId(It.IsAny<int>(), It.IsAny<int>()))
-		.Returns((int?)null); // No se encuentra delegación
+    _campaignRepository.Setup(x => x.UpdateCampaignCreatedFromProcessingImages(It.IsAny<CampaignImagesData>(), It.IsAny<string>(), out batchUpdate))
+        .Callback((CampaignImagesData _, string _, out List<int> output) => output = batchUpdate);
 
-	// Act
-	var result = await _processImages.Object.UpdateCampaignsImagesOK(campaign, campaignImagesData, new List<Image>(), "1234");
+    _batchRepository.Setup(x => x.GetByListId(It.IsAny<List<int>>())).Returns(new List<Batch> { batch });
 
-	// Assert
-	result.Item1.Should().BeTrue();
-	result.Item2.Should().BeEmpty();
+    _countryDelegationRepository.Setup(x => x.GetCountryDelegationIdByOwnerMarketplaceId(It.IsAny<string>(), It.IsAny<int>())).Returns(999);
 
-	_batchsTopicSender.Verify(x => x.SendBatchBus(It.IsAny<BatchSQL>(), It.IsAny<int>()), Times.Never);
-	_plasmaLogger.Verify(x => x.WriteLog(It.Is<string>(id => id.Contains("Process Images")), LogCodes.Warning, It.IsAny<string>(), It.Is<string>(msg => msg.Contains("No country delegation id to send sb batch message")), It.IsAny<string>()), Times.Once);
+    _campaignCosmosServices.Setup(x => x.UpdateCampaign(It.IsAny<Campaign>(), It.IsAny<string>())).ReturnsAsync(campaign);
+
+    _batchsTopicSender.Setup(x => x.SendBatchBus(It.IsAny<Batch>(), It.IsAny<int>())).Returns(Task.CompletedTask).Verifiable();
+
+    // Act
+    var result = await _processImages.Object.UpdateCampaignsImagesOK(campaign, campaignImagesData, imageList, campaign.CampaignId);
+
+    // Assert
+    result.Should().Be((true, string.Empty));
+    _batchsTopicSender.Verify(x => x.SendBatchBus(It.IsAny<Batch>(), 999), Times.Once);
 }
