@@ -1,48 +1,25 @@
 [Fact]
-public async Task UpdateCampaignsImagesOK_ShouldLogWarning_WhenCountryDelegationIdIsNull()
+public async Task UpdateCampaignsImagesOK_WithValidCountryDelegationId_ShouldSendBatchToServiceBus()
 {
-    // ARRANGE
+    // Arrange
     var campaign = CampaignCosmosFactory.GetCorrectCampaign("1234", DateTime.Now, 2019, "OPEL", "CORSA", "Sedan", "1", "1234");
     var campaignImagesData = CampaignSQLFactory.GetCorrectCampaignData("1234", 2019, "OPEL", "CORSA", "Sedan", 1, "1234");
-    var imageList = new List<Image> { new Image() };
 
-    var batchList = new List<Batch> { new Batch { Id = 123 } };
-    var batchIds = new List<int> { 123 };
-
-    campaignImagesData.CampaignGroupCountryDelegations = new List<CampaignGroupCountryDelegation>
+    var campaignGroupCountryDelegation = new CampaignGroupCountryDelegation
     {
-        new CampaignGroupCountryDelegation
-        {
-            PublicationStatus = CampaignMarketplaceStatus.Waiting.ToString()
-        }
+        PublicationStatus = CampaignMarketplaceStatus.Waiting.ToString()
     };
+    campaignImagesData.CampaignGroupCountryDelegations = new List<CampaignGroupCountryDelegation> { campaignGroupCountryDelegation };
 
-    _campaignRepository.Setup(x =>
-        x.UpdateCampaignCreatedFromProcessingImages(campaignImagesData, It.IsAny<string>(), out It.Ref<List<int>>.IsAny))
-        .Callback((CampaignImagesData _, string _, out List<int> output) =>
-        {
-            output = batchIds;
-        });
+    var batch = new Batch { Id = 123 };
+    _batchRepository.Setup(x => x.GetByListId(It.IsAny<List<int>>())).Returns(new List<Batch> { batch });
+    _countryDelegationRepository.Setup(x => x.GetCountryDelegationIdByOwnerMarketplaceId(It.IsAny<int>(), It.IsAny<int>())).Returns(999);
+    _batchsTopicSender.Setup(x => x.SendBatchToServiceBus(batch, 999)).Returns(Task.CompletedTask);
 
-    _batchRepository.Setup(x => x.GetByListId(batchIds)).Returns(batchList);
+    // Act
+    var result = await _processImages.Object.UpdateCampaignsImagesOK(campaign, campaignImagesData, new List<Image>(), campaign.CampaignId);
 
-    _countryDelegationRepository
-        .Setup(x => x.GetCountryDelegationIdByOwnerMarketplaceId(campaignImagesData.OwnerId, MarketplaceEnum.ALDFlex.MarketplaceId))
-        .Returns((int?)null);
-
-    // ACT
-    var result = await _processImages.Object.UpdateCampaignsImagesOK(campaign, campaignImagesData, imageList, campaign.CampaignId);
-
-    // ASSERT
-    result.Item1.Should().BeTrue();
-
-    _plasmaLogger.Verify(x => x.WriteLog(
-        It.Is<string>(s => s.Contains("Process Images")),
-        LogCodes.Warning,
-        It.IsAny<string>(),
-        It.Is<string>(e => e.Contains("No country delegation id")),
-        It.IsAny<string>()),
-        Times.Once);
-
-    _batchsTopicSender.Verify(x => x.SendBatchToServiceBus(It.IsAny<Batch>(), It.IsAny<int>()), Times.Never);
+    // Assert
+    result.Should().Be((true, string.Empty));
+    _batchsTopicSender.Verify(x => x.SendBatchToServiceBus(It.IsAny<Batch>(), 999), Times.Once);
 }
