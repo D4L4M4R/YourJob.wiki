@@ -94,3 +94,53 @@ protected internal override async Task<bool> ProcessResultAsync()
 	}
 	return true;
 }
+
+
+
+public class BuyerCustomizationInfoFactory
+{
+	private readonly ICustomizationService _customizationService;
+
+    /// <summary>
+    /// Const
+    /// </summary>
+    /// <param name="customizationService"></param>
+	public BuyerCustomizationInfoFactory(ICustomizationService customizationService)
+	{
+		_customizationService = customizationService;
+	}
+
+
+public PricingGroupSQL ReadChoice(OrderHeaderToReadCustomizedInfo.OrdersToReadCustomizedInfo orderInfo, string choice, DateTime purchaseDate,string marketplaceId, out string error)
+{
+    List<PricingConditions> pricingConditionsList = null;
+    PricingConditions pricingConditions = null;
+    PricingGroupSQL pricingGroupSQL = null;
+    CampaignOfferSQL activeOffer = null;
+    string errorAux = string.Empty;
+    if (orderInfo.Offers?.Any() ?? false)
+    {
+        try
+        {
+            activeOffer = new ActiveOfferHelper(orderInfo.Offers, purchaseDate, MarketplaceEnum.New(marketplaceId)).GetActiveOffer();
+        }
+        catch (Exception ex)
+        {
+            errorAux = $" - Error getting active offer {ex.Message}";
+            activeOffer = null;
+        }
+    }
+
+    pricingConditionsList = MapPricings(orderInfo.PricingGroups, activeOffer?.Pricings.ToList());        
+
+    pricingConditions = ReadChoice(pricingConditionsList, choice, out error);
+
+    if (pricingConditions != null)
+    {
+        pricingGroupSQL = MapPricingConditionsToPricingSQL(pricingConditions);
+    }
+    error += errorAux;
+    return pricingGroupSQL;
+}
+...
+}
