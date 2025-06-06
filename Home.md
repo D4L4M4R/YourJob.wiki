@@ -1,5 +1,5 @@
 [Fact]
-public async Task UpdateCampaignsImagesOK_WithValidCountryDelegationId_ShouldSendBatchToServiceBus()
+public async Task UpdateCampaignsImagesOK_WithExceptionSendingBatches_ShouldLogAndThrow()
 {
     // Arrange
     var campaign = CampaignCosmosFactory.GetCorrectCampaign("1234", DateTime.Now, 2019, "OPEL", "CORSA", "Sedan", "1", "1234");
@@ -14,12 +14,19 @@ public async Task UpdateCampaignsImagesOK_WithValidCountryDelegationId_ShouldSen
     var batch = new Batch { Id = 123 };
     _batchRepository.Setup(x => x.GetByListId(It.IsAny<List<int>>())).Returns(new List<Batch> { batch });
     _countryDelegationRepository.Setup(x => x.GetCountryDelegationIdByOwnerMarketplaceId(It.IsAny<int>(), It.IsAny<int>())).Returns(999);
-    _batchsTopicSender.Setup(x => x.SendBatchToServiceBus(batch, 999)).Returns(Task.CompletedTask);
+    _batchsTopicSender.Setup(x => x.SendBatchToServiceBus(It.IsAny<Batch>(), 999)).ThrowsAsync(new Exception("SB error"));
 
     // Act
-    var result = await _processImages.Object.UpdateCampaignsImagesOK(campaign, campaignImagesData, new List<Image>(), campaign.CampaignId);
+    Func<Task> act = () => _processImages.Object.UpdateCampaignsImagesOK(campaign, campaignImagesData, new List<Image>(), campaign.CampaignId);
 
     // Assert
-    result.Should().Be((true, string.Empty));
-    _batchsTopicSender.Verify(x => x.SendBatchToServiceBus(It.IsAny<Batch>(), 999), Times.Once);
+    await act.Should().ThrowAsync<Exception>().WithMessage("*SB error*");
+    _plasmaLogger.Verify(x =>
+        x.WriteLog(
+            campaign.CampaignId,
+            LogCodes.Error,
+            It.Is<string>(s => s.Contains("Error sending batchs to service bus")),
+            It.IsAny<string>(),
+            It.IsAny<string>()),
+        Times.Once);
 }
