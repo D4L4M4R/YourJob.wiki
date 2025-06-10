@@ -1,124 +1,331 @@
-Ahora el test está así:
+Tengo que cubrir para SonarQube esta clase y me piden que cree una imagen en memoria para testear el código:
 
+using System.IO;
+using System.Collections.Generic;
+using static Infrastructure.Helpers.PricingPaintEvoGermany.PricingComplete;
+using SkiaSharp;
 
-        [Fact]
-        public async Task ProcessResultAsync_ShouldProcessSuccessfully()
-        {
-            // ARRANGE
-            var orderHeaders = OrderHeaderToReadCustomizedInfoFactory.NewListOrderHeaderToReadCustomizedInfo();
-			orderHeaders.First().OrderStatus = OrderHeaderStatus.Processed.ToString();
-            var order = orderHeaders.First().Orders.First();
-			
-			_readBuyerCustomizedInfo.Object.orderCustomizedFiles = new Dictionary<string, string>
-			{
-				{ order.OmegaId, "{}" }
-			};
+namespace Infrastructure.Helpers
+{
+    /// <summary>
+    /// using System.
+    /// </summary>
+    public partial class PricingPaintEvoGermany : PricingPaintGermanyBase
+    {
+        private readonly SKColor colorText;
+        private readonly SKColor colorTitle;
+        private readonly SKColor colorSubtitles;        
 
-            _readBuyerCustomizedInfo.Object.orderHeaderSQLs = orderHeaders;
+        /// <summary>
+        /// Image bitmap
+        /// </summary>
+        private SKBitmap Image { get; }        
+        /// <summary>
+        /// Image with the EfficcienceEnergyTags information
+        /// </summary>
+        public SKBitmap ImageForEfficcienceEnergyTags { get; }       
+        /// <summary>
+        /// Current image height
+        /// </summary>
+        private int Height { get { return this.Image.Height; } }
+        /// <summary>
+        /// Current image width
+        /// </summary>
+        private int Width { get { return this.Image.Width; } }
 
-            _orderRepository
-                .Setup(x => x.UpdateOrderHeaderStatus(It.IsAny<OrderHeaderToReadCustomizedInfo>()))
-				.Returns(true);
-
-            // ACT
-            var result = await _readBuyerCustomizedInfo.Object.ProcessResultAsync();
-
-            // ASSERT
-            result.Should().BeTrue();
-            order.OrderStatus.Should().Be(OrderStatusEnum.Processed.ToString());
-            order.PricingId.Should().Be("PRICING123");
-            order.TermInMonths.Should().Be(36);
-            order.YearKms.Should().Be(15000);
-            order.Currency.Should().Be("€");
-            _orderRepository.Verify(x => x.UpdateOrderHeaderStatus(It.IsAny<OrderHeaderToReadCustomizedInfo>()), Times.Once);
+        /// <summary>
+        /// Constructor
+        /// </summary>     
+        /// <param name="image"></param>
+        /// <param name="fields"></param>
+        /// <param name="values"></param>
+        /// <param name="textCurrency"></param>  
+        /// <param name="textMonths"></param>  
+        /// <param name="textColor"></param>
+        /// <param name="titleColor"></param>
+        /// <param name="subtitlesColor"></param>
+        /// <param name="fontType"></param>
+        /// <param name="textkmYear"></param>
+        /// <param name="imageWidth"></param>
+        /// <param name="imageHeight"></param>
+        /// <param name="imageForEfficcienceEnergyTags"></param>
+        public PricingPaintEvoGermany(SKBitmap image, 
+                Dictionary<FieldNames, string> fields, 
+                Dictionary<FieldNames, string> values, 
+                string textCurrency = "€", 
+                string textMonths = "meses", 
+                string textColor = "#000000", 
+                string titleColor = "#000000", 
+                string subtitlesColor = "#000000", 
+                string fontType = "HelveticaNeue-Light,Helvetica Neue Light,Helvetica Neue,Helvetica,Arial,Lucida Grande,sans-serif", 
+                string textkmYear = @"km/año",                
+                int imageWidth = 400,
+                int imageHeight = 400,
+                SKBitmap imageForEfficcienceEnergyTags = null) 
+            : base(fields, values, textCurrency, textMonths, textColor, titleColor, subtitlesColor, fontType, textkmYear, imageWidth, imageHeight)
+        {                                    
+            this.ImageForEfficcienceEnergyTags = imageForEfficcienceEnergyTags;
+            this.Image = image;
+            SKColor.TryParse(textColor, out colorText);
+            SKColor.TryParse(titleColor, out colorTitle);
+            SKColor.TryParse(subtitlesColor, out colorSubtitles);                       
         }
 
-He cambiado al inicio de la clase la variable _serviceSettings por:
+        /// <summary>
+        /// Validate all is ok
+        /// </summary>
+        /// <returns></returns>
+        private bool ValidateParameters()
+        {
+            return this.Image != null && this.Image.Width == imageWidth && this.Image.Height == imageHeight && this.fields?.Count > 0 && this.values?.Count > 0;
+        }
 
-protected readonly Mock<IOptions<ServiceSettings>> _serviceSettings;
+        /// <summary>
+        /// Draw Image
+        /// Table
+        /// Text for months
+        /// Text for kilometers
+        /// Text for pricing
+        /// </summary>
+        /// <returns></returns>
+        public override MemoryStream DrawImage()
+        {
+            var stream = new MemoryStream();
+           
 
-en el constructor la inicializo así:
+            var fontSubTitle = new SKFont(SKTypeface.FromFamilyName(fontType), 9.5F);
+            var fontSubTitleBold = new SKFont(SKTypeface.FromFamilyName(fontType), 9.5F);
+            var fontTitle = new SKFont(SKTypeface.FromFamilyName(fontType), 13F);
+            var stringColorSubTitles = colorSubtitles;
+            var stringColorTitles = colorTitle;
 
-_serviceSettings = new Mock<IOptions<ServiceSettings>>();
+            if (!ValidateParameters())
+                return null;
 
-y se la paso al constructor de _readBuyerCustomizedInfo así:
-
-_readBuyerCustomizedInfo = new Mock<ReadBuyerCustomizedInfo>(_serviceSettings.Object, _countryDelegationRepository.Object, _orderRepository.Object, _plasmaLogger.Object, _customizationService.Object, _serviceBusMessageRepository.Object, _ownerRepository.Object, _clientFactory.Object, _topicSender.Object)
-{
-	CallBase = true
-};
-
-Pero cuando el método ProcessResultAsync llama a SendBusMessage al final del todo, en la línea:
-
-if (_serviceSettings.Value.SendServiceBusMessage)
-
-está dando este error porque Value es nulo:
-
-Message: 
-  System.NullReferenceException : Object reference not set to an instance of an object.
-
-
-Este es el método SendBusMessage:
-
-private async Task SendBusMessage(List<ProcessBusBase> busOrders, int? countryDelegationId)
-{
-	Response response = null;
-	bool correcto = false;
-
-	//Send service bus messages
-	if (busOrders?.Count > 0)
-	{
-		foreach (var bo in busOrders)
-		{
-            if (bo == null)
-            {
-                WriteLogHelper($"Warning bo null. CountryDelegation {countryDelegationId}", LogCodes.Error, bo.Locale);
-                continue;
-            }
-			OrderMessage busOrder = (bo.BusEntity as OrderMessage);
-            if (_serviceSettings.Value.SendServiceBusMessage)
-            {
-                try
+            using (var canvas = new SKCanvas(this.Image))
+            {                
+                if (ImageForEfficcienceEnergyTags != null)
                 {
-                    response = await serviceBusGeneric.SendGenericMessageAsync(bo.Locale, busOrder);
+                    WriteImage(canvas, ImageForEfficcienceEnergyTags);
                 }
-                catch (Exception ex)
-                {
-                    WriteLogHelper($"Error Send Order to service bus. ReadBuyerCustomizedInfo. Locale {bo.Locale} Mk orderId {busOrder?.MarketplaceOrderId}", LogCodes.Error, bo.Locale, exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-                    correcto = false;
-                }
-            }
-            else
+
+                //Write Title                
+                WriteTitle(canvas, fontTitle, stringColorTitles);
+                
+                WriteFinancialInstitution(canvas, fontSubTitle, fontSubTitleBold, stringColorSubTitles);
+
+                var drawZone = new SKRect(marginLeft, titleHeight + financialInstitutionHeight, Height - titleHeight + financialInstitutionHeight, Width - marginLeft);
+                int i = 0;
+                WriteNormalizedFields(canvas, fontSubTitle, fontSubTitleBold, stringColorSubTitles, drawZone, out i);
+                WriteEnergyFields(canvas, fontSubTitle, fontSubTitleBold, stringColorSubTitles, drawZone, i);
+
+                // Save image
+                var resultImage = SKImage.FromBitmap(this.Image);
+                var data = resultImage.Encode(SKEncodedImageFormat.Png, 100);
+                var _ms = new MemoryStream();
+                data.AsStream(true).CopyTo(_ms);
+                return _ms;
+            }            
+        }
+
+        private void WriteImage(SKCanvas canvas, SKBitmap bitmap)
+        {
+            //Image should have width 188 height 133
+            //Draw image
+            var pointImage = new SKPoint(marginLeft, 260);
+            var sKRect = new SKRect(pointImage.X, pointImage.Y, pointImage.X+ 188, pointImage.Y + 133);           
+            canvas.DrawBitmap(bitmap, sKRect);
+        }
+
+        private void WriteEnergyFields(SKCanvas canvas, SKFont fontSubTitle, SKFont fontSubTitleBold, SKColor stringColorSubTitles, SKRect drawZone, int i)
+        {
+            //Write FuelConsumptionText
+            if (this.fields.ContainsKey(FieldNames.FuelConsumptionTitle))
             {
-                response = new Response() { result = true, message = bo.Locale, messageBody = JsonConvert.SerializeObject(busOrder), messageId = bo.Locale+"_"+Guid.NewGuid().ToString() };
+                PrintText(canvas, FieldNames.FuelConsumptionTitle, true, fontSubTitleBold, stringColorSubTitles, marginElements, marginLeftDescription, drawZone, i, bold:true);
             }
-            correcto = response.result;						
-			if (correcto)
-			{
-				try
-				{
-                    if (response != null)
+            i++;
+            //Write EnergyConsumptionCombinedText
+            if (this.fields.ContainsKey(FieldNames.CombinedConsumption))
+            {
+                PrintTextValue(canvas, FieldNames.CombinedConsumption, fontSubTitle, stringColorSubTitles, marginElements, marginLeftDescription, drawZone, i);
+            }
+            i++;
+            //Write EnergyConsumptionCombinedText
+            if (this.fields.ContainsKey(FieldNames.CityConsumption))
+            {
+                PrintTextValue(canvas, FieldNames.CityConsumption, fontSubTitle, stringColorSubTitles, marginElements, marginLeftDescription, drawZone, i);
+            }
+            i++;
+            //Write EnergyConsumptionCombinedText
+            if (this.fields.ContainsKey(FieldNames.RoadConsumption))
+            {
+
+                PrintTextValue(canvas, FieldNames.RoadConsumption, fontSubTitle, stringColorSubTitles, marginElements, marginLeftDescription, drawZone, i);
+            }
+            i++;
+            //Write CO2EmissionTitle
+            if (this.fields.ContainsKey(FieldNames.CO2EmissionTitle))
+            {
+                PrintText(canvas, FieldNames.CO2EmissionTitle, true, fontSubTitleBold, stringColorSubTitles, marginElements, marginLeftDescription, drawZone, i, bold:true);
+            }
+            i++;
+            //Write CO2EmissionCombined
+            if (this.fields.ContainsKey(FieldNames.CO2EmissionCombined))
+            {
+
+                PrintTextValue(canvas, FieldNames.CO2EmissionCombined, fontSubTitle, stringColorSubTitles, marginElements, marginLeftDescription, drawZone, i);
+            }
+            i++;
+            //Write EnergyConsumptionCombinedTitle
+            if (this.fields.ContainsKey(FieldNames.EnergyConsumptionCombinedTitle))
+            {
+                PrintText(canvas, FieldNames.EnergyConsumptionCombinedTitle, true, fontSubTitleBold, stringColorSubTitles, marginElements, marginLeftDescription, drawZone, i, bold: true);
+            }
+            i++;
+            //Write EnergyConsumptionCombined
+            if (this.fields.ContainsKey(FieldNames.EnergyConsumptionCombined))
+            {
+                PrintTextValue(canvas, FieldNames.EnergyConsumptionCombined, fontSubTitle, stringColorSubTitles, marginElements, marginLeftDescription, drawZone, i);
+            }
+        }
+
+        private void WriteNormalizedFields(SKCanvas canvas, SKFont fontSubTitle, SKFont fontSubTitleBold, SKColor stringColorSubTitles , SKRect drawZone, out int i)
+        {
+            var normalizedFields = PricingComplete.GetNormalizedFieldsNames();
+
+            i = 0;
+            foreach (var fieldName in normalizedFields)
+            {
+                if (this.fields.ContainsKey(fieldName))
+                {
+                    PrintText(canvas, fieldName, true, fontSubTitleBold, stringColorSubTitles, marginElements, 0, drawZone, i,bold:true);
+                }
+                if (this.values.ContainsKey(fieldName) && !string.IsNullOrWhiteSpace(this.values[fieldName]))
+                {
+                    string units = string.Empty;
+                    if (fieldName == FieldNames.TermsInMonths)
                     {
-                        var serviceBusMessageData = new ServiceBusMessageData(countryDelegationId.HasValue ? countryDelegationId.Value : 0,
-                            EntityTypeEnum.Order,
-                            busOrder.OrderId,
-                            response.messageId,
-                            response.messageBody,
-                            DateTime.Now.ToUniversalTime());
-                        
-                        await _serviceBusMessageRepository.AddNewServiceBusMessageDataAsync(serviceBusMessageData);
+                        units = this.textMonths;
                     }
-				}
-                catch (Exception ex)
-                {
-                    correcto = false;
-                    WriteLogHelper($"Error: Saving SB message in SQL. OrderId {busOrder.MarketplaceOrderId}", LogCodes.Error, bo.Locale,exceptionMessage: CustomJsonConvert.SerializeObject(ex));
-				}
-                if (correcto)
-                {
-                    WriteLogHelper($"Order sent to service bus. ORDER DETAIL. ReadBuyerCustomizedInfo. Locale {bo.Locale} Mk orderId {busOrder?.MarketplaceOrderId}", LogCodes.OrderSentToCountry, bo.Locale);
+                    if (fieldName == FieldNames.YearsKm)
+                    {
+                        units = this.textkmYear;
+                    }
+                    PrintText(canvas, fieldName, false, fontSubTitle, stringColorSubTitles, marginElements, marginLeftDescription, drawZone, i, units);
                 }
-			}
-		}
-	}
+                i++;
+            }
+        }
+
+        private void WriteFinancialInstitution(SKCanvas canvas, SKFont fontSubTitle, SKFont fontSubTitleBold, SKColor stringColorSubTitles)
+        {
+            //Write Financial institution
+            if (this.fields.ContainsKey(FieldNames.FinancialInstitution) && this.fields[FieldNames.FinancialInstitution] != null)
+            {
+                SKPoint point = new SKPoint(marginLeft, financialInstitutionYStart);
+                string text = this.fields[FieldNames.FinancialInstitution];                
+                WriteText(canvas, fontSubTitleBold, stringColorSubTitles, text, point, SKTextAlign.Left, true);
+            }
+            if (this.values.ContainsKey(FieldNames.FinancialInstitution) && !string.IsNullOrWhiteSpace(this.values[FieldNames.FinancialInstitution]))
+            {
+                SKPoint point = new SKPoint(marginLeft + marginLeftDescription, financialInstitutionYStart);
+                string text = this.values[FieldNames.FinancialInstitution];
+                if (text.Length > 80)
+                {
+                    text = text.Substring(0, 77) + "...";
+                }                
+                WriteText(canvas, fontSubTitle, stringColorSubTitles, text, point, SKTextAlign.Left);
+            }
+        }
+
+        private void WriteText(SKCanvas canvas, SKFont font, SKColor color, string text, SKPoint point, SKTextAlign stringFormat, bool bold = false)
+        {
+            var paint = new SKPaint(font)
+            {
+                Color = color,
+                TextSize = font.Size,
+                Typeface = SKTypeface.FromFamilyName(
+                            fontType,
+                            bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Medium,
+                            SKFontStyleWidth.Normal,
+                            SKFontStyleSlant.Upright)
+            };
+            paint.TextAlign = stringFormat;
+            point.Y += 8;
+            point.X += 2;
+            canvas.DrawText(text, point, paint);
+        }        
+
+        private void WriteTitle(SKCanvas canvas, SKFont fontTitle, SKColor stringColorTitles)
+        {
+            if (this.values.ContainsKey(FieldNames.Title) && !string.IsNullOrWhiteSpace(this.values[FieldNames.Title]))
+            {             
+                SKPoint point = new SKPoint(marginLeft, 8);
+                string text = this.values[FieldNames.Title];
+                if (text.Length > (maxLenght + 3))
+                {
+                    text = text.Substring(0, maxLenght) + "...";
+                }
+                WriteText(canvas, fontTitle, stringColorTitles, text, point, SKTextAlign.Left);                
+            }
+        }
+
+        /// <summary>
+        /// 1 element
+        /// </summary>
+        /// <param name="canvas"></param>
+        /// <param name="fieldName"></param>
+        /// <param name="textType"></param>
+        /// <param name="fontSubTitle"></param>
+        /// <param name="stringColorSubTitles"></param>        
+        /// <param name="marginElements"></param>
+        /// <param name="marginLeft"></param>        
+        /// <param name="drawZone"></param>
+        /// <param name="i"></param>
+        /// <param name="units"></param>
+        /// <param name="bold"></param>
+        private void PrintText(SKCanvas canvas, FieldNames fieldName, bool textType, SKFont fontSubTitle, SKColor stringColorSubTitles, int marginElements, int marginLeft, SKRect drawZone, int i, string units = "", bool bold = false)
+        {
+            SKPoint point = PointToDraw(marginLeft, i, drawZone, marginElements);
+            string text = textType ? this.fields[fieldName] : (this.values[fieldName] + (!string.IsNullOrEmpty(units) ? (" " + units) : string.Empty));            
+            WriteText(canvas, fontSubTitle, stringColorSubTitles, text, point, SKTextAlign.Left, bold);
+        }
+
+        /// <summary>
+        /// Field Value together
+        /// </summary>
+        /// <param name="canvas"></param>
+        /// <param name="fieldsName"></param>      
+        /// <param name="fontSubTitle"></param>
+        /// <param name="stringColorSubTitles"></param>        
+        /// <param name="marginElements"></param>
+        /// <param name="marginLeft"></param>        
+        /// <param name="drawZone"></param>
+        /// <param name="i"></param>
+        private void PrintTextValue(SKCanvas canvas, FieldNames fieldsName, SKFont fontSubTitle, SKColor stringColorSubTitles, int marginElements, int marginLeft, SKRect drawZone, int i)
+        {
+            SKPoint point = PointToDraw(marginLeft, i, drawZone, marginElements);
+            string text = GetTextValue(fieldsName);            
+            WriteText(canvas, fontSubTitle, stringColorSubTitles, text, point, SKTextAlign.Left);
+        }
+       
+        /// <summary>
+        /// Point to draw info
+        /// </summary>
+        /// <param name="x"></param>
+        /// <param name="y"></param>
+        /// <param name="drawZone"></param>
+        /// <param name="marginTopElements"></param>
+        /// <param name="marginTopNormalized"></param>
+        /// <returns></returns>
+        private SKPoint PointToDraw(int x, int y, SKRect drawZone, int marginTopElements, int marginTopNormalized = 58)
+        {
+            var xPositionStart = x + drawZone.Left;            
+            var yPositionStart = (marginTopElements * y) + drawZone.Top;
+            
+            SKPoint result = new SKPoint(xPositionStart, yPositionStart);
+            return result;
+        }
+    }
 }
