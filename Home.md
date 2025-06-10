@@ -1,34 +1,18 @@
 [Fact]
-public void DrawImage_ShouldDrawEfficcienceImage_WhenProvided()
+public void DrawImage_ShouldReturnNull_WhenParametersAreInvalid()
 {
     // Arrange
     var imageWidth = 400;
     var imageHeight = 400;
-    
-    // Imagen base
-    var baseImage = new SKBitmap(imageWidth, imageHeight);
-    
-    // Imagen secundaria (etiqueta energética)
-    var tagImage = new SKBitmap(188, 133); // según WriteImage: ancho 188, alto 133
 
-    var fields = new Dictionary<FieldNames, string>
-    {
-        { FieldNames.Title, "Título de prueba" },
-        { FieldNames.FinancialInstitution, "Entidad financiera" },
-        { FieldNames.TermsInMonths, "36" },
-        { FieldNames.YearsKm, "15.000" }
-    };
+    // Imagen con tamaño incorrecto para forzar fallo en ValidateParameters
+    var invalidBitmap = new SKBitmap(300, 300); // dimensiones distintas a las esperadas
 
-    var values = new Dictionary<FieldNames, string>
-    {
-        { FieldNames.Title, "Ejemplo de título" },
-        { FieldNames.FinancialInstitution, "Banco Ejemplo" },
-        { FieldNames.TermsInMonths, "36" },
-        { FieldNames.YearsKm, "15000" }
-    };
+    var fields = new Dictionary<FieldNames, string>(); // vacío → también fuerza fallo
+    var values = new Dictionary<FieldNames, string>(); // vacío
 
     var pricingPaint = new PricingPaintEvoGermany(
-        image: baseImage,
+        image: invalidBitmap,
         fields: fields,
         values: values,
         textCurrency: "€",
@@ -40,13 +24,12 @@ public void DrawImage_ShouldDrawEfficcienceImage_WhenProvided()
         textkmYear: "km/año",
         imageWidth: imageWidth,
         imageHeight: imageHeight,
-        imageForEfficcienceEnergyTags: tagImage
+        imageForEfficcienceEnergyTags: null
     );
 
     // Act
     var resultStream = pricingPaint.DrawImage();
 
     // Assert
-    resultStream.Should().NotBeNull();
-    resultStream.Length.Should().BeGreaterThan(0);
+    resultStream.Should().BeNull();
 }
