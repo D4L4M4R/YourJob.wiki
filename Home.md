@@ -1,10 +1,15 @@
 [Fact]
-public void DrawImage_ShouldReturnImageStream_WhenParametersAreValid()
+public void DrawImage_ShouldDrawEfficcienceImage_WhenProvided()
 {
     // Arrange
     var imageWidth = 400;
     var imageHeight = 400;
-    var bitmap = new SKBitmap(imageWidth, imageHeight);
+    
+    // Imagen base
+    var baseImage = new SKBitmap(imageWidth, imageHeight);
+    
+    // Imagen secundaria (etiqueta energética)
+    var tagImage = new SKBitmap(188, 133); // según WriteImage: ancho 188, alto 133
 
     var fields = new Dictionary<FieldNames, string>
     {
@@ -23,7 +28,7 @@ public void DrawImage_ShouldReturnImageStream_WhenParametersAreValid()
     };
 
     var pricingPaint = new PricingPaintEvoGermany(
-        image: bitmap,
+        image: baseImage,
         fields: fields,
         values: values,
         textCurrency: "€",
@@ -35,7 +40,7 @@ public void DrawImage_ShouldReturnImageStream_WhenParametersAreValid()
         textkmYear: "km/año",
         imageWidth: imageWidth,
         imageHeight: imageHeight,
-        imageForEfficcienceEnergyTags: null
+        imageForEfficcienceEnergyTags: tagImage
     );
 
     // Act
