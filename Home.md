@@ -69,4 +69,60 @@ public class LogRepositoryTest_L1
 
 		using (var context = new SQLContext(options))
 		{
-			context.Database.Op
+			context.Database.OpenConnection();
+			context.Database.EnsureCreated();
+
+			context.PlasmaLogs.Add(new PlasmaLogSQL { Id = 1, ActionType = 101 });
+			context.SaveChanges();
+
+			var repo = new LogRepository(TestHelper.GetIConfigurationRoot());
+			var result = await repo.DeleteLogById(1);
+
+			result.Should().BeTrue();
+			context.PlasmaLogs.Count().Should().Be(0);
+		}
+	}
+
+	[Fact]
+	public void GetLogsByActionType_ShouldWork()
+	{
+		var connectionStringBuilder = new SqliteConnectionStringBuilder { DataSource = ":memory:" };
+		var connection = new SqliteConnection(connectionStringBuilder.ToString());
+		var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
+
+		using (var context = new SQLContext(options))
+		{
+			context.Database.OpenConnection();
+			context.Database.EnsureCreated();
+
+			context.PlasmaLogs.Add(new PlasmaLogSQL { Id = 1, ActionType = 101, CampaignId = "C1", Environment = "DEV", Date = DateTime.UtcNow });
+			context.SaveChanges();
+
+			var repo = new LogRepository(TestHelper.GetIConfigurationRoot());
+			var result = repo.GetLogsByActionType(101, "C1", "DEV", null, null, 10, 1);
+
+			result.Results.Should().HaveCount(1);
+			result.Results.First().CampaignId.Should().Be("C1");
+		}
+	}
+
+	[Fact]
+	public async Task CreateLog_ShouldWork()
+	{
+		var connectionStringBuilder = new SqliteConnectionStringBuilder { DataSource = ":memory:" };
+		var connection = new SqliteConnection(connectionStringBuilder.ToString());
+		var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
+
+		using (var context = new SQLContext(options))
+		{
+			context.Database.OpenConnection();
+			context.Database.EnsureCreated();
+
+			var repo = new LogRepository(TestHelper.GetIConfigurationRoot());
+			var result = await repo.CreateLog(new PlasmaLogSQL { Id = 1, ActionType = 101, Date = DateTime.UtcNow });
+
+			result.Should().BeTrue();
+			context.PlasmaLogs.Count().Should().Be(1);
+		}
+	}
+}
