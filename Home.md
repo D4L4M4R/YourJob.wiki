@@ -1,25 +1,47 @@
-Message: 
-  System.InvalidOperationException : The ConnectionString property has not been initialized.
+Por qué DeleteParentsWithoutCarsWithContext_WithOneCar_ShouldWork funciona?
 
-Stack Trace: 
-  SqlConnection.PermissionDemand()
-  SqlConnectionFactory.PermissionDemand(DbConnection outerConnection)
-  DbConnectionInternal.TryOpenConnectionInternal(DbConnection outerConnection, DbConnectionFactory connectionFactory, TaskCompletionSource`1 retry, DbConnectionOptions userOptions)
-  DbConnectionClosed.TryOpenConnection(DbConnection outerConnection, DbConnectionFactory connectionFactory, TaskCompletionSource`1 retry, DbConnectionOptions userOptions)
-  SqlConnection.TryOpen(TaskCompletionSource`1 retry, SqlConnectionOverrides overrides)
-  SqlConnection.Open(SqlConnectionOverrides overrides)
-  SqlConnection.Open()
-  SqlServerConnection.OpenDbConnection(Boolean errorsExpected)
-  RelationalConnection.OpenInternal(Boolean errorsExpected)
-  RelationalConnection.Open(Boolean errorsExpected)
-  RelationalCommand.ExecuteReader(RelationalCommandParameterObject parameterObject)
-  Enumerator.InitializeReader(Enumerator enumerator)
-  <>c.<MoveNext>b__21_0(DbContext _, Enumerator enumerator)
-  SqlServerExecutionStrategy.Execute[TState,TResult](TState state, Func`3 operation, Func`3 verifySucceeded)
-  Enumerator.MoveNext()
-  List`1.ctor(IEnumerable`1 collection)
-  Enumerable.ToList[TSource](IEnumerable`1 source)
-  LogRepository.GetLogs() line 72
-  LogRepositoryTest_L1.GetLogs_ShouldWork() line 50
-  RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
-  MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+	public class CarRepositoryUnitTest_L1
+	{
+		private readonly Mock<CarRepository> _carRepository;
+
+		public CarRepositoryUnitTest_L1()
+		{
+			var configuration = TestHelper.GetIConfigurationRoot();
+
+			_carRepository = new Mock<CarRepository>(configuration)
+			{
+				CallBase = true
+			};
+		}
+
+
+		[Fact]
+		public async Task DeleteParentsWithoutCarsWithContext_WithOneCar_ShouldWork()
+		{
+			//ARRANGE
+			var connectionStringBuilder = new SqliteConnectionStringBuilder { DataSource = ":memory:" };
+			var connection = new SqliteConnection(connectionStringBuilder.ToString());
+
+			var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
+
+			using (var context = new SQLContext(options))
+			{
+				context.Database.OpenConnection();
+				context.Database.EnsureCreated();
+
+				var owner = OwnerFactory.NewOwner(1);
+				var campaignParent = ParentFactory.NewParent(1, owner);
+
+				context.Owners.Add(owner);				
+				context.CampaignParents.Add(campaignParent);				
+				context.Car.Add(CarFactory.NewCar(1, 1, campaignParent));
+				context.SaveChanges();
+
+				//ACT
+				var result = await _carRepository.Object.DeleteCarsWithoutCampaignGroupWithContext(context);
+
+				//ASSERT
+				result.Should().HaveCount(1);
+			}
+		}
+...
