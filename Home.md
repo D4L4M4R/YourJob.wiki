@@ -1,47 +1,27 @@
-Por qué DeleteParentsWithoutCarsWithContext_WithOneCar_ShouldWork funciona?
+DeleteLogById_ShouldWork me da este error:
 
-	public class CarRepositoryUnitTest_L1
-	{
-		private readonly Mock<CarRepository> _carRepository;
+Message: 
+  Microsoft.EntityFrameworkCore.DbUpdateException : An error occurred while saving the entity changes. See the inner exception for details.
+  ---- Microsoft.Data.Sqlite.SqliteException : SQLite Error 19: 'NOT NULL constraint failed: LogApp.Date'.
 
-		public CarRepositoryUnitTest_L1()
-		{
-			var configuration = TestHelper.GetIConfigurationRoot();
-
-			_carRepository = new Mock<CarRepository>(configuration)
-			{
-				CallBase = true
-			};
-		}
-
-
-		[Fact]
-		public async Task DeleteParentsWithoutCarsWithContext_WithOneCar_ShouldWork()
-		{
-			//ARRANGE
-			var connectionStringBuilder = new SqliteConnectionStringBuilder { DataSource = ":memory:" };
-			var connection = new SqliteConnection(connectionStringBuilder.ToString());
-
-			var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
-
-			using (var context = new SQLContext(options))
-			{
-				context.Database.OpenConnection();
-				context.Database.EnsureCreated();
-
-				var owner = OwnerFactory.NewOwner(1);
-				var campaignParent = ParentFactory.NewParent(1, owner);
-
-				context.Owners.Add(owner);				
-				context.CampaignParents.Add(campaignParent);				
-				context.Car.Add(CarFactory.NewCar(1, 1, campaignParent));
-				context.SaveChanges();
-
-				//ACT
-				var result = await _carRepository.Object.DeleteCarsWithoutCampaignGroupWithContext(context);
-
-				//ASSERT
-				result.Should().HaveCount(1);
-			}
-		}
-...
+Stack Trace: 
+  ReaderModificationCommandBatch.Execute(IRelationalConnection connection)
+  BatchExecutor.Execute(IEnumerable`1 commandBatches, IRelationalConnection connection)
+  RelationalDatabase.SaveChanges(IList`1 entries)
+  StateManager.SaveChanges(IList`1 entriesToSave)
+  StateManager.SaveChanges(StateManager stateManager, Boolean acceptAllChangesOnSuccess)
+  <>c.<SaveChanges>b__112_0(DbContext _, ValueTuple`2 t)
+  NonRetryingExecutionStrategy.Execute[TState,TResult](TState state, Func`3 operation, Func`3 verifySucceeded)
+  StateManager.SaveChanges(Boolean acceptAllChangesOnSuccess)
+  DbContext.SaveChanges(Boolean acceptAllChangesOnSuccess)
+  DbContext.SaveChanges()
+  SQLContext.SaveChanges() line 433
+  LogRepositoryTest_L1.DeleteLogById_ShouldWork() line 96
+  --- End of stack trace from previous location ---
+  ----- Inner Stack Trace -----
+  SqliteException.ThrowExceptionForRC(Int32 rc, sqlite3 db)
+  SqliteDataReader.NextResult()
+  SqliteCommand.ExecuteReader(CommandBehavior behavior)
+  SqliteCommand.ExecuteDbDataReader(CommandBehavior behavior)
+  RelationalCommand.ExecuteReader(RelationalCommandParameterObject parameterObject)
+  ReaderModificationCommandBatch.Execute(IRelationalConnection connection)
