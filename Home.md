@@ -1,64 +1,127 @@
-PS C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.Application.Tests> dotnet test /p:CollectCoverage=true /p:CoverletOutputFormat=opencover
-  Determinando los proyectos que se van a restaurar...
-C:\Projects\Omega-API\Plasma2API\Plasma2API\Plasma2API.csproj : warning NU1900: Error al obtener los datos de vulnerabi
-lidad del paquete: No se puede cargar el índice de servicio del origen https://pkgs.dev.azure.com/aldinternational/Omeg
-a/_packaging/Omega/nuget/v3/index.json. [C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.Application.Tests\Ald.Om
-ega.Dispatcher.Application.Tests.csproj]
-C:\Projects\Omega-API\Plasma2API\Plasma2API\Plasma2API.csproj : warning NU1900: Error al obtener los datos de vulnerabi
-lidad del paquete: No se puede cargar el índice de servicio del origen https://pkgs.dev.azure.com/aldinternational/Omeg
-a/_packaging/Omega-CI/nuget/v3/index.json. [C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.Application.Tests\Ald
-.Omega.Dispatcher.Application.Tests.csproj]
-C:\Projects\Omega-API\Plasma2API\Plasma2API\Plasma2API.csproj : warning NU1900: Error al obtener los datos de vulnerabi
-lidad del paquete: No se puede cargar el índice de servicio del origen https://pkgs.dev.azure.com/aldinternational/Omeg
-a/_packaging/Omega/nuget/v3/index.json. [C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.Application.Tests\Ald.Om
-ega.Dispatcher.Application.Tests.csproj]
-C:\Projects\Omega-API\Plasma2API\Plasma2API\Plasma2API.csproj : warning NU1900: Error al obtener los datos de vulnerabi
-lidad del paquete: No se puede cargar el índice de servicio del origen https://pkgs.dev.azure.com/aldinternational/Omeg
-a/_packaging/Omega-CI/nuget/v3/index.json. [C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.Application.Tests\Ald
-.Omega.Dispatcher.Application.Tests.csproj]
-C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.Application.Tests\Ald.Omega.Dispatcher.Application.Tests.csproj :
- warning NU1900: Error al obtener los datos de vulnerabilidad del paquete: No se puede cargar el índice de servicio del
- origen https://pkgs.dev.azure.com/aldinternational/Omega/_packaging/Omega/nuget/v3/index.json.
-C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.Application.Tests\Ald.Omega.Dispatcher.Application.Tests.csproj :
- warning NU1900: Error al obtener los datos de vulnerabilidad del paquete: No se puede cargar el índice de servicio del
- origen https://pkgs.dev.azure.com/aldinternational/Omega/_packaging/Omega-CI/nuget/v3/index.json.
-  Se ha restaurado C:\Projects\Omega-API\Plasma2API\Plasma2API\Plasma2API.csproj (en 2,05 min).
-  Se ha restaurado C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.Application.Tests\Ald.Omega.Dispatcher.Applica
-  tion.Tests.csproj (en 2,05 min).
-  Se ha restaurado C:\Projects\Omega-API\Plasma2API\Plasma2API\Plasma2API.csproj (en 2,06 min).
-  9 de 12 proyectos están actualizados para la restauración.
-C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.Application.Tests\Ald.Omega.Dispatcher.Application.Tests.csproj :
- warning NU1900: Error al obtener los datos de vulnerabilidad del paquete: No se puede cargar el índice de servicio del
- origen https://pkgs.dev.azure.com/aldinternational/Omega/_packaging/Omega/nuget/v3/index.json.
-C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.Application.Tests\Ald.Omega.Dispatcher.Application.Tests.csproj :
- warning NU1900: Error al obtener los datos de vulnerabilidad del paquete: No se puede cargar el índice de servicio del
- origen https://pkgs.dev.azure.com/aldinternational/Omega/_packaging/Omega-CI/nuget/v3/index.json.
-C:\Projects\Omega-API\Plasma2API\Plasma2API\Plasma2API.csproj : warning NU1900: Error al obtener los datos de vulnerabi
-lidad del paquete: No se puede cargar el índice de servicio del origen https://pkgs.dev.azure.com/aldinternational/Omeg
-a/_packaging/Omega/nuget/v3/index.json.
-C:\Projects\Omega-API\Plasma2API\Plasma2API\Plasma2API.csproj : warning NU1900: Error al obtener los datos de vulnerabi
-lidad del paquete: No se puede cargar el índice de servicio del origen https://pkgs.dev.azure.com/aldinternational/Omeg
-a/_packaging/Omega-CI/nuget/v3/index.json.
-  Ald.Omega.Dispatcher.ServiceBusServices -> C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.ServiceBus\bin\Debug
-  \net8.0\Ald.Omega.Dispatcher.ServiceBusServices.dll
-  Infrastructure -> C:\Projects\Omega-API\Plasma2API\Infrastructure\bin\Debug\net8.0\Infrastructure.dll
-  RepositoryCosmosDB -> C:\Projects\Omega-API\Plasma2API\Repository\bin\Debug\net8.0\RepositoryCosmosDB.dll
-  CosmosDBServices -> C:\Projects\Omega-API\Plasma2API\CosmosDBServices\bin\Debug\net8.0\CosmosDBServices.dll
-  Ald.Omega.Dispatcher.Domain -> C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.Domain\bin\Debug\net8.0\Ald.Omeg
-  a.Dispatcher.Domain.dll
-  RepositorySQLServer -> C:\Projects\Omega-API\Plasma2API\RepositorySQLServer\bin\Debug\net8.0\RepositorySQLServer.dll
-  ServicesSQLServer -> C:\Projects\Omega-API\Plasma2API\ServicesSQLServer\bin\Debug\net8.0\ServicesSQLServer.dll
-  MarketplaceCommunicator -> C:\Projects\Omega-API\Plasma2API\MarketplaceCommunicator\bin\Debug\net8.0\MarketplaceCommu
-  nicator.dll
-  Ald.Omega.Dispatcher.Application -> C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.Application\bin\Debug\net8.
-  0\Ald.Omega.Dispatcher.Application.dll
-  Plasma2API -> C:\Projects\Omega-API\Plasma2API\Plasma2API\bin\Debug\net8.0\OmegaAPI.dll
-  Ald.Omega.Dispatcher.Application.Tests -> C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.Application.Tests\bin
-  \Debug\net8.0\Ald.Omega.Dispatcher.Application.Tests.dll
-Serie de pruebas para C:\Projects\Omega-API\Plasma2API\Ald.Omega.Dispatcher.Application.Tests\bin\Debug\net8.0\Ald.Omega.Dispatcher.Application.Tests.dll (.NETCoreApp,Version=v8.0)
-Versión 17.11.0 (x64) de VSTest
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
+using MarketplaceCommunicator.Helpers;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Xunit;
 
-Iniciando la ejecución de pruebas, espere...
-1 archivos de prueba en total coincidieron con el patrón especificado.
+public class OpenXMLExcelHelperTests_L0
+{
+    public class TestModel
+    {
+        public string Name { get; set; }
+        public int Age { get; set; }
+    }
 
-Correctas! - Con error:     0, Superado:   536, Omitido:     0, Total:   536, Duración: 7 s - Ald.Omega.Dispatcher.Application.Tests.dll (net8.0)
+    [Fact]
+    public void CreateExcelStreamFromObjects_ShouldReturnValidStream()
+    {
+        // Arrange
+        var data = new List<TestModel> {
+            new TestModel { Name = "Alice", Age = 30 },
+            new TestModel { Name = "Bob", Age = 25 }
+        };
+
+        // Act
+        var stream = OpenXMLExcelHelper.CreateExcelStreamFromObjects(data);
+
+        // Assert
+        Assert.NotNull(stream);
+        Assert.True(stream.Length > 0);
+    }
+
+    [Fact]
+    public void GetExcelStream_ShouldReturnValidStream_WithGivenSheetInfo()
+    {
+        // Arrange
+        var sheetInfo = OpenXMLExcelHelper.GetSheetInfoFromObjects(new[] {
+            new TestModel { Name = "Charlie", Age = 40 }
+        });
+
+        // Act
+        var stream = OpenXMLExcelHelper.GetExcelStream(new[] { sheetInfo });
+
+        // Assert
+        Assert.NotNull(stream);
+        Assert.True(stream.Length > 0);
+    }
+
+    [Fact]
+    public void ConvertSheetToObjects_ShouldReturnEquivalentObjects()
+    {
+        // Arrange
+        var originalData = new List<TestModel> {
+            new TestModel { Name = "Daisy", Age = 28 }
+        };
+
+        var stream = OpenXMLExcelHelper.CreateExcelStreamFromObjects(originalData);
+        stream.Position = 0;
+
+        using var doc = SpreadsheetDocument.Open(stream, false);
+        var sheet = doc.WorkbookPart.Workbook.Sheets.Elements<Sheet>().First();
+
+        // Act
+        var result = sheet.ConvertSheetToObjects<TestModel>(doc.WorkbookPart).ToList();
+
+        // Assert
+        Assert.Single(result);
+        Assert.Equal("Daisy", result[0].Name);
+        Assert.Equal(28, result[0].Age);
+    }
+
+    [Fact]
+    public void GetHeaderColumnNames_ShouldReturnCorrectHeaders()
+    {
+        // Arrange
+        var data = new List<TestModel> {
+            new TestModel { Name = "Eva", Age = 33 }
+        };
+
+        var stream = OpenXMLExcelHelper.CreateExcelStreamFromObjects(data);
+        stream.Position = 0;
+
+        using var doc = SpreadsheetDocument.Open(stream, false);
+        var sheet = doc.WorkbookPart.Workbook.Sheets.Elements<Sheet>().First();
+
+        // Act
+        var headers = OpenXMLExcelHelper.GetHeaderColumnNames(doc.WorkbookPart, sheet);
+
+        // Assert
+        Assert.Contains("Name", headers);
+        Assert.Contains("Age", headers);
+    }
+
+    [Fact]
+    public void GetHeaderColumnNames_EmptySheet_ShouldThrowHeaderException()
+    {
+        // Arrange
+        using var stream = new MemoryStream();
+        using (var doc = SpreadsheetDocument.Create(stream, SpreadsheetDocumentType.Workbook))
+        {
+            var wbPart = doc.AddWorkbookPart();
+            wbPart.Workbook = new Workbook();
+            var wsPart = wbPart.AddNewPart<WorksheetPart>();
+            wsPart.Worksheet = new Worksheet(new SheetData());
+
+            var sheets = wbPart.Workbook.AppendChild(new Sheets());
+            var sheet = new Sheet
+            {
+                Id = doc.WorkbookPart.GetIdOfPart(wsPart),
+                SheetId = 1,
+                Name = "EmptySheet"
+            };
+            sheets.Append(sheet);
+        }
+
+        stream.Position = 0;
+        using var reopen = SpreadsheetDocument.Open(stream, false);
+        var firstSheet = reopen.WorkbookPart.Workbook.Sheets.Elements<Sheet>().First();
+
+        // Act & Assert
+        var ex = Assert.Throws<HeaderException>(() =>
+            OpenXMLExcelHelper.GetHeaderColumnNames(reopen.WorkbookPart, firstSheet));
+
+        Assert.Contains("No data in the sheet", ex.Message);
+    }
+}
