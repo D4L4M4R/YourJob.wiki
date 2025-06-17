@@ -1,1 +1,1 @@
-https://app.pluralsight.com/library/courses/agile-for-one/table-of-contents
+https://app.pluralsight.com/paths/skill/microsoft-power-bi-for-data-analysts
