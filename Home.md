@@ -1,25 +1,34 @@
-  Message: 
-Microsoft.EntityFrameworkCore.DbUpdateException : An error occurred while saving the entity changes. See the inner exception for details.
----- Microsoft.Data.Sqlite.SqliteException : SQLite Error 19: 'UNIQUE constraint failed: CarMarketplace.Id'.
+        [Fact]
+        public async Task AddMarketplaceDelegation_ShouldAddDelegation()
+        {
+            // Arrange
+            var mkId = "MK123";
+            var connection = new SqliteConnection("DataSource=:memory:");
+            var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
 
-  Stack Trace: 
-ReaderModificationCommandBatch.Execute(IRelationalConnection connection)
-BatchExecutor.Execute(IEnumerable`1 commandBatches, IRelationalConnection connection)
-RelationalDatabase.SaveChanges(IList`1 entries)
-StateManager.SaveChanges(IList`1 entriesToSave)
-StateManager.SaveChanges(StateManager stateManager, Boolean acceptAllChangesOnSuccess)
-<>c.<SaveChanges>b__112_0(DbContext _, ValueTuple`2 t)
-NonRetryingExecutionStrategy.Execute[TState,TResult](TState state, Func`3 operation, Func`3 verifySucceeded)
-StateManager.SaveChanges(Boolean acceptAllChangesOnSuccess)
-DbContext.SaveChanges(Boolean acceptAllChangesOnSuccess)
-DbContext.SaveChanges()
-SQLContext.SaveChanges() line 433
-CarMarketplaceRepositoryTest_L1.AddMarketplaceDelegation_ShouldAddDelegation() line 49
---- End of stack trace from previous location ---
------ Inner Stack Trace -----
-SqliteException.ThrowExceptionForRC(Int32 rc, sqlite3 db)
-SqliteDataReader.NextResult()
-SqliteCommand.ExecuteReader(CommandBehavior behavior)
-SqliteCommand.ExecuteDbDataReader(CommandBehavior behavior)
-RelationalCommand.ExecuteReader(RelationalCommandParameterObject parameterObject)
-ReaderModificationCommandBatch.Execute(IRelationalConnection connection)
+            using (var context = new SQLContext(options))
+            {
+                context.Database.OpenConnection();
+                context.Database.EnsureCreated();
+
+                var carMarketplace = CarMarketplaceFactory.NewCarMarketplace(1);
+                context.CarMarketplaces.Add(carMarketplace);
+                context.SaveChanges();
+            }
+
+            using (var context = new SQLContext(options))
+            {
+                var delegationData = new MarketplaceDelegationData("TestDelegation", "https://api.test.com", mkId, "node1,node2", "https://logo.test.com", new List<CarMarketplaceFieldTypeRestrictionData>());
+
+                var carMk = context.CarMarketplaces.FirstOrDefault();
+
+                carMk.Should().NotBeNull();
+
+                // Act
+                var result = await _carMarketplaceRepository.Object.AddMarketplaceDelegation(carMk.Id, delegationData);
+
+                // Assert
+                result.Should().NotBeNull();
+                result.MarketplaceId.Should().Be(mkId);
+            }
+        }
