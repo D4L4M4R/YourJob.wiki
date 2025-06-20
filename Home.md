@@ -1,15 +1,30 @@
-public class TestSQLContext : SQLContext
+public partial class SQLContext : DbContext
 {
-    public TestSQLContext(DbContextOptions options) : base(options) { }
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    private static readonly Type[] EnumerationTypes = {
+        typeof(EntityTypeEnum),
+        typeof(RequestTypeEnum),
+        typeof(ChangeStockReasonEnum),
+        typeof(EmailTypeEnum),
+        typeof(ViewTypeEnum),
+        typeof(ReservationStatusEnum),
+        typeof(FieldTypeRestrictionEnum)
+    };
+
+    private string _connectionString = string.Empty;
+    public SQLContext(string conectionString) : this(new DbContextOptionsBuilder<SQLContext>().UseSqlServer(conectionString).Options)
     {
-        base.OnModelCreating(modelBuilder);
 
-        // Solución para test: ViewReporting necesita una PK para SQLite
-        modelBuilder.Entity<ViewReporting>().HasKey(x => new { x.CampaignName, x.Locale });
     }
-}
+    public SQLContext(DbContextOptions<SQLContext> options) : base(options)
+    {
+
+    }
+
+
+
+
+
 
 
 using (var context = new TestSQLContext(options))
