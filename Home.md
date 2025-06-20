@@ -1,37 +1,72 @@
-[Fact]
-public async Task GetEntityEvolution_ShouldReturnFilteredAndOrderedList()
+
+using Ald.Omega.Dispatcher.Domain.Enums;
+using System;
+
+namespace Ald.Omega.Dispatcher.Domain
 {
-    // ARRANGE
-    var connection = new SqliteConnection("DataSource=:memory:");
-    var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
+    /// <summary>
+    /// Entities evolution table. Store evolution data of all entities in Omega.
+    /// </summary>	
+    public class EvolutionSQL : BaseEntitySQL
+    {        
+        /// <summary>
+        /// Id of the entity stored
+        /// </summary>
+        public int EntityId { get; private set; }
+		
+		/// <summary>
+		/// Entity type Entity FK.
+		/// </summary>
+		public virtual EntityTypeEnum EntityType { get; private set; }
+		/// <summary>
+		/// Action happens to register in evolution
+		/// </summary>		
+		public string Action { get; private set; }
+		/// <summary>
+		/// Date of the action happens
+		/// </summary>
+        public DateTime Date{ get; private set; }
+		/// <summary>
+		/// Where the action happens
+		/// </summary>		
+		public string Source { get; private set; }
+		/// <summary>
+		/// Notes stored for the action
+		/// </summary>
+		public string Notes { get; private set; }
+        /// <summary>
+        /// Previous status of the entity
+        /// </summary>
+        public string PreviousStatus { get; private set; }
+        /// <summary>
+        /// New status of the entity
+        /// </summary>
+        public string NewStatus { get; private set; }
 
-    var entityType = new EntityTypeEnum(1, "Campaign", "CAMPAIGN");
+        public virtual CountryDelegationSQL CountryDelegation { get; private set; }
 
-    using (var context = new TestSQLContext(options))
-    {
-        context.Database.OpenConnection();
-        context.Database.EnsureCreated();
+        protected internal EvolutionSQL()
+        {
 
-        context.EntitiesEvolutions.AddRange(
-            new EvolutionSQL { Id = 1, EntityId = 100, EntityType = entityType },
-            new EvolutionSQL { Id = 2, EntityId = 100, EntityType = entityType },
-            new EvolutionSQL { Id = 3, EntityId = 200, EntityType = entityType }, // otro entityId
-            new EvolutionSQL { Id = 4, EntityId = 100, EntityType = new EntityTypeEnum(2, "Other", "OTHER") } // otro tipo
-        );
+        }
 
-        context.SaveChanges();
-    }
+        public EvolutionSQL(int entityId, CountryDelegationSQL countryDelegation, EntityTypeEnum entityType, string action, DateTime date, string source, string notes, string previousStatus, string newStatus) : this()
+        {
+            EntityId = entityId;
+            CountryDelegation = countryDelegation;
+            EntityType = entityType;
+            Action = action;
+            Date = date;
+            Source = source;
+            Notes = notes;
+            PreviousStatus = previousStatus;
+            NewStatus = newStatus;
+        }
 
-    using (var context = new TestSQLContext(options))
-    {
-        var repo = new ViewsRepository(TestHelper.GetIConfigurationRoot(options));
-
-        // ACT
-        var result = await repo.GetEntityEvolution(100, 1);
-
-        // ASSERT
-        result.Should().HaveCount(2);
-        result[0].Id.Should().Be(2); // orden descendente
-        result[1].Id.Should().Be(1);
+        public void SetEntityId(int entityId)
+        {
+            EntityId = entityId;
+        }
     }
 }
+
