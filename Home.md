@@ -1,119 +1,161 @@
-Así ha quedado el test:
+Ahora necesito lo mismo para esta clase:
 
 using Ald.Omega.Dispatcher.Domain;
-using Ald.Omega.Dispatcher.Domain.Enums;
-using DocumentFormat.OpenXml.Office2010.Ink;
-using FluentAssertions;
-using Infrastructure;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Moq;
-using RepositorySQLServer;
-using RepositorySQLServer.Repositories;
-using RepositorySQLServerTest.Factory;
-using RepositorySQLServerTest.Helper;
+using Microsoft.Extensions.Configuration;
 using System;
-using System.Diagnostics.CodeAnalysis;
+using System.Collections.Generic;
 using System.Linq;
-using Xunit;
+using System.Threading.Tasks;
 
-namespace RepositorySQLServerTest
+namespace RepositorySQLServer.Repositories
 {
-    [Trait("Level", "L0")]
-    [ExcludeFromCodeCoverage]
-    public class CountryOperationsRepositoryTest_L1
-    {
-        private readonly Mock<CountryOperationsRepository> _countryOperationsRepository;
+    /// <summary>
+    /// Views repository
+    /// </summary>
+    public class ViewsRepository : IViewsRepository
+	{
+		/// <summary>
+		/// Dataase connection string
+		/// </summary>
+		protected string connectionString = string.Empty;
+		IConfiguration _configuration = null;
+		/// <summary>
+		/// Constructor
+		/// </summary>
+		/// <param name="configuration"></param>
+		public ViewsRepository(IConfiguration configuration) 
+		{
+			_configuration = configuration;
+			connectionString = _configuration.GetConnectionString("DefaultConnection");
+		}
+		/// <summary>
+		/// Get view reportings
+		/// </summary>
+		/// <param name="country"></param>
+		/// <param name="lastUpdate"></param>
+		/// <returns></returns>
+		public List<ViewReporting> GetViewReportings(string country, DateTime lastUpdate)
+		{
+			using (var _dbContext = new SQLContext(connectionString))
+			{
+				List<ViewReporting> results;
 
-        public CountryOperationsRepositoryTest_L1()
-        {
-            var configuration = TestHelper.GetIConfigurationRoot();
+				if (country != string.Empty)
+				{
+					results = _dbContext.vw_reporting.Where(x => x.Locale == country && x.LastUpdateOmega >= lastUpdate).ToList();
+				}
+				else
+				{
+					results = _dbContext.vw_reporting.Where(x => x.LastUpdateOmega >= lastUpdate).ToList();
+				}
 
-            _countryOperationsRepository = new Mock<CountryOperationsRepository>(configuration)
-            {
-                CallBase = true
-            };
+				return results;
+			}
+		}
+
+		public async Task<List<EvolutionSQL>> GetEntityEvolution(int id, int entityType)
+		{
+			using (var _dbContext = new SQLContext(connectionString))
+			{
+				try
+				{
+					return await _dbContext.EntitiesEvolutions.Include(p=>p.EntityType).Where(t => t.EntityId == id && t.EntityType.Code == entityType).OrderByDescending(p => p.Id).ToListAsync();
+				}
+				catch
+				{
+					return null;
+				}
+			}
+		}
+		/// <summary>
+		/// GetViewEntitiesEvolutionExtended
+		/// </summary>
+		/// <param name="country"></param>
+		/// <param name="lastUpdate"></param>
+		/// <returns></returns>
+		public List<EvolutionExtendedSQL> GetViewEntitiesEvolutionExtended(string country, DateTime lastUpdate)
+		{
+			using (var _dbContext = new SQLContext(connectionString))
+			{
+				List<EvolutionExtendedSQL> results;
+
+				if (country != string.Empty)
+				{
+					results = _dbContext.EntitiesEvolutionExtended.Where(x => x.Locale == country && x.LastUpdateOmega >= lastUpdate).ToList();
+				}
+				else
+				{
+					results = _dbContext.EntitiesEvolutionExtended.Where(x => x.LastUpdateOmega >= lastUpdate).ToList();
+				}
+
+				return results;
+			}
         }
 
-        [Fact]
-        public void GetCountryOperationsByDate_WithAndWithoutCountryCode_ShouldReturnExpectedResults()
+		/// <summary>
+		/// GetViewAmzMkSettlementsReport
+		/// </summary>
+		/// <param name="countryDelegationId"></param>
+		/// <param name="fromDate"></param>
+		/// <param name="toDate"></param>
+		/// <returns></returns>
+		public async Task<List<AmzMKSettlementsReportViewModel>> GetViewAmzMkSettlementsReport(int countryDelegationId, DateTime fromDate, DateTime toDate)
         {
-            //ARRANGE
-            var connection = new SqliteConnection("DataSource=:memory:");
-            var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
-            var now = DateTime.UtcNow;
-
-            using (var context = new SQLContext(options))
+            using (var _dbContext = new SQLContext(connectionString))
             {
-                context.Database.OpenConnection();
-                context.Database.EnsureCreated();
+                List<AmzMKSettlementsReportViewModel> results;
 
-                // Owners
-                var ownerES = OwnerFactory.NewOwner(1);
-                var ownerFR = OwnerFactory.NewOwner(2);
-                ownerFR.CountryCode = "FR";
+                results = await _dbContext.AmzMKSettlemetsReportView.Where(x => x.CountryDelegationId == countryDelegationId && x.PostedDate >= fromDate && x.PostedDate <= toDate).Select(x => new AmzMKSettlementsReportViewModel() {
+				CountryDelegationId = x.CountryDelegationId,
+				DepositDate = x.DepositDate,
+				ItemRelatedFeeAmount = x.ItemRelatedFeeAmount,
+				ItemRelatedFeeType = x.ItemRelatedFeeType,
+				OrderId = x.OrderId,
+				OtherAmount = x.OtherAmount,
+				PostedDate = x.PostedDate,
+				PriceAmount = x.PriceAmount,
+				PriceType = x.PriceType,
+				QuantityPurchased = x.QuantityPurchased,
+				SettlementEndDate = x.SettlementEndDate,
+				SettlementId = x.SettlementId,
+				SettlementStartDate = x.SettlementStartDate,
+				TotalAmount = x.TotalAmount,
+				TransactionType	= x.TransactionType
+				}).ToListAsync();
 
-                // Car marketplace and delegation
-                var carMarketplace = new CarMarketplaceSQL("Test Marketplace 1", MarketplaceTypeEnum.Mock.Code);
-                var marketplaceDelegation = new MarketplaceDelegationSQL("AMZ", "https://api", "MK1", "https://logo", "nodes")
-                {
-                    CarMarketplace = carMarketplace
-                };
-
-                // CountryDelegations
-                var cdES = new CountryDelegationSQL(ownerES, marketplaceDelegation);
-                var cdFR = new CountryDelegationSQL(ownerFR, marketplaceDelegation);
-
-                // Requests with different dates and delegations
-                var request1 = new RequestSQL(EntityTypeEnum.CampaignGroup, RequestTypeEnum.SubmitCampaign, "ENT-1", cdES, now.AddDays(-2));
-                var request2 = new RequestSQL(EntityTypeEnum.CampaignGroup, RequestTypeEnum.SubmitCampaign, "ENT-2", cdES, now);
-                var request3 = new RequestSQL(EntityTypeEnum.CampaignGroup, RequestTypeEnum.CancelCampaign, "ENT-3", cdFR, now.AddDays(-1));
-
-                context.Owners.AddRange(ownerES, ownerFR);
-                context.CarMarketplaces.Add(carMarketplace);
-                context.MarketplaceDelegations.Add(marketplaceDelegation);
-                context.CountryDelegations.AddRange(cdES, cdFR);
-                context.Requests.AddRange(request1, request2, request3);
-
-                context.SaveChanges();
-
-                //ACT
-                var fullResult = _countryOperationsRepository.Object.GetCountryOperationsByDateWithContext(context, now.AddDays(-5), now.AddDays(1));
-                var esResult = _countryOperationsRepository.Object.GetCountryOperationsByDateWithContext(context, now.AddDays(-5), now.AddDays(1), "ES");
-
-                //ASSERT
-                fullResult.Should().HaveCount(2);
-                fullResult.SelectMany(x => x.Operations).Sum(x => x.OperationCount).Should().Be(3);
-
-                var esCountry = fullResult.FirstOrDefault(c => c.CountryName == "ES");
-                esCountry.Should().NotBeNull();
-                esCountry!.Operations.Should().ContainSingle(o => o.Name == "Submit campaign" && o.OperationCount == 2);
-
-                esResult.Should().HaveCount(1);
-                esResult[0].CountryName.Should().Be("ES");
-                esResult[0].Operations.Should().HaveCount(1);
-                esResult[0].Operations[0].Name.Should().Be("Submit campaign");
-                esResult[0].Operations[0].MarketplaceName.Should().Be("AMZ");
-                esResult[0].Operations[0].OperationCount.Should().Be(2);
+                return results;
             }
-        }
-    }
+		}
+
+		/// <summary>
+		/// GetViewAmzPaySettlementsReport
+		/// </summary>
+		/// <param name="countryDelegationId"></param>
+		/// <param name="fromDate"></param>
+		/// <param name="toDate"></param>
+		/// <returns></returns>
+		public async Task<List<AmzPaySettlementsReportViewModel>> GetViewAmzPaySettlementsReport(int countryDelegationId, DateTime fromDate, DateTime toDate)
+		{
+			using (var _dbContext = new SQLContext(connectionString))
+			{
+				List<AmzPaySettlementsReportViewModel> results;
+
+				results = await _dbContext.AmzPaySettlemetsReportView.Where(x => x.CountryDelegationId == countryDelegationId 
+					&& x.TransactionPostedDate != null 
+					&& DateTime.Parse(x.TransactionPostedDate) >= fromDate 
+					&& DateTime.Parse(x.TransactionPostedDate) <= toDate).
+					Select(x => new AmzPaySettlementsReportViewModel() { 
+					CountryDelegationId = x.CountryDelegationId,
+					SettlementId = x.SettlementId,
+					SettlementStartDate = x.SettlementStartDate,
+					SettlementEndDate = x.SettlementEndDate,
+					TransactionType = x.TransactionType					
+					})
+					.ToListAsync();
+
+				return results;
+			}
+		}
+	}
 }
-
-
-Pero obtengo este error:
-
-Message: 
-  Expected esCountry!.Operations to contain a single item matching (o.Name == "Submit campaign") AndAlso (o.OperationCount == Convert(2, Nullable`1)), but no such item was found.
-
-Stack Trace: 
-  LateBoundTestFramework.Throw(String message)
-  TestFrameworkProvider.Throw(String message)
-  DefaultAssertionStrategy.HandleFailure(String message)
-  AssertionScope.FailWith(Func`1 failReasonFunc)
-  AssertionScope.FailWith(Func`1 failReasonFunc)
-  AssertionScope.FailWith(String message, Object[] args)
-  GenericCollectionAssertions`3.ContainSingle(Expression`1 predicate, String because, Object[] becauseArgs)
-  CountryOperationsRepositoryTest_L1.GetCountryOperationsByDate_WithAndWithoutCountryCode_ShouldReturnExpectedResults() line 88
-  RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
-  MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
