@@ -1,23 +1,30 @@
-[Fact]
-public async Task GetEntitiesEvolutionExtended_ShouldReturnAllResults()
+El método GetViewEntitiesEvolutionExtended lo he cambiado para que quede así:
+
+[ExcludeFromCodeCoverage]
+public List<EvolutionExtendedSQL> GetViewEntitiesEvolutionExtended(string country, DateTime lastUpdate)
 {
-    // Arrange
-    using var context = new TestSQLContext(options);
-    var countryDelegation = new CountryDelegationSQL();
-    context.EntitiesEvolutionExtended.AddRange(
-        new EvolutionSQL(1, countryDelegation, EntityTypeEnum.Campaign, "created", new DateTime(2024, 01, 01), "source1", "notes1", "prev", "new"),
-        new EvolutionSQL(2, countryDelegation, EntityTypeEnum.Campaign, "updated", new DateTime(2024, 01, 02), "source2", "notes2", "new", "done")
-    );
-    await context.SaveChangesAsync();
-
-    var repo = new ViewsRepository(context);
-
-    // Act
-    var result = await repo.GetEntitiesEvolutionExtended();
-
-    // Assert
-    result.Should().NotBeNull();
-    result.Should().HaveCount(2);
-    result[0].Action.Should().Be("created");
-    result[1].Action.Should().Be("updated");
+    using (var _dbContext = new SQLContext(connectionString))
+    {
+        return GetViewEntitiesEvolutionExtendedWithContext(_dbContext, country, lastUpdate);
+    }
 }
+
+Cambiamos el test para que testee este método:
+
+        internal virtual List<EvolutionExtendedSQL> GetViewEntitiesEvolutionExtendedWithContext(SQLContext _dbContext, string country, DateTime lastUpdate)
+        {
+            List<EvolutionExtendedSQL> results;
+
+            if (country != string.Empty)
+            {
+                results = _dbContext.EntitiesEvolutionExtended.Where(x => x.Locale == country && x.LastUpdateOmega >= lastUpdate).ToList();
+            }
+            else
+            {
+                results = _dbContext.EntitiesEvolutionExtended.Where(x => x.LastUpdateOmega >= lastUpdate).ToList();
+            }
+
+            return results;
+        }
+
+Pero no cambies el nombre. Se seguirá llamando GetEntitiesEvolutionExtended_ShouldReturnAllResults
