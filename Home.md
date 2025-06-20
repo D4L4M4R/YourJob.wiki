@@ -1,161 +1,261 @@
-Ahora necesito lo mismo para esta clase:
-
-using Ald.Omega.Dispatcher.Domain;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+using System.Diagnostics.CodeAnalysis;
 
-namespace RepositorySQLServer.Repositories
+namespace Ald.Omega.Dispatcher.Domain
 {
     /// <summary>
-    /// Views repository
+    /// View of Reporting
     /// </summary>
-    public class ViewsRepository : IViewsRepository
+    [ExcludeFromCodeCoverage]
+    public class ViewReporting
 	{
 		/// <summary>
-		/// Dataase connection string
+		/// Name of campaign
 		/// </summary>
-		protected string connectionString = string.Empty;
-		IConfiguration _configuration = null;
+		public string CampaignName { get; set; }
 		/// <summary>
-		/// Constructor
+		/// Omega Campaign Id
 		/// </summary>
-		/// <param name="configuration"></param>
-		public ViewsRepository(IConfiguration configuration) 
-		{
-			_configuration = configuration;
-			connectionString = _configuration.GetConnectionString("DefaultConnection");
-		}
+		public string OmegaCampaignId { get; set; }
 		/// <summary>
-		/// Get view reportings
+		/// Status of the campaign
 		/// </summary>
-		/// <param name="country"></param>
-		/// <param name="lastUpdate"></param>
-		/// <returns></returns>
-		public List<ViewReporting> GetViewReportings(string country, DateTime lastUpdate)
-		{
-			using (var _dbContext = new SQLContext(connectionString))
-			{
-				List<ViewReporting> results;
-
-				if (country != string.Empty)
-				{
-					results = _dbContext.vw_reporting.Where(x => x.Locale == country && x.LastUpdateOmega >= lastUpdate).ToList();
-				}
-				else
-				{
-					results = _dbContext.vw_reporting.Where(x => x.LastUpdateOmega >= lastUpdate).ToList();
-				}
-
-				return results;
-			}
-		}
-
-		public async Task<List<EvolutionSQL>> GetEntityEvolution(int id, int entityType)
-		{
-			using (var _dbContext = new SQLContext(connectionString))
-			{
-				try
-				{
-					return await _dbContext.EntitiesEvolutions.Include(p=>p.EntityType).Where(t => t.EntityId == id && t.EntityType.Code == entityType).OrderByDescending(p => p.Id).ToListAsync();
-				}
-				catch
-				{
-					return null;
-				}
-			}
-		}
+		public string Status { get; set; }
 		/// <summary>
-		/// GetViewEntitiesEvolutionExtended
+		/// Country Id 
 		/// </summary>
-		/// <param name="country"></param>
-		/// <param name="lastUpdate"></param>
-		/// <returns></returns>
-		public List<EvolutionExtendedSQL> GetViewEntitiesEvolutionExtended(string country, DateTime lastUpdate)
-		{
-			using (var _dbContext = new SQLContext(connectionString))
-			{
-				List<EvolutionExtendedSQL> results;
-
-				if (country != string.Empty)
-				{
-					results = _dbContext.EntitiesEvolutionExtended.Where(x => x.Locale == country && x.LastUpdateOmega >= lastUpdate).ToList();
-				}
-				else
-				{
-					results = _dbContext.EntitiesEvolutionExtended.Where(x => x.LastUpdateOmega >= lastUpdate).ToList();
-				}
-
-				return results;
-			}
-        }
-
+		public string CampaignCountryId { get; set; }
 		/// <summary>
-		/// GetViewAmzMkSettlementsReport
+		/// Campaign Launch date
 		/// </summary>
-		/// <param name="countryDelegationId"></param>
-		/// <param name="fromDate"></param>
-		/// <param name="toDate"></param>
-		/// <returns></returns>
-		public async Task<List<AmzMKSettlementsReportViewModel>> GetViewAmzMkSettlementsReport(int countryDelegationId, DateTime fromDate, DateTime toDate)
-        {
-            using (var _dbContext = new SQLContext(connectionString))
-            {
-                List<AmzMKSettlementsReportViewModel> results;
-
-                results = await _dbContext.AmzMKSettlemetsReportView.Where(x => x.CountryDelegationId == countryDelegationId && x.PostedDate >= fromDate && x.PostedDate <= toDate).Select(x => new AmzMKSettlementsReportViewModel() {
-				CountryDelegationId = x.CountryDelegationId,
-				DepositDate = x.DepositDate,
-				ItemRelatedFeeAmount = x.ItemRelatedFeeAmount,
-				ItemRelatedFeeType = x.ItemRelatedFeeType,
-				OrderId = x.OrderId,
-				OtherAmount = x.OtherAmount,
-				PostedDate = x.PostedDate,
-				PriceAmount = x.PriceAmount,
-				PriceType = x.PriceType,
-				QuantityPurchased = x.QuantityPurchased,
-				SettlementEndDate = x.SettlementEndDate,
-				SettlementId = x.SettlementId,
-				SettlementStartDate = x.SettlementStartDate,
-				TotalAmount = x.TotalAmount,
-				TransactionType	= x.TransactionType
-				}).ToListAsync();
-
-                return results;
-            }
-		}
-
+		public DateTime LaunchDate { get; set; }
 		/// <summary>
-		/// GetViewAmzPaySettlementsReport
+		/// Campaign Due date
 		/// </summary>
-		/// <param name="countryDelegationId"></param>
-		/// <param name="fromDate"></param>
-		/// <param name="toDate"></param>
-		/// <returns></returns>
-		public async Task<List<AmzPaySettlementsReportViewModel>> GetViewAmzPaySettlementsReport(int countryDelegationId, DateTime fromDate, DateTime toDate)
-		{
-			using (var _dbContext = new SQLContext(connectionString))
-			{
-				List<AmzPaySettlementsReportViewModel> results;
-
-				results = await _dbContext.AmzPaySettlemetsReportView.Where(x => x.CountryDelegationId == countryDelegationId 
-					&& x.TransactionPostedDate != null 
-					&& DateTime.Parse(x.TransactionPostedDate) >= fromDate 
-					&& DateTime.Parse(x.TransactionPostedDate) <= toDate).
-					Select(x => new AmzPaySettlementsReportViewModel() { 
-					CountryDelegationId = x.CountryDelegationId,
-					SettlementId = x.SettlementId,
-					SettlementStartDate = x.SettlementStartDate,
-					SettlementEndDate = x.SettlementEndDate,
-					TransactionType = x.TransactionType					
-					})
-					.ToListAsync();
-
-				return results;
-			}
-		}
-	}
+		public DateTime DueDate { get; set; }
+		/// <summary>
+		/// Engine Type
+		/// </summary>
+		public string EngineType { get; set; }
+		/// <summary>
+		/// Configuration
+		/// </summary>
+		public string Configuration { get; set; }
+		/// <summary>
+		/// ColorName
+		/// </summary>
+		public string ColorName { get; set; }
+		/// <summary>
+		/// InteriorColorName
+		/// </summary>
+		public string InteriorColorName { get; set; }
+		/// <summary>
+		/// ModelYear
+		/// </summary>
+		public int ModelYear { get; set; }
+		/// <summary>
+		/// BrandName
+		/// </summary>
+		public string BrandName { get; set; }
+		/// <summary>
+		/// ModelName
+		/// </summary>
+		public string ModelName { get; set; }
+		/// <summary>
+		/// BodyStyle
+		/// </summary>
+		public string BodyStyle { get; set; }
+		/// <summary>
+		/// SKU of the Parent
+		/// </summary>
+		public string SKUParent { get; set; }
+		/// <summary>
+		/// DriveSystem
+		/// </summary>
+		public string DriveSystem { get; set; }
+		/// <summary>
+		/// EngineDisplacement
+		/// </summary>
+		public decimal EngineDisplacement { get; set; }
+		/// <summary>
+		/// FuelType
+		/// </summary>
+		public string FuelType { get; set; }
+		/// <summary>
+		/// MaximumHorsepower
+		/// </summary>
+		public decimal MaximumHorsepower { get; set; }
+		/// <summary>
+		/// MaximumOutputPower
+		/// </summary>
+		public string MaximumOutputPower { get; set; }
+		/// <summary>
+		/// ModelYearRange
+		/// </summary>
+		public string ModelYearRange { get; set; }
+		/// <summary>
+		/// TransmissionType
+		/// </summary>
+		public string TransmissionType { get; set; }
+		/// <summary>
+		/// AmazonItemOrderId
+		/// </summary>
+		public string AmazonItemOrderId { get; set; }
+		/// <summary>
+		/// Country URI for the order
+		/// </summary>
+		public string CountryURI { get; set; }
+		/// <summary>
+		/// OrderStatus
+		/// </summary>
+		public string OrderStatus { get; set; }
+		/// <summary>
+		/// Locale
+		/// </summary>
+		public string Locale { get; set; }
+		/// <summary>
+		/// DownPayment
+		/// </summary>
+		public double? DownPayment { get; set; }
+		/// <summary>
+		/// MonthFee
+		/// </summary>
+		public double? MonthFee { get; set; }
+		/// <summary>
+		/// PricingId
+		/// </summary>
+		public string PricingId { get; set; }
+		/// <summary>
+		/// TermInMonths
+		/// </summary>
+		public int TermInMonths { get; set; }
+		/// <summary>
+		/// YearKms
+		/// </summary>
+		public int YearKms { get; set; }
+		/// <summary>
+		/// Quantity
+		/// </summary>
+		public int Quantity { get; set; }
+		/// <summary>
+		/// GuidIdentification
+		/// </summary>
+		public string GuidIdentification { get; set; }
+		/// <summary>
+		/// OmegaOrderId
+		/// </summary>
+		public string OmegaOrderId { get; set; }
+		/// <summary>
+		/// ContractId
+		/// </summary>
+		public string ContractId { get; set; }
+		/// <summary>
+		/// Title
+		/// </summary>
+		public string Title { get; set; }
+		/// <summary>
+		/// OptionValue
+		/// </summary>
+		public string OptionValue { get; set; }
+		/// <summary>
+		/// PriceDeltaValue
+		/// </summary>
+		public double? PriceDeltaValue { get; set; }
+		/// <summary>
+		/// AmazonBillingAgreementId
+		/// </summary>
+		public string AmazonBillingAgreementId { get; set; }
+		/// <summary>
+		/// CancelationReason
+		/// </summary>
+		public string CancelationReason { get; set; }
+		/// <summary>
+		/// EstimatedDeliveryDate
+		/// </summary>
+		public DateTime? EstimatedDeliveryDate { get; set; }
+		/// <summary>
+		/// ReturnReason
+		/// </summary>
+		public string ReturnReason { get; set; }
+		/// <summary>
+		/// ContractEarlyTerminationDate
+		/// </summary>
+		public DateTime? ContractEarlyTerminationDate { get; set; }
+		/// <summary>
+		/// ContractAgreedEndDate
+		/// </summary>
+		public string ContractAgreedEndDate { get; set; }
+		/// <summary>
+		/// AmazonBillingAgreementRetries
+		/// </summary>
+		public int AmazonBillingAgreementRetries { get; set; }
+		/// <summary>
+		/// AmazonBillingAgreementReasonCode
+		/// </summary>
+		public string AmazonBillingAgreementReasonCode { get; set; }
+		/// <summary>
+		/// AmazonBillingAgreementState
+		/// </summary>
+		public string AmazonBillingAgreementState { get; set; }
+		/// <summary>
+		/// ContractStatus
+		/// </summary>
+		public string ContractStatus { get; set; }
+		/// <summary>
+		/// DamageConditions
+		/// </summary>
+		public string DamageConditions { get; set; }
+		/// <summary>
+		/// KMRunatReturnRequestDay
+		/// </summary>
+		public string KMRunatReturnRequestDay { get; set; }
+		/// <summary>
+		/// KMatDelivery
+		/// </summary>
+		public string KMatDelivery { get; set; }
+		/// <summary>
+		/// ReturnOutcome
+		/// </summary>
+		public string ReturnOutcome { get; set; }
+		/// <summary>
+		/// ReturnOutcomeDay
+		/// </summary>
+		public DateTime? ReturnOutcomeDay { get; set; }
+		/// <summary>
+		/// AmazonOrderId
+		/// </summary>
+		public string AmazonOrderId { get; set; }
+		/// <summary>
+		/// OrderHeaderStatus
+		/// </summary>
+		public string OrderHeaderStatus { get; set; }
+		/// <summary>
+		/// LastUpdateDate
+		/// </summary>
+		public DateTime LastUpdateDate { get; set; }
+		/// <summary>
+		/// PurchaseDate
+		/// </summary>
+		public DateTime PurchaseDate { get; set; }
+		/// <summary>
+		/// IsPrime
+		/// </summary>
+		public bool IsPrime { get; set; }
+		/// <summary>
+		/// NumberOfOrderItems
+		/// </summary>
+		public int NumberOfOrderItems { get; set; }
+		/// <summary>
+		/// OrderTotal
+		/// </summary>
+		public double? OrderTotal { get; set; }
+		/// <summary>
+		/// LastUpdateOmega
+		/// </summary>
+		public DateTime? LastUpdateOmega { get; set; }
+		/// <summary>
+		/// PreviousOrderStatus
+		/// </summary>
+		public string PreviousOrderStatus { get; set; }
+    }
 }
