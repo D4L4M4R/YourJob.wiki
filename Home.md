@@ -1,87 +1,86 @@
-using System;
-using System.Diagnostics.CodeAnalysis;
-
-namespace Ald.Omega.Dispatcher.Domain
+[Fact]
+public void GetViewAmzMkSettlementsReportWithContext_ShouldReturnFilteredResults()
 {
-    /// <summary>
-    /// Amazon Marketplace Settlemets Report View SQL
-    /// </summary>
-    [ExcludeFromCodeCoverage]
-    public class AmzMKSettlemetsReportViewSQL
+    // Arrange
+    var connection = new SqliteConnection("DataSource=:memory:");
+    var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
+
+    var fromDate = new DateTime(2024, 01, 01);
+    var toDate = new DateTime(2024, 01, 20);
+
+    var settlement1 = new AmzMKSettlemetsReportViewSQL
     {
-        /// <summary>
-        /// Id of the country delegation
-        /// </summary>
-        public int CountryDelegationId { get; set; }
+        CountryDelegationId = 1,
+        PostedDate = new DateTime(2024, 01, 05)
+    };
+    var settlement2 = new AmzMKSettlemetsReportViewSQL
+    {
+        CountryDelegationId = 1,
+        PostedDate = new DateTime(2024, 01, 15)
+    };
+    var settlement3 = new AmzMKSettlemetsReportViewSQL
+    {
+        CountryDelegationId = 2,
+        PostedDate = new DateTime(2024, 01, 10)
+    };
 
-        /// <summary>
-        /// Id of the settlement in Amazon
-        /// </summary>
-        public string SettlementId { get; set; }
+    using (var context = new TestSQLContext(options))
+    {
+        context.Database.OpenConnection();
+        context.Database.EnsureCreated();
+        context.AmzMKSettlemetsReportView.AddRange(settlement1, settlement2, settlement3);
+        context.SaveChanges();
 
-        /// <summary>
-        /// First date in the report
-        /// </summary>
-        public DateTime SettlementStartDate { get; set; }
+        // Act
+        var result = _viewsRepository.Object.GetViewAmzMkSettlementsReportWithContext(context, 1, fromDate, toDate);
 
-        /// <summary>
-        /// Last day in the report
-        /// </summary>
-        public DateTime SettlementEndDate { get; set; }
+        // Assert
+        result.Should().HaveCount(2);
+        result.All(x => x.CountryDelegationId == 1).Should().BeTrue();
+        result.All(x => x.PostedDate >= fromDate && x.PostedDate <= toDate).Should().BeTrue();
+    }
+}
 
-        /// <summary>
-        /// Date of deposit
-        /// </summary>
-        public DateTime DepositDate { get; set; }
 
-        /// <summary>
-        /// Total amount deposited
-        /// </summary>
-        public float? TotalAmount { get; set; }
+[Fact]
+public void GetViewAmzPaySettlementsReportWithContext_ShouldReturnFilteredResults()
+{
+    // Arrange
+    var connection = new SqliteConnection("DataSource=:memory:");
+    var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
 
-        /// <summary>
-        /// Type of the transaction
-        /// </summary>
-        public string TransactionType { get; set; }
+    var fromDate = new DateTime(2024, 02, 01);
+    var toDate = new DateTime(2024, 02, 20);
 
-        /// <summary>
-        /// Id of the order in Amazon
-        /// </summary>
-        public string OrderId { get; set; }
+    var pay1 = new AmzPaySettlemetsReportViewSQL
+    {
+        CountryDelegationId = 1,
+        TransactionPostedDate = "2024-02-05"
+    };
+    var pay2 = new AmzPaySettlemetsReportViewSQL
+    {
+        CountryDelegationId = 1,
+        TransactionPostedDate = "2024-02-15"
+    };
+    var pay3 = new AmzPaySettlemetsReportViewSQL
+    {
+        CountryDelegationId = 2,
+        TransactionPostedDate = "2024-02-10"
+    };
 
-        /// <summary>
-        /// Day when the transaction was posted
-        /// </summary>
-        public DateTime PostedDate { get; set; }
+    using (var context = new TestSQLContext(options))
+    {
+        context.Database.OpenConnection();
+        context.Database.EnsureCreated();
+        context.AmzPaySettlemetsReportView.AddRange(pay1, pay2, pay3);
+        context.SaveChanges();
 
-        /// <summary>
-        /// Quantity that has been purchased
-        /// </summary>
-        public int QuantityPurchased { get; set; }
+        // Act
+        var result = _viewsRepository.Object.GetViewAmzPaySettlementsReportWithContext(context, 1, fromDate, toDate);
 
-        /// <summary>
-        /// Type of the price
-        /// </summary>
-        public string PriceType { get; set; }
-
-        /// <summary>
-        /// Amount of the price type
-        /// </summary>
-        public float? PriceAmount { get; set; }
-
-        /// <summary>
-        /// Type of the related fee
-        /// </summary>
-        public string ItemRelatedFeeType { get; set; }
-
-        /// <summary>
-        /// Amount of the related fee
-        /// </summary>
-        public float? ItemRelatedFeeAmount { get; set; }
-
-        /// <summary>
-        /// Amount of other types
-        /// </summary>
-        public float? OtherAmount { get; set; }
+        // Assert
+        result.Should().HaveCount(2);
+        result.All(x => x.CountryDelegationId == 1).Should().BeTrue();
+        result.Select(x => DateTime.Parse(x.TransactionPostedDate)).All(d => d >= fromDate && d <= toDate).Should().BeTrue();
     }
 }
