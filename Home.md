@@ -1,30 +1,44 @@
-El método GetViewEntitiesEvolutionExtended lo he cambiado para que quede así:
-
-[ExcludeFromCodeCoverage]
-public List<EvolutionExtendedSQL> GetViewEntitiesEvolutionExtended(string country, DateTime lastUpdate)
+[Fact]
+public void GetEntitiesEvolutionExtended_ShouldReturnAllResults()
 {
-    using (var _dbContext = new SQLContext(connectionString))
+    // Arrange
+    using var context = new TestSQLContext(options);
+    
+    var entity1 = new EvolutionExtendedSQL
     {
-        return GetViewEntitiesEvolutionExtendedWithContext(_dbContext, country, lastUpdate);
-    }
+        Id = 1,
+        Locale = "ES",
+        LastUpdateOmega = new DateTime(2024, 01, 10),
+        Action = "created"
+    };
+    
+    var entity2 = new EvolutionExtendedSQL
+    {
+        Id = 2,
+        Locale = "ES",
+        LastUpdateOmega = new DateTime(2024, 01, 15),
+        Action = "updated"
+    };
+
+    var excluded = new EvolutionExtendedSQL
+    {
+        Id = 3,
+        Locale = "FR",
+        LastUpdateOmega = new DateTime(2024, 01, 05),
+        Action = "excluded"
+    };
+
+    context.EntitiesEvolutionExtended.AddRange(entity1, entity2, excluded);
+    context.SaveChanges();
+
+    var repo = new ViewsRepository(connectionString);
+
+    // Act
+    var result = repo.GetViewEntitiesEvolutionExtendedWithContext(context, "ES", new DateTime(2024, 01, 08));
+
+    // Assert
+    result.Should().NotBeNull();
+    result.Should().HaveCount(2);
+    result.Should().OnlyContain(x => x.Locale == "ES" && x.LastUpdateOmega >= new DateTime(2024, 01, 08));
+    result.Select(x => x.Action).Should().Contain(new[] { "created", "updated" });
 }
-
-Cambiamos el test para que testee este método:
-
-        internal virtual List<EvolutionExtendedSQL> GetViewEntitiesEvolutionExtendedWithContext(SQLContext _dbContext, string country, DateTime lastUpdate)
-        {
-            List<EvolutionExtendedSQL> results;
-
-            if (country != string.Empty)
-            {
-                results = _dbContext.EntitiesEvolutionExtended.Where(x => x.Locale == country && x.LastUpdateOmega >= lastUpdate).ToList();
-            }
-            else
-            {
-                results = _dbContext.EntitiesEvolutionExtended.Where(x => x.LastUpdateOmega >= lastUpdate).ToList();
-            }
-
-            return results;
-        }
-
-Pero no cambies el nombre. Se seguirá llamando GetEntitiesEvolutionExtended_ShouldReturnAllResults
