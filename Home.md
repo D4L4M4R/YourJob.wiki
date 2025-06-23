@@ -1,20 +1,32 @@
 [Fact]
-public async Task GetMarketplacesList_WithRepositoryThrowing_ShouldLogAndThrow()
+public void UpdateSoldWithError_ShouldCallRepositoryMethod()
 {
     // Arrange
-    var campaign = _fixture.Build<SimplyCampaignSQL>()
-        .With(x => x.Id, 1)
-        .With(x => x.CampaignGroupId, 123)
-        .Create();
+    var campaign = new SimplyCampaignSQL
+    {
+        Id = 123,
+        OmegaId = "OMEGA1",
+        ValidationStatus = "Created",
+        Draft = false,
+        StockQuantity = 5,
+        OwnerCountryCode = "ES",
+        OwnerSubscription = "SUB1",
+        CampaignGroupId = 1,
+        CampaignParentId = 1,
+        CampaignCountryId = "ES",
+        CountryCountryCode = "ES",
+        Sold = false,
+        PlateNumber = "1234GNK",
+        SimplyCampaignGroupCountryDelegations = new List<SimplyCampaignSQL.SimplyCampaignGroupCountryDelegation>()
+    };
 
-    _campaignGroupCountryDelegationRepository
-        .Setup(r => r.GetListByCampaignGroupIdAsync(It.IsAny<int>()))
-        .Throws(new Exception("DB error"));
+    var marketplaceId = "MK1";
 
     // Act
-    Func<Task> act = async () => await _campaignMarketplacesService.GetMarketplacesList(campaign);
+    _campaignMarketplacesService.UpdateSoldWithError(campaign, marketplaceId);
 
     // Assert
-    await act.Should().ThrowAsync<Exception>().WithMessage("*DB error*");
-    _plasmaLogger.Verify(p => p.WriteLog("1", LogCodes.Error, "", It.Is<string>(msg => msg.Contains("Error getting list of marketplaces")), It.IsAny<string>()), Times.Once());
+    _campaignGroupCountryDelegationRepository.Verify(
+        r => r.UpdateSoldWithErrorWithRequest(campaign, marketplaceId),
+        Times.Once);
 }
