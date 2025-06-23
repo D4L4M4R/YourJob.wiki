@@ -1,14 +1,14 @@
 [Fact]
-public void UpdateSoldWithError_WhenRepositoryThrows_ShouldLogAndThrow()
+public void FillFromCampaignGroupMarketplaces_WithValidInput_ShouldReturnMappedModel()
 {
     // Arrange
     var campaign = new SimplyCampaignSQL
     {
-        Id = 123,
-        OmegaId = "OMEGA1",
+        OmegaId = "OMEGA999",
+        Id = 99,
         ValidationStatus = "Created",
         Draft = false,
-        StockQuantity = 5,
+        StockQuantity = 10,
         OwnerCountryCode = "ES",
         OwnerSubscription = "SUB1",
         CampaignGroupId = 1,
@@ -16,22 +16,31 @@ public void UpdateSoldWithError_WhenRepositoryThrows_ShouldLogAndThrow()
         CampaignCountryId = "ES",
         CountryCountryCode = "ES",
         Sold = false,
-        PlateNumber = "1234GNK",
+        PlateNumber = "ZZZ1234",
         SimplyCampaignGroupCountryDelegations = new List<SimplyCampaignSQL.SimplyCampaignGroupCountryDelegation>()
     };
 
-    var marketplaceId = "MK1";
+    var countryDelegation = new CountryDelegationSQL(
+        new OwnerSQL("ES", "es-ES", "ES", "ES", "ES"),
+        new MarketplaceDelegationSQL { MarketplaceId = "MK-123" });
 
-    _campaignGroupCountryDelegationRepository
-        .Setup(x => x.UpdateSoldWithErrorWithRequest(campaign, marketplaceId))
-        .Throws(new Exception("Error interno"));
+    var campaignGroupDelegation = new CampaignGroupCountryDelegationSQL(
+        countryDelegation,
+        null,
+        "Published"
+    );
+
+    campaignGroupDelegation.SetExternalId("EXT-1");
+    campaignGroupDelegation.SetCustomizationPath("custom/path");
 
     // Act
-    Action act = () => _campaignMarketplacesService.UpdateSoldWithError(campaign, marketplaceId);
+    var result = _campaignMarketplacesService.FillFromCampaignGroupMarketplaces(campaign, campaignGroupDelegation, "MK-123");
 
     // Assert
-    act.Should().Throw<Exception>().WithMessage("*Error interno*");
-    _plasmaLogger.Verify(x => x.WriteLog("123", LogCodes.Error, "", 
-        It.Is<string>(msg => msg.Contains("Error updating SoldWithError")), 
-        It.IsAny<string>()), Times.Once());
+    result.Should().NotBeNull();
+    result.CampaignId.Should().Be("OMEGA999");
+    result.MarketplaceId.Should().Be("MK-123");
+    result.Status.Should().Be("Published");
+    result.ExternalId.Should().Be("EXT-1");
+    result.CustomizationPath.Should().Be("custom/path");
 }
