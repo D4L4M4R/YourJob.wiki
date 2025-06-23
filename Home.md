@@ -1,86 +1,21 @@
-[Fact]
-public void GetViewAmzMkSettlementsReportWithContext_ShouldReturnFilteredResults()
-{
-    // Arrange
-    var connection = new SqliteConnection("DataSource=:memory:");
-    var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
+Message: 
+System.InvalidOperationException : The LINQ expression 'DbSet<AmzPaySettlemetsReportViewSQL>()
+    .Where(a => a.CountryDelegationId == __countryDelegationId_0 && a.TransactionPostedDate != null && DateTime.Parse(a.TransactionPostedDate) >= __fromDate_1 && DateTime.Parse(a.TransactionPostedDate) <= __toDate_2)' could not be translated. Additional information: Translation of method 'System.DateTime.Parse' failed. If this method can be mapped to your custom function, see https://go.microsoft.com/fwlink/?linkid=2132413 for more information.
+Translation of method 'System.DateTime.Parse' failed. If this method can be mapped to your custom function, see https://go.microsoft.com/fwlink/?linkid=2132413 for more information. Either rewrite the query in a form that can be translated, or switch to client evaluation explicitly by inserting a call to 'AsEnumerable', 'AsAsyncEnumerable', 'ToList', or 'ToListAsync'. See https://go.microsoft.com/fwlink/?linkid=2101038 for more information.
 
-    var fromDate = new DateTime(2024, 01, 01);
-    var toDate = new DateTime(2024, 01, 20);
-
-    var settlement1 = new AmzMKSettlemetsReportViewSQL
-    {
-        CountryDelegationId = 1,
-        PostedDate = new DateTime(2024, 01, 05)
-    };
-    var settlement2 = new AmzMKSettlemetsReportViewSQL
-    {
-        CountryDelegationId = 1,
-        PostedDate = new DateTime(2024, 01, 15)
-    };
-    var settlement3 = new AmzMKSettlemetsReportViewSQL
-    {
-        CountryDelegationId = 2,
-        PostedDate = new DateTime(2024, 01, 10)
-    };
-
-    using (var context = new TestSQLContext(options))
-    {
-        context.Database.OpenConnection();
-        context.Database.EnsureCreated();
-        context.AmzMKSettlemetsReportView.AddRange(settlement1, settlement2, settlement3);
-        context.SaveChanges();
-
-        // Act
-        var result = _viewsRepository.Object.GetViewAmzMkSettlementsReportWithContext(context, 1, fromDate, toDate);
-
-        // Assert
-        result.Should().HaveCount(2);
-        result.All(x => x.CountryDelegationId == 1).Should().BeTrue();
-        result.All(x => x.PostedDate >= fromDate && x.PostedDate <= toDate).Should().BeTrue();
-    }
-}
-
-
-[Fact]
-public void GetViewAmzPaySettlementsReportWithContext_ShouldReturnFilteredResults()
-{
-    // Arrange
-    var connection = new SqliteConnection("DataSource=:memory:");
-    var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
-
-    var fromDate = new DateTime(2024, 02, 01);
-    var toDate = new DateTime(2024, 02, 20);
-
-    var pay1 = new AmzPaySettlemetsReportViewSQL
-    {
-        CountryDelegationId = 1,
-        TransactionPostedDate = "2024-02-05"
-    };
-    var pay2 = new AmzPaySettlemetsReportViewSQL
-    {
-        CountryDelegationId = 1,
-        TransactionPostedDate = "2024-02-15"
-    };
-    var pay3 = new AmzPaySettlemetsReportViewSQL
-    {
-        CountryDelegationId = 2,
-        TransactionPostedDate = "2024-02-10"
-    };
-
-    using (var context = new TestSQLContext(options))
-    {
-        context.Database.OpenConnection();
-        context.Database.EnsureCreated();
-        context.AmzPaySettlemetsReportView.AddRange(pay1, pay2, pay3);
-        context.SaveChanges();
-
-        // Act
-        var result = _viewsRepository.Object.GetViewAmzPaySettlementsReportWithContext(context, 1, fromDate, toDate);
-
-        // Assert
-        result.Should().HaveCount(2);
-        result.All(x => x.CountryDelegationId == 1).Should().BeTrue();
-        result.Select(x => DateTime.Parse(x.TransactionPostedDate)).All(d => d >= fromDate && d <= toDate).Should().BeTrue();
-    }
-}
+  Stack Trace: 
+QueryableMethodTranslatingExpressionVisitor.Translate(Expression expression)
+RelationalQueryableMethodTranslatingExpressionVisitor.Translate(Expression expression)
+QueryCompilationContext.CreateQueryExecutor[TResult](Expression query)
+Database.CompileQuery[TResult](Expression query, Boolean async)
+QueryCompiler.CompileQueryCore[TResult](IDatabase database, Expression query, IModel model, Boolean async)
+<>c__DisplayClass12_0`1.<ExecuteAsync>b__0()
+CompiledQueryCache.GetOrAddQuery[TResult](Object cacheKey, Func`1 compiler)
+QueryCompiler.ExecuteAsync[TResult](Expression query, CancellationToken cancellationToken)
+EntityQueryProvider.ExecuteAsync[TResult](Expression expression, CancellationToken cancellationToken)
+EntityQueryable`1.GetAsyncEnumerator(CancellationToken cancellationToken)
+ConfiguredCancelableAsyncEnumerable`1.GetAsyncEnumerator()
+EntityFrameworkQueryableExtensions.ToListAsync[TSource](IQueryable`1 source, CancellationToken cancellationToken)
+ViewsRepository.GetViewAmzPaySettlementsReportWithContext(SQLContext _dbContext, Int32 countryDelegationId, DateTime fromDate, DateTime toDate) line 177
+ViewsRepositoryTest_L1.GetViewAmzPaySettlementsReportWithContext_ShouldReturnFilteredResults() line 265
+--- End of stack trace from previous location ---
