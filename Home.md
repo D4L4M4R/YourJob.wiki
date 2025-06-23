@@ -1,10 +1,21 @@
-var rawData = await _dbContext.AmzPaySettlemetsReportView
-    .Where(a => a.CountryDelegationId == countryDelegationId && a.TransactionPostedDate != null)
-    .ToListAsync();
+        internal virtual async Task<List<AmzPaySettlementsReportViewModel>> GetViewAmzPaySettlementsReportWithContext(SQLContext _dbContext, int countryDelegationId, DateTime fromDate, DateTime toDate)
+        {
+            List<AmzPaySettlementsReportViewModel> results;
 
-return rawData
-    .Where(a =>
-        DateTime.TryParse(a.TransactionPostedDate, out var postedDate) &&
-        postedDate >= fromDate && postedDate <= toDate
-    )
-    .ToList();
+            results = await _dbContext.AmzPaySettlemetsReportView
+                .Where(x => x.CountryDelegationId == countryDelegationId
+                && x.TransactionPostedDate != null
+                && DateTime.Parse(x.TransactionPostedDate) >= fromDate
+                && DateTime.Parse(x.TransactionPostedDate) <= toDate).
+                Select(x => new AmzPaySettlementsReportViewModel()
+                {
+                    CountryDelegationId = x.CountryDelegationId,
+                    SettlementId = x.SettlementId,
+                    SettlementStartDate = x.SettlementStartDate,
+                    SettlementEndDate = x.SettlementEndDate,
+                    TransactionType = x.TransactionType
+                })
+                .ToListAsync();
+
+            return results;
+        }
