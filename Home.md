@@ -1,5 +1,5 @@
 [Fact]
-public void UpdateSoldWithError_ShouldCallRepositoryMethod()
+public void UpdateSoldWithError_WhenRepositoryThrows_ShouldLogAndThrow()
 {
     // Arrange
     var campaign = new SimplyCampaignSQL
@@ -22,11 +22,16 @@ public void UpdateSoldWithError_ShouldCallRepositoryMethod()
 
     var marketplaceId = "MK1";
 
+    _campaignGroupCountryDelegationRepository
+        .Setup(x => x.UpdateSoldWithErrorWithRequest(campaign, marketplaceId))
+        .Throws(new Exception("Error interno"));
+
     // Act
-    _campaignMarketplacesService.UpdateSoldWithError(campaign, marketplaceId);
+    Action act = () => _campaignMarketplacesService.UpdateSoldWithError(campaign, marketplaceId);
 
     // Assert
-    _campaignGroupCountryDelegationRepository.Verify(
-        r => r.UpdateSoldWithErrorWithRequest(campaign, marketplaceId),
-        Times.Once);
+    act.Should().Throw<Exception>().WithMessage("*Error interno*");
+    _plasmaLogger.Verify(x => x.WriteLog("123", LogCodes.Error, "", 
+        It.Is<string>(msg => msg.Contains("Error updating SoldWithError")), 
+        It.IsAny<string>()), Times.Once());
 }
