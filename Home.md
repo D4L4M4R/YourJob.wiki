@@ -1,11 +1,11 @@
 [Fact]
-public void FillFromCampaignGroupMarketplaces_WithValidInput_ShouldReturnMappedModel()
+public void FillFromCampaignGroupMarketplaces_WithNullDelegation_ShouldReturnNull()
 {
     // Arrange
     var campaign = new SimplyCampaignSQL
     {
-        OmegaId = "OMEGA999",
-        Id = 99,
+        OmegaId = "OMEGA1",
+        Id = 1,
         ValidationStatus = "Created",
         Draft = false,
         StockQuantity = 10,
@@ -16,31 +16,13 @@ public void FillFromCampaignGroupMarketplaces_WithValidInput_ShouldReturnMappedM
         CampaignCountryId = "ES",
         CountryCountryCode = "ES",
         Sold = false,
-        PlateNumber = "ZZZ1234",
+        PlateNumber = "1234GNK",
         SimplyCampaignGroupCountryDelegations = new List<SimplyCampaignSQL.SimplyCampaignGroupCountryDelegation>()
     };
 
-    var countryDelegation = new CountryDelegationSQL(
-        new OwnerSQL("ES", "es-ES", "ES", "ES", "ES"),
-        new MarketplaceDelegationSQL { MarketplaceId = "MK-123" });
-
-    var campaignGroupDelegation = new CampaignGroupCountryDelegationSQL(
-        countryDelegation,
-        null,
-        "Published"
-    );
-
-    campaignGroupDelegation.SetExternalId("EXT-1");
-    campaignGroupDelegation.SetCustomizationPath("custom/path");
-
     // Act
-    var result = _campaignMarketplacesService.FillFromCampaignGroupMarketplaces(campaign, campaignGroupDelegation, "MK-123");
+    var result = _campaignMarketplacesService.FillFromCampaignGroupMarketplaces(campaign, null, "MKX");
 
     // Assert
-    result.Should().NotBeNull();
-    result.CampaignId.Should().Be("OMEGA999");
-    result.MarketplaceId.Should().Be("MK-123");
-    result.Status.Should().Be("Published");
-    result.ExternalId.Should().Be("EXT-1");
-    result.CustomizationPath.Should().Be("custom/path");
+    result.Should().BeNull();
 }
