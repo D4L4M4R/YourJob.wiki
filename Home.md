@@ -1,5 +1,5 @@
 [Fact]
-public async Task GetBySubmissionId_ShouldReturnExpected()
+public async Task ProcessSubmission_ShouldReturnExpected()
 {
     var connection = new SqliteConnection("DataSource=:memory:");
     var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
@@ -10,7 +10,8 @@ public async Task GetBySubmissionId_ShouldReturnExpected()
         context.Database.EnsureCreated();
 
         // Arrange
-        var submissionId = "SUB-12345";
+        var submissionId = "SUB-999";
+        var newStatus = CampaignOfferStatus.Published.ToString();
 
         var owner = new OwnerSQL { Id = 1, CountryCode = "ES", Subscription = "SUB1", Name = "Spain" };
         var delegation = new CountryDelegationSQL(owner, new MarketplaceDelegationSQL("AMZ", "url", "AMZ", "-"));
@@ -20,7 +21,7 @@ public async Task GetBySubmissionId_ShouldReturnExpected()
         var group = new CampaignGroupSQL
         {
             Id = 1,
-            SKU = "SKU-SUB",
+            SKU = "SKU-PROC",
             Car = new CarSQL("modelo", "marca", "tipo", "desc", new CampaignParentSQL()),
             _campaignGroupCountryDelegation = new List<CampaignGroupCountryDelegationSQL>
             {
@@ -32,41 +33,29 @@ public async Task GetBySubmissionId_ShouldReturnExpected()
         var campaign = new CampaignSQL
         {
             Id = 1,
-            OmegaId = "OMEGA-SUB",
+            OmegaId = "OMEGA-PROC",
             CampaignGroup = group
         };
         context.Campaigns.Add(campaign);
 
-        var offer1 = new CampaignOfferSQL
-        {
-            Id = 1,
-            SubmissionId = submissionId,
-            Campaign = campaign
-        };
-        var offer2 = new CampaignOfferSQL
-        {
-            Id = 2,
-            SubmissionId = submissionId,
-            Campaign = campaign
-        };
-        var offerOther = new CampaignOfferSQL
-        {
-            Id = 3,
-            SubmissionId = "OTHER-SUBMISSION",
-            Campaign = campaign
-        };
+        var offer1 = new CampaignOfferSQL { Id = 1, SubmissionId = submissionId, Campaign = campaign };
+        var offer2 = new CampaignOfferSQL { Id = 2, SubmissionId = submissionId, Campaign = campaign };
+        var otherOffer = new CampaignOfferSQL { Id = 3, SubmissionId = "OTHER-ID", Campaign = campaign };
 
-        context.CampaignOffer.AddRange(offer1, offer2, offerOther);
+        context.CampaignOffer.AddRange(offer1, offer2, otherOffer);
         context.SaveChanges();
 
         var repo = new CampaignOfferRepository(TestHelper.GetIConfigurationRoot());
 
         // Act
-        var result = await repo.GetBySubmissionIdWithContext(context, submissionId);
+        await repo.ProcessSubmissionWithContext(context, submissionId, newStatus);
 
         // Assert
-        result.Should().NotBeNull();
-        result.Should().HaveCount(2);
-        result.Should().OnlyContain(x => x.SubmissionId == submissionId);
+        var updatedOffers = context.CampaignOffer.Where(o => o.SubmissionId == submissionId).ToList();
+        updatedOffers.Should().HaveCount(2);
+        updatedOffers.All(o => o.Status == newStatus).Should().BeTrue();
+
+        var untouchedOffer = context.CampaignOffer.First(o => o.Id == 3);
+        untouchedOffer.Status.Should().NotBe(newStatus);
     }
 }
