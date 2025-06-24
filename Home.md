@@ -1,5 +1,5 @@
 [Fact]
-public async Task GetCampaignOfferByIds_ShouldReturnExpected()
+public async Task GetCampaignOffersByCampaignId_ShouldReturnExpected()
 {
     var connection = new SqliteConnection("DataSource=:memory:");
     var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
@@ -18,7 +18,7 @@ public async Task GetCampaignOfferByIds_ShouldReturnExpected()
         var group = new CampaignGroupSQL
         {
             Id = 1,
-            SKU = "SKU001",
+            SKU = "SKU-001",
             Car = new CarSQL("modelo", "marca", "tipo", "desc", new CampaignParentSQL()),
             _campaignGroupCountryDelegation = new List<CampaignGroupCountryDelegationSQL>
             {
@@ -29,37 +29,28 @@ public async Task GetCampaignOfferByIds_ShouldReturnExpected()
 
         var campaign = new CampaignSQL
         {
-            Id = 1,
-            OmegaId = "OMEGA-123",
+            Id = 200,
+            OmegaId = "OMEGA-C",
             CampaignGroup = group
         };
         context.Campaigns.Add(campaign);
 
-        var offer1 = new CampaignOfferSQL
-        {
-            Id = 101,
-            QuoteId = "Q101",
-            Campaign = campaign
-        };
-        var offer2 = new CampaignOfferSQL
-        {
-            Id = 102,
-            QuoteId = "Q102",
-            Campaign = campaign
-        };
+        var offer1 = new CampaignOfferSQL { Id = 1, QuoteId = "Q1", Campaign = campaign };
+        var offer2 = new CampaignOfferSQL { Id = 2, QuoteId = "Q2", Campaign = campaign };
+        var offer3 = new CampaignOfferSQL { Id = 3, QuoteId = "Q3", Campaign = new CampaignSQL { Id = 201, OmegaId = "OTHER", CampaignGroup = group } };
 
-        context.CampaignOffer.AddRange(offer1, offer2);
+        context.CampaignOffer.AddRange(offer1, offer2, offer3);
         context.SaveChanges();
 
         var repo = new CampaignOfferRepository(TestHelper.GetIConfigurationRoot());
 
         // Act
-        var result = await repo.GetCampaignOfferByIdsWithContext(context, new List<int> { 101, 102 });
+        var result = await repo.GetCampaignOffersByCampaignIdWithContext(context, 200);
 
         // Assert
         result.Should().NotBeNull();
         result.Should().HaveCount(2);
-        result.Should().ContainSingle(x => x.Id == 101 && x.QuoteId == "Q101");
-        result.Should().ContainSingle(x => x.Id == 102 && x.QuoteId == "Q102");
+        result.Should().OnlyContain(o => o.Campaign.Id == 200);
+        result.Select(x => x.QuoteId).Should().Contain(new[] { "Q1", "Q2" });
     }
 }
