@@ -1,5 +1,5 @@
 [Fact]
-public async Task GetCampaignOffersByCampaignId_ShouldReturnExpected()
+public async Task CancelWithEvolutionAsync_ShouldReturnExpected()
 {
     var connection = new SqliteConnection("DataSource=:memory:");
     var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
@@ -18,7 +18,7 @@ public async Task GetCampaignOffersByCampaignId_ShouldReturnExpected()
         var group = new CampaignGroupSQL
         {
             Id = 1,
-            SKU = "SKU-001",
+            SKU = "SKU-CANCEL",
             Car = new CarSQL("modelo", "marca", "tipo", "desc", new CampaignParentSQL()),
             _campaignGroupCountryDelegation = new List<CampaignGroupCountryDelegationSQL>
             {
@@ -29,28 +29,29 @@ public async Task GetCampaignOffersByCampaignId_ShouldReturnExpected()
 
         var campaign = new CampaignSQL
         {
-            Id = 200,
-            OmegaId = "OMEGA-C",
+            Id = 1,
+            OmegaId = "OMEGA-CANCEL",
             CampaignGroup = group
         };
         context.Campaigns.Add(campaign);
 
-        var offer1 = new CampaignOfferSQL { Id = 1, QuoteId = "Q1", Campaign = campaign };
-        var offer2 = new CampaignOfferSQL { Id = 2, QuoteId = "Q2", Campaign = campaign };
-        var offer3 = new CampaignOfferSQL { Id = 3, QuoteId = "Q3", Campaign = new CampaignSQL { Id = 201, OmegaId = "OTHER", CampaignGroup = group } };
-
-        context.CampaignOffer.AddRange(offer1, offer2, offer3);
+        var offer = new CampaignOfferSQL
+        {
+            Id = 500,
+            QuoteId = "CANCEL-ME",
+            Campaign = campaign
+        };
+        context.CampaignOffer.Add(offer);
         context.SaveChanges();
 
         var repo = new CampaignOfferRepository(TestHelper.GetIConfigurationRoot());
 
         // Act
-        var result = await repo.GetCampaignOffersByCampaignIdWithContext(context, 200);
+        await repo.CancelWithEvolutionAsyncWithContext(context, offer.Id);
 
         // Assert
-        result.Should().NotBeNull();
-        result.Should().HaveCount(2);
-        result.Should().OnlyContain(o => o.Campaign.Id == 200);
-        result.Select(x => x.QuoteId).Should().Contain(new[] { "Q1", "Q2" });
+        var updated = context.CampaignOffer.First(x => x.Id == 500);
+        updated.Should().NotBeNull();
+        updated.Status.Should().Be(CampaignOfferStatus.Cancelled.ToString());
     }
 }
