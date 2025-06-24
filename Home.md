@@ -1,145 +1,108 @@
-using Ald.Omega.Dispatcher.Domain;
-using Ald.Omega.Dispatcher.Domain.Enums;
-using Ald.Omega.Dispatcher.Domain.Interfaces;
-using Microsoft.Extensions.Configuration;
-using System;
-using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
-using System.Linq;
-using static Infrastructure.InfrastructureConstants;
-
-namespace RepositorySQLServer.Repositories
+[Fact]
+public void GetImagesByIds_ShouldReturnMatchingImages()
 {
-    /// <summary>
-    /// Repository to access Images Table
-    /// </summary>
-    public class ImageRepository : EfRepository<ImageSQL>, IImageRepository
+    // Arrange
+    var connection = new SqliteConnection("DataSource=:memory:");
+    var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
+
+    var image1 = new ImageSQL { Id = 1, ImageOmegaId = "IMG001" };
+    var image2 = new ImageSQL { Id = 2, ImageOmegaId = "IMG002" };
+    var image3 = new ImageSQL { Id = 3, ImageOmegaId = "IMG003" };
+
+    using (var context = new TestSQLContext(options))
     {
-        /// <summary>
-        /// Constructor
-        /// </summary>
-        /// <param name="configuration"></param>
-        public ImageRepository(IConfiguration configuration) : base(configuration)
-        {
+        context.Database.OpenConnection();
+        context.Database.EnsureCreated();
+        context.Image.AddRange(image1, image2, image3);
+        context.SaveChanges();
 
-        }
+        // Act
+        var result = _imageRepository.Object.GetImagesByIdsWithContext(context, new List<string> { "IMG001", "IMG003" });
 
-        /// <summary>
-        /// Get images by Id List
-        /// </summary>
-        /// <param name="imageOmegaIds"></param>
-        /// <returns></returns>
-        [ExcludeFromCodeCoverage]
-        public List<ImageSQL> GetImagesByIds(List<string> imageOmegaIds)
-        {
-            using (var _dbContext = new SQLContext(connectionString))
-            {
-                return GetImagesByIdsWithContext(_dbContext, imageOmegaIds);
-            }
-        }
+        // Assert
+        result.Should().HaveCount(2);
+        result.Select(x => x.ImageOmegaId).Should().BeEquivalentTo("IMG001", "IMG003");
+    }
+}
 
-        internal virtual List<ImageSQL> GetImagesByIdsWithContext(SQLContext _dbContext, List<string> imageOmegaIds)
-        {
-            return _dbContext.Image.Where(p => imageOmegaIds.Contains(p.ImageOmegaId)).ToList();
-        }
+[Fact]
+public void GetImageByOmegaId_ShouldReturnCorrectImage()
+{
+    // Arrange
+    var connection = new SqliteConnection("DataSource=:memory:");
+    var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
 
-        /// <summary>
-        /// Get images by Id List
-        /// </summary>
-        /// <param name="OmegaId"></param>
-        /// <returns></returns>
-        [ExcludeFromCodeCoverage]
-        public ImageSQL GetImageByOmegaId(string OmegaId)
-        {
-            using (var _dbContext = new SQLContext(connectionString))
-            {
-                return GetImageByOmegaIdWithContext(_dbContext, OmegaId);
-            }
-        }
+    var image = new ImageSQL { Id = 1, ImageOmegaId = "IMG001" };
 
-        internal virtual ImageSQL GetImageByOmegaIdWithContext(SQLContext _dbContext, string OmegaId)
-        {
-            return _dbContext.Image.Where(p => p.ImageOmegaId == OmegaId).FirstOrDefault();
-        }
+    using (var context = new TestSQLContext(options))
+    {
+        context.Database.OpenConnection();
+        context.Database.EnsureCreated();
+        context.Image.Add(image);
+        context.SaveChanges();
 
-        /// <summary>
-        /// Delete an image
-        /// </summary>
-        /// <param name="imageOmegaId"></param>
-        /// <returns></returns>
-        [ExcludeFromCodeCoverage]
-        public bool DeleteByImageOmegaId(string imageOmegaId)
-        {
-            using (var _dbContext = new SQLContext(connectionString))
-            {
-                return DeleteByImageOmegaIdWithContext(_dbContext, imageOmegaId);
-            }
-        }
+        // Act
+        var result = _imageRepository.Object.GetImageByOmegaIdWithContext(context, "IMG001");
 
-        internal virtual bool DeleteByImageOmegaIdWithContext(SQLContext _dbContext, string imageOmegaId)
-        {
-            ImageSQL image = null;
+        // Assert
+        result.Should().NotBeNull();
+        result.ImageOmegaId.Should().Be("IMG001");
+    }
+}
 
-            using (var transaction = _dbContext.Database.BeginTransaction())
-            {
-                image = _dbContext.Image
-                    .Where(p => p.ImageOmegaId == imageOmegaId).FirstOrDefault();
+[Fact]
+public void DeleteByImageOmegaId_ShouldDeleteImage()
+{
+    // Arrange
+    var connection = new SqliteConnection("DataSource=:memory:");
+    var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
 
-                if (image == null)
-                {
-                    transaction.Rollback();
-                    return false;
-                }
+    var image = new ImageSQL { Id = 1, ImageOmegaId = "IMG001" };
 
-                _dbContext.Image.Remove(image);
+    using (var context = new TestSQLContext(options))
+    {
+        context.Database.OpenConnection();
+        context.Database.EnsureCreated();
+        context.Image.Add(image);
+        context.SaveChanges();
 
-                try
-                {
-                    _dbContext.SaveChanges();
-                    transaction.Commit();
-                }
-                catch
-                {
-                    transaction.Rollback();
-                    return false;
-                }
-            }
+        // Act
+        var result = _imageRepository.Object.DeleteByImageOmegaIdWithContext(context, "IMG001");
 
-            return true;
-        }
+        // Assert
+        result.Should().BeTrue();
+        context.Image.Any(x => x.ImageOmegaId == "IMG001").Should().BeFalse();
+    }
+}
 
-        /// <summary>
-        /// Update Images with evolution
-        /// </summary>
-        /// <param name="entity"></param>
-        /// <param name="source"></param>
-        /// <param name="notes"></param>		
-        [ExcludeFromCodeCoverage]
-        public void UpdateWithEvolution(ImageSQL entity, string source = "OmegaAPI", string notes = "")
-        {
-            using (var _dbContext = new SQLContext(connectionString))
-            {
-                UpdateWithEvolutionWithContext(_dbContext, entity, source, notes);
-            }
-        }
+[Fact]
+public void UpdateWithEvolution_ShouldUpdateUrlAndAddEvolution()
+{
+    // Arrange
+    var connection = new SqliteConnection("DataSource=:memory:");
+    var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
 
-        internal virtual void UpdateWithEvolutionWithContext(SQLContext _dbContext, ImageSQL entity, string source = "OmegaAPI", string notes = "")
-        {
-            //control what i can modify
-            var imageToModify = _dbContext.Image.Single(p => p.Id == entity.Id);
-            imageToModify.SetURL(entity.UrlStorage);
+    var image = new ImageSQL { Id = 1, ImageOmegaId = "IMG001", UrlStorage = "old_url" };
+    var updated = new ImageSQL { Id = 1, UrlStorage = "new_url" };
 
-            EvolutionSQL evolutionObj = new EvolutionSQL(entity.Id,
-                null,
-                EntityTypeEnum.Image,
-                ActionEvolution.Update.Description,
-                DateTime.Now.ToUniversalTime(),
-                source,
-                notes,
-                null,
-                null);
-            _dbContext.EntitiesEvolutions.Add(evolutionObj);
-            _dbContext.SaveChanges();
-        }
+    using (var context = new TestSQLContext(options))
+    {
+        context.Database.OpenConnection();
+        context.Database.EnsureCreated();
+        context.Image.Add(image);
+        context.SaveChanges();
+
+        // Act
+        _imageRepository.Object.UpdateWithEvolutionWithContext(context, updated, "TestSource", "TestNote");
+
+        // Assert
+        var modifiedImage = context.Image.First(x => x.Id == 1);
+        modifiedImage.UrlStorage.Should().Be("new_url");
+
+        var evolution = context.EntitiesEvolutions.FirstOrDefault(x => x.EntityId == 1);
+        evolution.Should().NotBeNull();
+        evolution.Source.Should().Be("TestSource");
+        evolution.Notes.Should().Be("TestNote");
+        evolution.Action.Should().Be("update");
     }
 }
