@@ -1,10 +1,6 @@
 [Fact]
-public async Task GetCampaignOfferByQuoteId_ShouldReturnExpected()
+public async Task GetCampaignOfferByIds_ShouldReturnExpected()
 {
-    // Arrange
-    var quoteId = "QUOTE-TEST";
-    var campaignOmegaId = "OMEGA-001";
-
     var connection = new SqliteConnection("DataSource=:memory:");
     var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
 
@@ -13,10 +9,9 @@ public async Task GetCampaignOfferByQuoteId_ShouldReturnExpected()
         context.Database.OpenConnection();
         context.Database.EnsureCreated();
 
-        // Creamos manualmente las entidades
+        // Arrange
         var owner = new OwnerSQL { Id = 1, CountryCode = "ES", Subscription = "SUB1", Name = "Spain" };
-        var marketplace = new MarketplaceDelegationSQL("AMZ", "url", "AMZ", "-");
-        var delegation = new CountryDelegationSQL(owner, marketplace);
+        var delegation = new CountryDelegationSQL(owner, new MarketplaceDelegationSQL("AMZ", "url", "AMZ", "-"));
         context.Owners.Add(owner);
         context.CountryDelegations.Add(delegation);
 
@@ -24,7 +19,7 @@ public async Task GetCampaignOfferByQuoteId_ShouldReturnExpected()
         {
             Id = 1,
             SKU = "SKU001",
-            Car = new CarSQL("model", "brand", "type", "desc", new CampaignParentSQL()),
+            Car = new CarSQL("modelo", "marca", "tipo", "desc", new CampaignParentSQL()),
             _campaignGroupCountryDelegation = new List<CampaignGroupCountryDelegationSQL>
             {
                 new CampaignGroupCountryDelegationSQL(delegation, null, null)
@@ -35,30 +30,36 @@ public async Task GetCampaignOfferByQuoteId_ShouldReturnExpected()
         var campaign = new CampaignSQL
         {
             Id = 1,
-            OmegaId = campaignOmegaId,
+            OmegaId = "OMEGA-123",
             CampaignGroup = group
         };
         context.Campaigns.Add(campaign);
 
-        var offer = new CampaignOfferSQL
+        var offer1 = new CampaignOfferSQL
         {
-            Id = 1,
-            QuoteId = quoteId,
+            Id = 101,
+            QuoteId = "Q101",
             Campaign = campaign
         };
-        context.CampaignOffer.Add(offer);
+        var offer2 = new CampaignOfferSQL
+        {
+            Id = 102,
+            QuoteId = "Q102",
+            Campaign = campaign
+        };
 
-        // Esto sí garantiza que todas las tablas necesarias se han creado
+        context.CampaignOffer.AddRange(offer1, offer2);
         context.SaveChanges();
 
         var repo = new CampaignOfferRepository(TestHelper.GetIConfigurationRoot());
 
         // Act
-        var result = await repo.GetCampaignOfferByQuoteIdWithContext(context, quoteId, campaignOmegaId);
+        var result = await repo.GetCampaignOfferByIdsWithContext(context, new List<int> { 101, 102 });
 
         // Assert
         result.Should().NotBeNull();
-        result.QuoteId.Should().Be(quoteId);
-        result.Campaign.OmegaId.Should().Be(campaignOmegaId);
+        result.Should().HaveCount(2);
+        result.Should().ContainSingle(x => x.Id == 101 && x.QuoteId == "Q101");
+        result.Should().ContainSingle(x => x.Id == 102 && x.QuoteId == "Q102");
     }
 }
