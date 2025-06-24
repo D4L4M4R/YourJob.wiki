@@ -1,5 +1,5 @@
 [Fact]
-public async Task CancelWithEvolutionAsync_ShouldReturnExpected()
+public async Task GetCampaignOfferById_ShouldReturnExpected()
 {
     var connection = new SqliteConnection("DataSource=:memory:");
     var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
@@ -18,7 +18,7 @@ public async Task CancelWithEvolutionAsync_ShouldReturnExpected()
         var group = new CampaignGroupSQL
         {
             Id = 1,
-            SKU = "SKU-CANCEL",
+            SKU = "SKU-GETID",
             Car = new CarSQL("modelo", "marca", "tipo", "desc", new CampaignParentSQL()),
             _campaignGroupCountryDelegation = new List<CampaignGroupCountryDelegationSQL>
             {
@@ -30,28 +30,30 @@ public async Task CancelWithEvolutionAsync_ShouldReturnExpected()
         var campaign = new CampaignSQL
         {
             Id = 1,
-            OmegaId = "OMEGA-CANCEL",
+            OmegaId = "OMEGA-ID",
             CampaignGroup = group
         };
         context.Campaigns.Add(campaign);
 
         var offer = new CampaignOfferSQL
         {
-            Id = 500,
-            QuoteId = "CANCEL-ME",
+            Id = 123,
+            QuoteId = "GETBYID-QUOTE",
             Campaign = campaign
         };
+
         context.CampaignOffer.Add(offer);
         context.SaveChanges();
 
         var repo = new CampaignOfferRepository(TestHelper.GetIConfigurationRoot());
 
         // Act
-        await repo.CancelWithEvolutionAsyncWithContext(context, offer.Id);
+        var result = await repo.GetCampaignOfferByIdWithContext(context, 123);
 
         // Assert
-        var updated = context.CampaignOffer.First(x => x.Id == 500);
-        updated.Should().NotBeNull();
-        updated.Status.Should().Be(CampaignOfferStatus.Cancelled.ToString());
+        result.Should().NotBeNull();
+        result.Id.Should().Be(123);
+        result.QuoteId.Should().Be("GETBYID-QUOTE");
+        result.Campaign.OmegaId.Should().Be("OMEGA-ID");
     }
 }
