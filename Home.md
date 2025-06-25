@@ -1,5 +1,5 @@
 [Fact]
-public async Task GetByLaunchDate_ShouldReturnExpected()
+public async Task GetNoCancelledOffersByCampaignGroupId_ShouldReturnExpected()
 {
     var connection = new SqliteConnection("DataSource=:memory:");
     var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
@@ -10,48 +10,37 @@ public async Task GetByLaunchDate_ShouldReturnExpected()
         context.Database.EnsureCreated();
 
         // Arrange
-        var targetDate = new DateTime(2025, 6, 24);
+        var groupId = 999;
 
         var owner = new OwnerSQL { Id = 1, CountryCode = "ES", Subscription = "SUB1", Name = "Spain" };
-        var delegation = new CountryDelegationSQL(owner, new MarketplaceDelegationSQL("AMZ", "url", "AMZ", "-"));
-        context.Owners.Add(owner);
-        context.CountryDelegations.Add(delegation);
-
         var group = new CampaignGroupSQL
         {
-            Id = 1,
-            SKU = "SKU-LAUNCH",
+            Id = groupId,
             Car = new CarSQL("modelo", "marca", "tipo", "desc", new CampaignParentSQL()),
-            _campaignGroupCountryDelegation = new List<CampaignGroupCountryDelegationSQL>
-            {
-                new CampaignGroupCountryDelegationSQL(delegation, null, null)
-            }
+            _campaignGroupCountryDelegation = new List<CampaignGroupCountryDelegationSQL>()
         };
+        context.Owners.Add(owner);
         context.CampaignGroup.Add(group);
 
-        var campaign = new CampaignSQL
-        {
-            Id = 1,
-            OmegaId = "OMEGA-LAUNCH",
-            CampaignGroup = group
-        };
-        context.Campaigns.Add(campaign);
+        var campaign1 = new CampaignSQL { Id = 1, OmegaId = "OMEGA1", CampaignGroup = group };
+        var campaign2 = new CampaignSQL { Id = 2, OmegaId = "OMEGA2", CampaignGroup = group };
+        context.Campaigns.AddRange(campaign1, campaign2);
 
-        var offer1 = new CampaignOfferSQL { Id = 1, LaunchDate = targetDate, Campaign = campaign };
-        var offer2 = new CampaignOfferSQL { Id = 2, LaunchDate = targetDate, Campaign = campaign };
-        var offerOther = new CampaignOfferSQL { Id = 3, LaunchDate = new DateTime(2024, 1, 1), Campaign = campaign };
+        var offerActive = new CampaignOfferSQL { Id = 1, Campaign = campaign1, Status = CampaignOfferStatus.Created.ToString() };
+        var offerPublished = new CampaignOfferSQL { Id = 2, Campaign = campaign2, Status = CampaignOfferStatus.Published.ToString() };
+        var offerCancelled = new CampaignOfferSQL { Id = 3, Campaign = campaign1, Status = CampaignOfferStatus.Cancelled.ToString() };
 
-        context.CampaignOffer.AddRange(offer1, offer2, offerOther);
+        context.CampaignOffer.AddRange(offerActive, offerPublished, offerCancelled);
         context.SaveChanges();
 
         var repo = new CampaignOfferRepository(TestHelper.GetIConfigurationRoot());
 
         // Act
-        var result = await repo.GetByLaunchDateWithContext(context, targetDate);
+        var result = await repo.GetNoCancelledOffersByCampaignGroupIdWithContext(context, groupId);
 
         // Assert
         result.Should().NotBeNull();
         result.Should().HaveCount(2);
-        result.All(o => o.LaunchDate == targetDate).Should().BeTrue();
+        result.All(o => o.Status != CampaignOfferStatus.Cancelled.ToString()).Should().BeTrue();
     }
 }
