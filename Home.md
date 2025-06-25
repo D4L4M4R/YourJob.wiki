@@ -1,82 +1,35 @@
-Tengo estos tipos:
-
-export class PricingDetail {
-  annualMileageUnit: string | undefined
-  yearKms: number | undefined
-  termInMonths: number | undefined
-  monthFee: number | undefined
-  monthFeeExcludingTaxes: any | undefined
-  debitInterest: string | undefined
-  effectiveInterest: string | undefined
-  totalAmountToBePaid: string | undefined
-  excessMileageRate: string | undefined
-  underMileageRate: string | undefined
-  serviceRates: any[] | undefined
-  pricingId: string | undefined
-  downPayment: number | undefined
-}
-export class LoanDetail {
-  debitInterest: string | undefined
-  effectiveInterest: string | undefined
-  monthFee: number | undefined
-  monthFeeExcludingTaxes: any | undefined
-  termInMonths: number | undefined
-  totalAmountToBePaid: string | undefined
-  downPayment: number | undefined
-  pricingId: string | undefined
-}
-
-export class SalePriceDetail {
-  pricingId: string | undefined
-  price: number | undefined
-  priceExcludingTaxes: any | undefined
-  type: string | undefined
-}
-
-Y tengo un componente que recibe este valor por parámetro:
-
-@Input() pricings: PricingDetail[] = [];
-
-Pero ahora va a poder recibir tanto un PricingDetail[] como un SalePriceDetail[]
-
-Habría forma de hacer esto:
-
-export class PricingDetailBase {
-  pricingId: string | undefined
-}
-
-export class PricingDetail extends PricingDetailBase {
-  annualMileageUnit: string | undefined
-  yearKms: number | undefined
-  termInMonths: number | undefined
-  monthFee: number | undefined
-  monthFeeExcludingTaxes: any | undefined
-  debitInterest: string | undefined
-  effectiveInterest: string | undefined
-  totalAmountToBePaid: string | undefined
-  excessMileageRate: string | undefined
-  underMileageRate: string | undefined
-  serviceRates: any[] | undefined
-  downPayment: number | undefined
-}
-export class LoanDetail extends PricingDetailBase {
-  debitInterest: string | undefined
-  effectiveInterest: string | undefined
-  monthFee: number | undefined
-  monthFeeExcludingTaxes: any | undefined
-  termInMonths: number | undefined
-  totalAmountToBePaid: string | undefined
-  downPayment: number | undefined
-}
-
-export class SalePriceDetail extends PricingDetailBase {
-  price: number | undefined
-  priceExcludingTaxes: any | undefined
-  type: string | undefined
-}
-
-cambiar el tipo por esto:
+En un componente tengo esto:
 
 @Input() pricings: PricingDetailBase[] = [];
+  @Input() pricingType!: PricingType;
 
-Y luego comprobar si lo que me está llegando es de tipo SalePriceDetail[] o PricingDetail[] ?
+y en el html esto:
+
+<div class="row">
+    <ng-container *ngIf="pricings && pricings.length>0">
+        <ng-container *ngFor='let pricing of pricingsCasted, let i=index'>
+            <div pricing-list-item
+                 [pricing]="pricing"
+                 [mileageUnits]="mileageUnits"
+                 [currency]="currency"
+                 [index] = "i"
+                 [editing]="i === current_index"
+                 [pricingType]="pricingType"
+                 (onEditItem)="editItem(i)"
+                 (onDeleteItem)="deleteItem(i)"
+                 [disabled]="disabled"
+                 [ngClass]="!disabled?'col-md-12 col-lg-6':'col-4'"></div>
+        </ng-container>
+    </ng-container>
+    <ng-container *ngIf="!pricings || pricings.length==0">
+        <div style="height:350px;"
+             class="d-flex justify-content-center align-items-center">
+            <h3 class="text-center text-danger fw-bold">
+                <i class="bi bi-exclamation-triangle"></i>
+                <div>No {{pricingTypeEnum[pricingType]}} pricings found.</div>
+            </h3>
+        </div>
+    </ng-container>
+</div>
+
+Cómo lo adapto?
