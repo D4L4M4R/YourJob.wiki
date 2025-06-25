@@ -1,5 +1,5 @@
 [Fact]
-public async Task ProcessSubmission_ShouldReturnExpected()
+public async Task GetByLaunchDate_ShouldReturnExpected()
 {
     var connection = new SqliteConnection("DataSource=:memory:");
     var options = new DbContextOptionsBuilder<SQLContext>().UseSqlite(connection).Options;
@@ -10,8 +10,7 @@ public async Task ProcessSubmission_ShouldReturnExpected()
         context.Database.EnsureCreated();
 
         // Arrange
-        var submissionId = "SUB-999";
-        var newStatus = CampaignOfferStatus.Published.ToString();
+        var targetDate = new DateTime(2025, 6, 24);
 
         var owner = new OwnerSQL { Id = 1, CountryCode = "ES", Subscription = "SUB1", Name = "Spain" };
         var delegation = new CountryDelegationSQL(owner, new MarketplaceDelegationSQL("AMZ", "url", "AMZ", "-"));
@@ -21,7 +20,7 @@ public async Task ProcessSubmission_ShouldReturnExpected()
         var group = new CampaignGroupSQL
         {
             Id = 1,
-            SKU = "SKU-PROC",
+            SKU = "SKU-LAUNCH",
             Car = new CarSQL("modelo", "marca", "tipo", "desc", new CampaignParentSQL()),
             _campaignGroupCountryDelegation = new List<CampaignGroupCountryDelegationSQL>
             {
@@ -33,29 +32,26 @@ public async Task ProcessSubmission_ShouldReturnExpected()
         var campaign = new CampaignSQL
         {
             Id = 1,
-            OmegaId = "OMEGA-PROC",
+            OmegaId = "OMEGA-LAUNCH",
             CampaignGroup = group
         };
         context.Campaigns.Add(campaign);
 
-        var offer1 = new CampaignOfferSQL { Id = 1, SubmissionId = submissionId, Campaign = campaign };
-        var offer2 = new CampaignOfferSQL { Id = 2, SubmissionId = submissionId, Campaign = campaign };
-        var otherOffer = new CampaignOfferSQL { Id = 3, SubmissionId = "OTHER-ID", Campaign = campaign };
+        var offer1 = new CampaignOfferSQL { Id = 1, LaunchDate = targetDate, Campaign = campaign };
+        var offer2 = new CampaignOfferSQL { Id = 2, LaunchDate = targetDate, Campaign = campaign };
+        var offerOther = new CampaignOfferSQL { Id = 3, LaunchDate = new DateTime(2024, 1, 1), Campaign = campaign };
 
-        context.CampaignOffer.AddRange(offer1, offer2, otherOffer);
+        context.CampaignOffer.AddRange(offer1, offer2, offerOther);
         context.SaveChanges();
 
         var repo = new CampaignOfferRepository(TestHelper.GetIConfigurationRoot());
 
         // Act
-        await repo.ProcessSubmissionWithContext(context, submissionId, newStatus);
+        var result = await repo.GetByLaunchDateWithContext(context, targetDate);
 
         // Assert
-        var updatedOffers = context.CampaignOffer.Where(o => o.SubmissionId == submissionId).ToList();
-        updatedOffers.Should().HaveCount(2);
-        updatedOffers.All(o => o.Status == newStatus).Should().BeTrue();
-
-        var untouchedOffer = context.CampaignOffer.First(o => o.Id == 3);
-        untouchedOffer.Status.Should().NotBe(newStatus);
+        result.Should().NotBeNull();
+        result.Should().HaveCount(2);
+        result.All(o => o.LaunchDate == targetDate).Should().BeTrue();
     }
 }
