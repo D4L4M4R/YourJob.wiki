@@ -1,58 +1,39 @@
-Tu solución tampoco valía. Así ya funcionan los 3:
+Con Angular estoy llamando a la api así:
 
-checkDuplicateSalePricing(): boolean {
-    const price = Number(this.form.get('price')?.value ?? 0);
+  storeSalePricing(salePrices: SalePriceDetail[] | undefined, campaignId: string, countrySource: string, hasChanged: boolean, headers: HttpHeaders): Observable<any> {
 
-    const salePricesArray = this.form?.parent?.get('sale') as FormArray;
-    if (!salePricesArray) return false;
+        console.log('storeSalePricing: ');
+    console.log(salePrices);
 
-    const duplicated = salePricesArray.controls.some((ctrl, index) => {
-      if (index === this.currentIndex) return false;
-      return Number(ctrl.get('price')?.value ?? 0) === price;
-    });
+    const urlSalePrices = `${environment.uriOmega}Campaigns/${this.isDraft?"drafts/":""}cid/${campaignId}/SalePrices?countrySource=${countrySource}`;
 
-    if (duplicated) {
-      this.openConfirmDialog('A sale with the same price already exists.', 'Ok', false);
-    }
+    if (!hasChanged)
+      return of({ status: EnumStatusApiCall.NoCall, message: EnumStatusApiCall.NoCall });
 
-    return duplicated;
+    if (salePrices && salePrices.length > 0)
+      return this.http.put(urlSalePrices, salePrices, { headers: headers, responseType: 'text' as 'json' }).pipe(
+        map(response => this.handleResponse(response)), catchError(this.handleHttpErrorWithNoError));
+    else
+      return this.http.delete(urlSalePrices, { headers: headers, responseType: 'text' as 'json' }).pipe(
+        map(response => this.handleResponse(response)), catchError(this.handleHttpErrorWithNoError));
   }
 
 
-  checkDuplicateSaleType(): boolean {
-    const type = this.form.get('type')?.value;
+El console.log pinta esto:
 
-    const salePricesArray = this.form?.parent?.get('sale') as FormArray;
-    if (!salePricesArray) return false;
-
-    const duplicated = salePricesArray.controls.some((ctrl, index) => {
-      if (index === this.currentIndex) return false;
-      return ctrl.get('type')?.value === type;
-    });
-
-    if (duplicated) {
-      this.openConfirmDialog(`A sale with the same type ${type} already exists.`, 'Ok', false);
+[
+    {
+        "0": {
+            "pricingId": "1111111",
+            "price": 123123,
+            "priceExcludingTaxes": 12300,
+            "type": "B2B"
+        },
+        "1": {
+            "pricingId": "2222222",
+            "price": 456456,
+            "priceExcludingTaxes": 123123,
+            "type": "B2C"
+        }
     }
-
-    return duplicated;
-  }
-
-  checkDuplicateSaleId(): boolean {
-    const pricingId = this.form.get('pricingId')?.value?.trim();
-    if (!pricingId) return false;
-
-    const salePricesArray = this.form?.parent?.get('sale') as FormArray;
-    if (!salePricesArray) return false;
-
-    const duplicated = salePricesArray.controls.some((ctrl, index) => {
-      if (index === this.currentIndex) return false;
-      const otherId = ctrl.get('pricingId')?.value?.trim();
-      return otherId === pricingId;
-    });
-
-    if (duplicated) {
-      this.openConfirmDialog('A sale with the same pricingId already exists.', 'Ok', false);
-    }
-
-    return duplicated;
-  }
+]Pero a la api en .Net le llega una lista con 1 elemento con todas las propiedades a null
