@@ -5,12 +5,13 @@ checkDuplicateSaleId(): boolean {
   const salePricesArray = this.form?.parent?.get('sale') as FormArray;
   if (!salePricesArray) return false;
 
+  // Buscamos el índice real del pricing actual por referencia al control
   const currentIndex = salePricesArray.controls.findIndex(ctrl => ctrl === this.form);
-  if (currentIndex === -1) return false;
 
   const duplicated = salePricesArray.controls.some((ctrl, index) => {
     if (index === currentIndex) return false;
-    return ctrl.get('pricingId')?.value?.trim() === pricingId;
+    const otherId = ctrl.get('pricingId')?.value?.trim();
+    return otherId === pricingId;
   });
 
   if (duplicated) {
