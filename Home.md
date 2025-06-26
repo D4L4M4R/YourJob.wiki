@@ -1,34 +1,14 @@
-checkDuplicateSalePricing(): boolean {
-  const price = Number(this.form.get('price')?.value ?? 0);
-  const pricingId = this.form.get('pricingId')?.value;
+private logFormErrors(form: FormGroup | FormArray, parentKey: string = ''): void {
+  Object.keys(form.controls).forEach(key => {
+    const control = form.get(key);
 
-  const salePricesArray = this.form!.parent?.get('sale') as FormArray;
-  if (!salePricesArray) return false;
+    const fullKey = parentKey ? `${parentKey}.${key}` : key;
 
-  const salePrices = salePricesArray.value as SalePriceDetail[];
-
-  const duplicatedPrice = salePrices.some((pricingDetail: SalePriceDetail) => {
-    const isDifferentItem = pricingDetail.pricingId !== pricingId;
-    return isDifferentItem && Number(pricingDetail.price) === price;
+    if (control instanceof FormGroup || control instanceof FormArray) {
+      this.logFormErrors(control, fullKey);
+    } else if (control && control.invalid) {
+      console.warn(`❌ Campo inválido: "${fullKey}"`);
+      console.table(control.errors);
+    }
   });
-
-  return duplicatedPrice;
-}
-
-
-checkDuplicateSaleType(): boolean {
-  const type = this.form.get('type')?.value;
-  const pricingId = this.form.get('pricingId')?.value;
-
-  const salePricesArray = this.form!.parent?.get('sale') as FormArray;
-  if (!salePricesArray) return false;
-
-  const salePrices = salePricesArray.value as SalePriceDetail[];
-
-  const duplicatedType = salePrices.some((pricingDetail: SalePriceDetail) => {
-    const isDifferentItem = pricingDetail.pricingId !== pricingId;
-    return isDifferentItem && pricingDetail.type === type;
-  });
-
-  return duplicatedType;
 }
