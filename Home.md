@@ -1,40 +1,42 @@
 checkDuplicateSalePricing(): boolean {
-    const price = Number(this.form.get('price')?.value ?? 0);
-    const pricingId = this.form.get('pricingId')?.value;
+  const price = Number(this.form.get('price')?.value ?? 0);
 
-    const salePricesArray = this.form!.parent?.get('sale') as FormArray;
-    if (!salePricesArray) return false;
+  const salePricesArray = this.form?.parent?.get('sale') as FormArray;
+  if (!salePricesArray) return false;
 
-    const salePrices = salePricesArray.value as SalePriceDetail[];
+  const currentIndex = salePricesArray.controls.findIndex(ctrl => ctrl === this.form);
+  if (currentIndex === -1) return false;
 
-    const duplicatedPrice = salePrices.some((pricingDetail: SalePriceDetail) => {
-      const isDifferentItem = pricingDetail.pricingId !== pricingId;
-      return isDifferentItem && Number(pricingDetail.price) === price;
-    });
+  const duplicated = salePricesArray.controls.some((ctrl, index) => {
+    if (index === currentIndex) return false;
+    return Number(ctrl.get('price')?.value ?? 0) === price;
+  });
 
-    if (duplicatedPrice)
-      this.openConfirmDialog('A sale with the same price already exists.', 'Ok', false);
-
-    return duplicatedPrice;
+  if (duplicated) {
+    this.openConfirmDialog('A sale with the same price already exists.', 'Ok', false);
   }
 
+  return duplicated;
+}
 
-  checkDuplicateSaleType(): boolean {
-    const type = this.form.get('type')?.value;
-    const pricingId = this.form.get('pricingId')?.value;
 
-    const salePricesArray = this.form!.parent?.get('sale') as FormArray;
-    if (!salePricesArray) return false;
+checkDuplicateSaleType(): boolean {
+  const type = this.form.get('type')?.value;
 
-    const salePrices = salePricesArray.value as SalePriceDetail[];
+  const salePricesArray = this.form?.parent?.get('sale') as FormArray;
+  if (!salePricesArray) return false;
 
-    const duplicatedType = salePrices.some((pricingDetail: SalePriceDetail) => {
-      const isDifferentItem = pricingDetail.pricingId !== pricingId;
-      return isDifferentItem && pricingDetail.type === type;
-    });
+  const currentIndex = salePricesArray.controls.findIndex(ctrl => ctrl === this.form);
+  if (currentIndex === -1) return false;
 
-    if (duplicatedType)
-      this.openConfirmDialog(`A sale with the same type ${type} already exists.`, 'Ok', false);
+  const duplicated = salePricesArray.controls.some((ctrl, index) => {
+    if (index === currentIndex) return false;
+    return ctrl.get('type')?.value === type;
+  });
 
-    return duplicatedType;
+  if (duplicated) {
+    this.openConfirmDialog(`A sale with the same type ${type} already exists.`, 'Ok', false);
   }
+
+  return duplicated;
+}
