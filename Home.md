@@ -1,1 +1,15 @@
-"{\"salePrices[0]\":[\"Cannot deserialize the current JSON array (e.g. [1,2,3]) into type 'Omega.Business.Models.Campaign.SalePriceModel' because the type requires a JSON object (e.g. {\\\"name\\\":\\\"value\\\"}) to deserialize correctly.\\nTo fix this error either change the JSON to a JSON object (e.g. {\\\"name\\\":\\\"value\\\"}) or change the deserialized type to an array or a type that implements a collection interface (e.g. ICollection, IList) like List<T> that can be deserialized from a JSON array. JsonArrayAttribute can also be added to the type to force it to deserialize from a JSON array.\\nPath 'salePrices[0]', line 1, position 49.\"]}"
+{
+    "availableFinanceModes": [
+        "sale"
+    ],
+    "salePrices": [
+        [
+            {
+                "pricingId": "77778",
+                "price": 99998,
+                "priceExcludingTaxes": 8887,
+                "type": "b2b"
+            }
+        ]
+    ]
+}
