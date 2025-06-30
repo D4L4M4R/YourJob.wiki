@@ -1,63 +1,67 @@
-Necesito hacer tests para las clases y componentes de Angular que hemos estado usando.
-Vamos a empezar con los más fáciles.
+import { TestBed } from '@angular/core/testing';
+import { CampaignModificationFormStatusService, TabType } from './campaign-modification-form-status.service';
+import { take } from 'rxjs/operators';
 
-Para el servicio campaign-modification-form-status.service.ts que tiene este código:
+describe('CampaignModificationFormStatusService', () => {
+  let service: CampaignModificationFormStatusService;
 
-import { Injectable } from "@angular/core";
-import { OmegaServiceBase } from "src/app/core/omegaServiceBase.service";
-import { Subject } from "rxjs";
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+    service = TestBed.inject(CampaignModificationFormStatusService);
+  });
 
-@Injectable({
-  providedIn: 'root'
-})
+  it('should be created', () => {
+    expect(service).toBeTruthy();
+  });
 
-export class CampaignModificationFormStatusService extends OmegaServiceBase {
+  it('should emit on sendAPI$', (done) => {
+    service.sendAPI$ .pipe(take(1)).subscribe(value => {
+      expect(value).toBe('');
+      done();
+    });
+    service.sendAPI();
+  });
 
-  private sendAPIAction = new Subject();
-  sendAPI$ = this.sendAPIAction.asObservable();
-  sendAPI(){
-    this.sendAPIAction.next('');
-  }
+  it('should set and get form status correctly', () => {
+    service.setFormStatuses(TabType.Metadata, true);
+    expect(service.getFormStatuses(TabType.Metadata)).toBeTrue();
+  });
 
-  private formStatuses = new Subject<Map<TabType, boolean>>();
-  formStatuses$ = this.formStatuses.asObservable();
+  it('should return all form statuses', () => {
+    service.setFormStatuses(TabType.Images, false);
+    const allStatuses = service.getAllFormStatuses();
+    expect(allStatuses.get(TabType.Images)).toBeFalse();
+  });
 
-  private map = new Map<TabType,boolean>();
-  setFormStatuses(formName: TabType, status: boolean) {
-    if(this.map.get(formName) && status === false) {
-      console.log('FORM_STATUS:Now is false:'+TabType[formName]);
-    }else{
-      //Only set if is not in the array
-      this.map.set(formName,status);
-      this.formStatuses.next(this.map);   
-      console.log('FORM_STATUS:setting '+TabType[formName]+' to '+status); 
-    }
-  }
-  getFormStatuses(formName: TabType) {
-    return this.map.get(formName);
-  }
-  getAllFormStatuses() : Map<TabType,boolean> {
-    return this.map;
-  }
-  resetFormStatuses() {
-    this.map.clear();
-  }
-}
+  it('should reset all form statuses', () => {
+    service.setFormStatuses(TabType.LoanPrices, true);
+    service.resetFormStatuses();
+    const allStatuses = service.getAllFormStatuses();
+    expect(allStatuses.size).toBe(0);
+  });
 
-export class TabStatus {
-  constructor(
-    public dirty: boolean = false,
-    public tabName: TabType) {
+  it('should emit on formStatuses$ when setting a new status', (done) => {
+    service.formStatuses$.pipe(take(1)).subscribe(map => {
+      expect(map.get(TabType.SalePrices)).toBeTrue();
+      done();
+    });
+    service.setFormStatuses(TabType.SalePrices, true);
+  });
 
-  }
-}
-export enum TabType {
-  Metadata,
-  Images,
-  LoanPrices,
-  LeasingPrices,
-  SalePrices,
-  Notes
-}
+  it('should not emit again when setting false to an already-false form', (done) => {
+    let emitted = false;
 
-Quiero cubrir la clase con shallow tests
+    service.setFormStatuses(TabType.Notes, false);
+
+    service.formStatuses$.pipe(take(1)).subscribe(() => {
+      emitted = true;
+    });
+
+    service.setFormStatuses(TabType.Notes, false);
+
+    setTimeout(() => {
+      expect(emitted).toBeFalse(); // No debería emitir de nuevo
+      done();
+    }, 100);
+  });
+});
