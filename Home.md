@@ -1,44 +1,101 @@
-  it('should return mileage unit if present in master data', () => {
-    component.pricingType = PricingType.lease;
-    component.mileageUnits = [{ code: 'KM', value: 'Kilometers' }];
-    component.pricing = {
-      annualMileageUnit: 'KM'
-    } as PricingDetail;
+import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { Observable, Subscription } from 'rxjs';
+import { EditingPricingData, FormStatusByType, PricingDetail, PricingDetailBase, SalePriceDetail } from '../../../campaign-detail';
+import { ComponentBase } from 'src/app/core/componentBase';
+import { MatDialog } from '@angular/material/dialog';
+import { ConfirmDialogSimplyComponent } from 'src/app/shared/confirm-dialog-simply/confirm-dialog-simply.component';
+import { PricingService } from '../../pricing-modification.service';
+import { FormStatus } from 'src/app/images-modification/ImagesModificationEntity';
+import { PricingType } from 'src/app/enums/pricingType';
+import { MasterData } from 'src/app/masterData/masterData';
 
-    const result = component.getMileageUnitTextToShow();
-    expect(result).toBe('KM');
-  });
+@Component({
+  selector: 'pm-pricing-list',
+  templateUrl: './pricing-list.component.html',
+  styleUrls: ['./pricing-list.component.css']
+})
+export class PricingListComponent extends ComponentBase implements OnInit {
+  @Input() pricings: PricingDetailBase[] = [];
+  @Input() mileageUnit: string = "-";
+  @Input() currency: string = "EUR";
+  @Input() pricingType!: PricingType;
+  @Input() disabled: boolean = false;
+  @Input() canClone: boolean = false;
+  @Input() mileageUnits!: MasterData[];
+  @Output() onEditItem = new EventEmitter();
+  @Output() onDeleteItem = new EventEmitter();
 
+  sub: Subscription | undefined;
+  pricingTypeEnum = PricingType;
+  current_index: number = -1;
+  status: FormStatus = FormStatus.Read;
+  constructor(dialog: MatDialog, private pricingService: PricingService) {
+    super(dialog);
+  }
 
-  it('should return mileage unit even if not in master data', () => {
-    component.pricingType = PricingType.loan;
-    component.mileageUnits = [{ code: 'MI', value: 'Miles' }];
-    component.pricing = {
-      annualMileageUnit: 'UNKNOWN'
-    } as PricingDetail;
+  ngOnInit(): void {
+    this.sub = this.pricingService.editingPricingIdAction$.subscribe(
+      (data: EditingPricingData) => {
+        if (data.type === this.pricingType)
+          this.current_index = data.index;
+      }
+    );
+    this.sub = this.pricingService.formStatusAction$.subscribe(
+      (data: FormStatusByType) => {
+        if (data.type === this.pricingType)
+          this.status = data.formStatus;
+      }
+    );
+  }
 
-    const result = component.getMileageUnitTextToShow();
-    expect(result).toBe('UNKNOWN');
-  });
+  editItem(index: number): void {
+    if (this.status == FormStatus.Edit && this.current_index !== index) {
+      this.openConfirmDialog('There is another price under edition. Discard changes and edit this price?', "Edit this price").subscribe((response) => {
+        if (response) {
+          this.setEditing(index);
+        }
+      });
+    }
+    else {
+      if (this.status == FormStatus.New) {
+        this.openConfirmDialog('You are adding a price. Discard changes and edit this price?', "Edit this price").subscribe((response) => {
+          if (response) {
+            this.setEditing(index);
+          }
+        });
+      }
+      else {
+        this.setEditing(index);
+      }
+    }
+  }
 
-  it('should return dash if pricingType is not lease or loan', () => {
-    component.pricingType = PricingType.sale;
-    component.pricing = {
-      annualMileageUnit: 'KM'
-    } as PricingDetail;
-    component.mileageUnits = [{ code: 'KM', value: 'Kilometers' }];
+  deleteItem(index: number): void {
+    this.openConfirmDialog('Are you sure you want to delete the price?', "Delete").subscribe((response) => {
+      if (response) {
+        this.onDeleteItem.emit(index);
+      }
+    });
+  }
 
-    const result = component.getMileageUnitTextToShow();
-    expect(result).toBe('-');
-  });
+  get castedSalePricings(): SalePriceDetail[] {
+    return this.pricings as SalePriceDetail[];
+  }
 
-  it('should return dash if annualMileageUnit is empty', () => {
-    component.pricingType = PricingType.lease;
-    component.pricing = {
-      annualMileageUnit: ''
-    } as PricingDetail;
-    component.mileageUnits = [{ code: 'KM', value: 'Kilometers' }];
+  get castedLeaseLoanPricings(): PricingDetail[] {
+    return this.pricings as PricingDetail[];
+  }
 
-    const result = component.getMileageUnitTextToShow();
-    expect(result).toBe('-');
-  });
+  private setEditing(index: number): void {
+    this.onEditItem.emit(index);
+  }
+
+  private openConfirmDialog(message: string, textButtonAccept: string): Observable<boolean> {
+    const dialogRef = this.dialog.open(ConfirmDialogSimplyComponent, {
+      width: '250px',
+      data: { title: 'Confirm', message, textButtonAccept }
+    });
+
+    return dialogRef.afterClosed();
+  }
+}
