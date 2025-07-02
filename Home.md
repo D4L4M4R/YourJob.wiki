@@ -1,3 +1,5 @@
+Ahora necesito tests para este componente:
+
 import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
 import { EditingPricingData, FormStatusByType, PricingDetail, PricingDetailBase, SalePriceDetail } from '../../../campaign-detail';
@@ -99,3 +101,66 @@ export class PricingListComponent extends ComponentBase implements OnInit {
     return dialogRef.afterClosed();
   }
 }
+
+
+Esto es lo que tengo:
+
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { PricingListComponent } from './pricing-list.component';
+import { DatePipe } from '@angular/common';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute } from '@angular/router';
+import { MsalService, MSAL_INSTANCE, MSAL_GUARD_CONFIG, MSAL_INTERCEPTOR_CONFIG } from '@azure/msal-angular';
+import { of } from 'rxjs';
+import { MSALInstanceFactory, MSALGuardConfigFactory, MSALInterceptorConfigFactory } from 'src/app/app.module';
+
+fdescribe('PricingListComponent', () => {
+  let component: PricingListComponent;
+  let fixture: ComponentFixture<PricingListComponent>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      declarations: [PricingListComponent],
+      providers: [ 
+        DatePipe,     
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of({ get: () => 'mockMarketplaceId' }),
+            parent: {
+              parent: {
+                parent: {
+                  data: of({ resolvedData: { campaignDetail: {}, error: null } })
+                }
+              }
+            }
+          }
+        },
+        MsalService,
+        {
+            provide: MSAL_INSTANCE,
+            useFactory: MSALInstanceFactory,
+        },
+        {
+            provide: MSAL_GUARD_CONFIG,
+            useFactory: MSALGuardConfigFactory,
+        },
+        {
+            provide: MSAL_INTERCEPTOR_CONFIG,
+            useFactory: MSALInterceptorConfigFactory,
+        },
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting(),       
+      ]
+    });
+    fixture = TestBed.createComponent(PricingListComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});
