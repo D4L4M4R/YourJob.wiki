@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, flush, TestBed, tick } from '@angular/core/testing';
 
 import { PricingListComponent } from './pricing-list.component';
 import { DatePipe } from '@angular/common';
@@ -6,7 +6,7 @@ import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http'
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { MsalService, MSAL_INSTANCE, MSAL_GUARD_CONFIG, MSAL_INTERCEPTOR_CONFIG } from '@azure/msal-angular';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { MSALInstanceFactory, MSALGuardConfigFactory, MSALInterceptorConfigFactory } from 'src/app/app.module';
 import { FormStatus } from 'src/app/images-modification/ImagesModificationEntity';
 import { EditingPricingData, FormStatusByType } from 'src/app/campaign-modification/campaign-detail';
@@ -18,21 +18,24 @@ fdescribe('PricingListComponent', () => {
   let component: PricingListComponent;
   let fixture: ComponentFixture<PricingListComponent>;
 
+  let editingSubject: Subject<EditingPricingData>;
+  let statusSubject: Subject<FormStatusByType>;
+
   const mockDialog = {
     open: jasmine.createSpy('open').and.returnValue({
       afterClosed: () => of(true)
     })
   };
 
-  const editingSubject = of<EditingPricingData>({ type: PricingType.sale, index: 1, data: { pricingId: '123' } });
-  const statusSubject = of<FormStatusByType>({ type: PricingType.sale, formStatus: FormStatus.Edit });
-
-  const mockPricingService = {
-    editingPricingIdAction$: editingSubject,
-    formStatusAction$: statusSubject
-  };
-
   beforeEach(() => {
+    editingSubject = new Subject<EditingPricingData>();
+    statusSubject = new Subject<FormStatusByType>();
+
+    const mockPricingService = {
+      editingPricingIdAction$: editingSubject.asObservable(),
+      formStatusAction$: statusSubject.asObservable()
+    };
+
     TestBed.configureTestingModule({
       declarations: [PricingListComponent],
       providers: [
@@ -78,12 +81,20 @@ fdescribe('PricingListComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should update current_index and status from service observables', () => {
+  it('should update current_index and status from service observables', fakeAsync(() => {
     component.ngOnInit();
+
+    editingSubject.next({ type: PricingType.sale, index: 1, data: { pricingId: '123' } });
+    statusSubject.next({ type: PricingType.sale, formStatus: FormStatus.Edit });
+
+    //flush();
+    tick();
+
     expect(component.current_index).toBe(1);
     expect(component.status).toBe(FormStatus.Edit);
-  });
+  }));
 });
+
 
 
 
