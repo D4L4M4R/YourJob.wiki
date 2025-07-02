@@ -1,10 +1,44 @@
-  it('should emit onEditItem with index when editPricing is called', () => {
-    const index = 2;
-    component.index = index;
+  it('should return mileage unit if present in master data', () => {
+    component.pricingType = PricingType.lease;
+    component.mileageUnits = [{ code: 'KM', value: 'Kilometers' }];
+    component.pricing = {
+      annualMileageUnit: 'KM'
+    } as PricingDetail;
 
-    spyOn(component.onEditItem, 'emit');
+    const result = component.getMileageUnitTextToShow();
+    expect(result).toBe('KM');
+  });
 
-    component.editPricing();
 
-    expect(component.onEditItem.emit).toHaveBeenCalledOnceWith(index);
+  it('should return mileage unit even if not in master data', () => {
+    component.pricingType = PricingType.loan;
+    component.mileageUnits = [{ code: 'MI', value: 'Miles' }];
+    component.pricing = {
+      annualMileageUnit: 'UNKNOWN'
+    } as PricingDetail;
+
+    const result = component.getMileageUnitTextToShow();
+    expect(result).toBe('UNKNOWN');
+  });
+
+  it('should return dash if pricingType is not lease or loan', () => {
+    component.pricingType = PricingType.sale;
+    component.pricing = {
+      annualMileageUnit: 'KM'
+    } as PricingDetail;
+    component.mileageUnits = [{ code: 'KM', value: 'Kilometers' }];
+
+    const result = component.getMileageUnitTextToShow();
+    expect(result).toBe('-');
+  });
+
+  it('should return dash if annualMileageUnit is empty', () => {
+    component.pricingType = PricingType.lease;
+    component.pricing = {
+      annualMileageUnit: ''
+    } as PricingDetail;
+    component.mileageUnits = [{ code: 'KM', value: 'Kilometers' }];
+
+    const result = component.getMileageUnitTextToShow();
+    expect(result).toBe('-');
   });
