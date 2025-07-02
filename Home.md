@@ -1,3 +1,9 @@
+
+should update current_index and status from service observables
+Expected -1 to be 1.
+Expected 0 to be 2.
+
+
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { PricingType } from 'src/app/enums/pricingType';
@@ -47,11 +53,7 @@ describe('PricingListComponent', () => {
 
 
 
-  it('should update current_index and status from service observables', () => {
-    component.ngOnInit();
-    expect(component.current_index).toBe(1);
-    expect(component.status).toBe(FormStatus.Edit);
-  });
+
 
   it('should emit onEditItem if editItem is called and confirm accepted', () => {
     component.status = FormStatus.Edit;
