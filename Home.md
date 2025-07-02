@@ -1,7 +1,94 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-should update current_index and status from service observables
-Expected -1 to be 1.
-Expected 0 to be 2.
+import { PricingListComponent } from './pricing-list.component';
+import { DatePipe } from '@angular/common';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute } from '@angular/router';
+import { MsalService, MSAL_INSTANCE, MSAL_GUARD_CONFIG, MSAL_INTERCEPTOR_CONFIG } from '@azure/msal-angular';
+import { of } from 'rxjs';
+import { MSALInstanceFactory, MSALGuardConfigFactory, MSALInterceptorConfigFactory } from 'src/app/app.module';
+import { FormStatus } from 'src/app/images-modification/ImagesModificationEntity';
+import { EditingPricingData, FormStatusByType } from 'src/app/campaign-modification/campaign-detail';
+import { PricingType } from 'src/app/enums/pricingType';
+import { MatDialog } from '@angular/material/dialog';
+import { PricingService } from '../../pricing-modification.service';
+
+fdescribe('PricingListComponent', () => {
+  let component: PricingListComponent;
+  let fixture: ComponentFixture<PricingListComponent>;
+
+  const mockDialog = {
+    open: jasmine.createSpy('open').and.returnValue({
+      afterClosed: () => of(true)
+    })
+  };
+
+  const editingSubject = of<EditingPricingData>({ type: PricingType.sale, index: 1, data: { pricingId: '123' } });
+  const statusSubject = of<FormStatusByType>({ type: PricingType.sale, formStatus: FormStatus.Edit });
+
+  const mockPricingService = {
+    editingPricingIdAction$: editingSubject,
+    formStatusAction$: statusSubject
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      declarations: [PricingListComponent],
+      providers: [
+        DatePipe,
+        { provide: MatDialog, useValue: mockDialog },
+        { provide: PricingService, useValue: mockPricingService },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of({ get: () => 'mockMarketplaceId' }),
+            parent: {
+              parent: {
+                parent: {
+                  data: of({ resolvedData: { campaignDetail: {}, error: null } })
+                }
+              }
+            }
+          }
+        },
+        MsalService,
+        {
+          provide: MSAL_INSTANCE,
+          useFactory: MSALInstanceFactory,
+        },
+        {
+          provide: MSAL_GUARD_CONFIG,
+          useFactory: MSALGuardConfigFactory,
+        },
+        {
+          provide: MSAL_INTERCEPTOR_CONFIG,
+          useFactory: MSALInterceptorConfigFactory,
+        },
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting(),
+      ]
+    });
+    fixture = TestBed.createComponent(PricingListComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('should update current_index and status from service observables', () => {
+    component.ngOnInit();
+    expect(component.current_index).toBe(1);
+    expect(component.status).toBe(FormStatus.Edit);
+  });
+});
+
+
+
+
+
 
 
 import { MatDialog } from '@angular/material/dialog';
