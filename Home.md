@@ -1,1 +1,12 @@
-<select data-val="true" data-val-required="FinanceMode is required" formcontrolname="financeMode" class="form-control ng-pristine ng-valid ng-touched" ng-reflect-name="financeMode" id="financeMode0" ng-reflect-ng-class="[object Object]"><option value="" ng-reflect-value=""></option><option value="Cash" ng-reflect-value="Cash">Cash</option><option value="Lease" ng-reflect-value="Lease">Lease</option><option value="Loan" ng-reflect-value="Loan">Loan</option></select>
+var offerPanels = _driver.FindElements(By.ClassName("offerPanelDl"));
+var firstPanel = offerPanels.First();
+
+// Buscar el select cuyo id empieza por "financeMode"
+var financeSelect = firstPanel.FindElement(By.CssSelector("select[id^='financeMode']"));
+
+// Obtener el valor seleccionado
+var selectElement = new SelectElement(financeSelect);
+var selectedValue = selectElement.SelectedOption.Text;
+
+// Assert
+Assert.Equal("Lease", selectedValue);
