@@ -1,4 +1,1 @@
-var sliderHandle = _driver.FindElement(By.CssSelector("#slider-range-lease .ui-slider-handle"));
-
-var actions = new Actions(_driver);
-actions.DragAndDropToOffset(sliderHandle, 100, 0).Perform(); // mueve 100 píxeles a la derecha
+<select data-val="true" data-val-required="FinanceMode is required" formcontrolname="financeMode" class="form-control ng-pristine ng-valid ng-touched" ng-reflect-name="financeMode" id="financeMode0" ng-reflect-ng-class="[object Object]"><option value="" ng-reflect-value=""></option><option value="Cash" ng-reflect-value="Cash">Cash</option><option value="Lease" ng-reflect-value="Lease">Lease</option><option value="Loan" ng-reflect-value="Loan">Loan</option></select>
