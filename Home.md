@@ -1,12 +1,9 @@
-it('should remove item from formArray and reset status on deleteItem()', () => {
-  const spyRemove = spyOn(component.formArray, 'removeAt');
-  const campaignStatusService = jasmine.createSpyObj('CampaignModificationFormStatusService', ['setFormStatuses']);
-  (component as any).campaignModificationFormStatusService = campaignStatusService;
+Tengo este elemento en html:
 
-  component.deleteItem(0);
+<input type="text" ngmodel="" required="" name="code" class="form-control ng-pristine ng-valid ng-touched" ng-reflect-required="" ng-reflect-model="dfg" ng-reflect-name="code">
 
-  expect(spyRemove).toHaveBeenCalledWith(0);
-  expect(mockService.setFormStatus).toHaveBeenCalledWith(0, PricingType.lease);
-  expect(mockService.setCurrentPricing).toHaveBeenCalledWith({ index: -1, data: undefined, type: PricingType.lease });
-  expect(campaignStatusService.setFormStatuses).toHaveBeenCalled();
-});
+El navegador me dice que su xpath es este:
+
+/html/body/pm-root/div/div/div/pm-special-offers-wizard/pm-special-offers-wizard/div/form/div/div/div[1]/input
+
+Cómo puedo acortarlo y asegurarme de que estoy buscando el input con name "code"?
