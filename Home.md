@@ -1,3 +1,4 @@
-Y si tengo este elemento, cómo lo arrastro hasta un valor concreto?
+var sliderHandle = _driver.FindElement(By.CssSelector("#slider-range-lease .ui-slider-handle"));
 
-<div id="slider-range-lease" class="ui-slider ui-corner-all ui-slider-horizontal ui-widget ui-widget-content"><span tabindex="0" class="ui-slider-handle ui-corner-all ui-state-default" style="left: 0%;"></span></div>
+var actions = new Actions(_driver);
+actions.DragAndDropToOffset(sliderHandle, 100, 0).Perform(); // mueve 100 píxeles a la derecha
