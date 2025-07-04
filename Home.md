@@ -1,7 +1,11 @@
-context.js:265 Campos inválidos: Object
-localConsole.<computed> @ context.js:265Understand this error
-context.js:265 FormGroupcontrols: price: FormControl {_pendingDirty: false, _hasOwnPendingAsyncValidator: null, _pendingTouched: false, _parent: FormGroup, _onCollectionChange: ƒ, …}defaultValue: nullerrors: {required: true}events: Observable {source: Subject}pristineReactive: () => {…}statusChanges: EventEmitter_ {closed: false, currentObservers: null, observers: Array(0), isStopped: false, hasError: false, …}statusReactive: () => {…}touchedReactive: () => {…}value: nullvalueChanges: EventEmitter_ {closed: false, currentObservers: null, observers: Array(0), isStopped: false, hasError: false, …}_composedAsyncValidatorFn: null_composedValidatorFn: ƒ required(control)_events: Subject {closed: false, currentObservers: null, observers: Array(0), isStopped: false, hasError: false, …}_hasOwnPendingAsyncValidator: null_onChange: []_onCollectionChange: () => {}_onDisabledChange: []_parent: FormGroup {_pendingDirty: false, _hasOwnPendingAsyncValidator: null, _pendingTouched: false, _parent: null, _onCollectionChange: ƒ, …}_pendingChange: false_pendingDirty: false_pendingTouched: false_pendingValue: null_pristine: () => {…}_rawAsyncValidators: null_rawValidators: ƒ required(control)_status: () => {…}_touched: () => {…}asyncValidator: (...)dirty: (...)disabled: (...)enabled: (...)invalid: (...)parent: (...)pending: (...)pristine: (...)root: (...)status: (...)touched: (...)untouched: (...)updateOn: (...)valid: (...)validator: (...)[[Prototype]]: AbstractControl[[Prototype]]: Objecterrors: nullevents: Observable {source: Subject}pristineReactive: () => {…}statusChanges: EventEmitter_ {closed: false, currentObservers: null, observers: Array(0), isStopped: false, hasError: false, …}statusReactive: () => {…}touchedReactive: () => {…}value: {price: null}valueChanges: EventEmitter_ {closed: false, currentObservers: null, observers: Array(0), isStopped: false, hasError: false, …}_composedAsyncValidatorFn: null_composedValidatorFn: null_events: Subject {closed: false, currentObservers: null, observers: Array(0), isStopped: false, hasError: false, …}_hasOwnPendingAsyncValidator: null_onCollectionChange: () => {}_onDisabledChange: []_parent: null_pendingDirty: false_pendingTouched: false_pristine: () => {…}_rawAsyncValidators: null_rawValidators: null_status: () => {…}_touched: () => {…}asyncValidator: (...)dirty: (...)disabled: (...)enabled: (...)invalid: (...)parent: (...)pending: (...)pristine: (...)root: (...)status: (...)touched: (...)untouched: (...)updateOn: (...)valid: (...)validator: (...)[[Prototype]]: AbstractControl
-context.js:265 121
-context.js:265 0.21
-context.js:265 100
-context.js:265 null
+function logInvalidFields(form: FormGroup, parentKey: string = '') {
+  Object.entries(form.controls).forEach(([key, control]) => {
+    const controlName = parentKey ? `${parentKey}.${key}` : key;
+
+    if (control instanceof FormGroup) {
+      logInvalidFields(control, controlName);
+    } else if (control.invalid) {
+      console.error(`❌ Campo inválido: "${controlName}"`, control.errors);
+    }
+  });
+}
