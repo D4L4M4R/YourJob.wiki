@@ -1,64 +1,50 @@
-Ahora este componente:
-
-import { Injectable, ComponentFactoryResolver, ApplicationRef, Injector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { PopupService } from './popup-service.service';
+import { ComponentFactoryResolver, ApplicationRef, Injector, ComponentRef } from '@angular/core';
 import { PopupGlobalInfoPricingsComponent } from './popup-global-info-pricings.component';
 import { PricingType } from 'src/app/enums/pricingType';
-import { Observable, of, Subject } from 'rxjs';
-import { PopupServiceBase } from 'src/app/campaign-modification/controls/component-popup-base/popup-service-base.service';
+import { of, Subject } from 'rxjs';
 
-@Injectable({
-  providedIn: 'root',
-})
-export class PopupService extends PopupServiceBase {
+describe('PopupService', () => {
+  let service: PopupService;
+  let appRefSpy: jasmine.SpyObj<ApplicationRef>;
+  let resolverSpy: jasmine.SpyObj<ComponentFactoryResolver>;
+  let injectorSpy: jasmine.SpyObj<Injector>;
 
-  constructor(
-    private resolver: ComponentFactoryResolver,
-    protected override appRef: ApplicationRef,
-    private injector: Injector
-  ) { 
-    super(appRef);
-  }
+  const fakeComponentInstance = {
+    title: '',
+    priceType: null,
+    data: null,
+    positionTop: 0,
+    positionLeft: 0,
+    onCloneItem: new Subject<any>()
+  };
 
-  openPopup(title: string, priceType: PricingType, data?: any, positionTop?: number, positionLeft?: number): Observable<any> {
-    if (this.isPopupOpen) return of(null);
+  const fakeComponentRef: Partial<ComponentRef<PopupGlobalInfoPricingsComponent>> = {
+    instance: fakeComponentInstance,
+    hostView: {} as any,
+    location: {
+      nativeElement: document.createElement('div')
+    } as any
+  };
 
-    const factory = this.resolver.resolveComponentFactory(PopupGlobalInfoPricingsComponent);
-    this.popupControl = factory.create(this.injector);
+  beforeEach(() => {
+    appRefSpy = jasmine.createSpyObj('ApplicationRef', ['attachView']);
+    resolverSpy = jasmine.createSpyObj('ComponentFactoryResolver', ['resolveComponentFactory']);
+    injectorSpy = jasmine.createSpyObj('Injector', ['get']);
 
-    this.popupControl.instance.title = title;
-    this.popupControl.instance.priceType = priceType;
-    this.popupControl.instance.data = data;
-    this.popupControl.instance.positionTop = positionTop;
-    this.popupControl.instance.positionLeft = positionLeft;
-
-    this.currentPopupSubject = new Subject<any>();
-
-    this.popupControl.instance.onCloneItem.subscribe((cloneData: any)=> {
-      this.currentPopupSubject?.next(cloneData);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ApplicationRef, useValue: appRefSpy },
+        { provide: ComponentFactoryResolver, useValue: resolverSpy },
+        { provide: Injector, useValue: injectorSpy },
+        PopupService
+      ]
     });
 
-    this.appRef.attachView(this.popupControl.hostView);
-    document.body.appendChild(this.popupControl.location.nativeElement);
+    service = TestBed.inject(PopupService);
+  });
 
-    this.isPopupOpen = true;
-
-    return this.currentPopupSubject?.asObservable();
-  }
-}
-
-Esto es lo que tengo:
-
-import { TestBed } from "@angular/core/testing";
-import { PopupService } from "./popup-service.service";
-
-fdescribe('PopupService', () => {
-    let service: PopupService
-
-    beforeEach(() => {
-        service = TestBed.inject(PopupService);
-    });
-
-    it('should be created', () => {
-        expect(service).toBeTruthy();
-    });
-});
+  it('should be created', () => {
+    expect(service).toBeTruthy();
+  });
