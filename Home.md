@@ -1,10 +1,10 @@
-it('should apply global sale info if confirmed in onShowSaleGlobalInfoChange', () => {
+it('should apply global loan info if confirmed in onShowLoanGlobalInfoChange', () => {
   spyOn<any>(component, 'openGenericConfirmDialog').and.returnValue(of(true));
-  component.campaignSalePrices = [{ pricingId: 'globalSale' } as any];
+  component.campaignLoanPrices = [{ pricingId: 'globalLoan' } as any];
 
-  fakeCampaignMarketplaceDetailConfig.salePrices = [{ pricingId: 'old' }];
-  component.onShowSaleGlobalInfoChange({ checked: true, source: {} });
+  fakeCampaignMarketplaceDetailConfig.loanPrices = [{ pricingId: 'old' }];
+  component.onShowLoanGlobalInfoChange({ checked: true, source: {} });
 
-  expect(fakeCampaignMarketplaceDetailConfig.SetSalePrices).toHaveBeenCalled();
+  expect(fakeCampaignMarketplaceDetailConfig.SetLoanPrices).toHaveBeenCalled();
   expect(component.mainForm.dirty).toBeTrue();
 });
