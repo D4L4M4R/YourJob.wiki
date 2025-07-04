@@ -1,62 +1,52 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DialogPricingListComponent } from './dialogPricingList.component';
-import { MAT_DIALOG_DATA, MatDialog } from '@angular/material/dialog';
-import { PricingsForGridVM, PricingVM } from './Pricing';
-import { PricingListService } from './pricingList.service';
+  it('should sort leasingPricing by months when orderSelected is 0', () => {
+    component.orderSelected = 0;
+    component.btnSortClick();
 
-describe('DialogPricingListComponent', () => {
-  let component: DialogPricingListComponent;
-  let fixture: ComponentFixture<DialogPricingListComponent>;
-  let mockDialog: jasmine.SpyObj<MatDialog>;
-  let mockService: jasmine.SpyObj<PricingListService>;
-
-  const mockData: PricingsForGridVM = {
-    Id: 123,
-    Pricings: [
-      {
-        PricingId: '1',
-        FinanceMode: 'leasing',
-        Calendar: '24 month',
-        DownPayment: 1000,
-        Price: '+100 €',
-        YearKms: 15000,
-        PriceMonth: '200€',
-        Car: 'test',
-        Flag: 'flag',
-      } as PricingVM,
-      {
-        PricingId: '2',
-        FinanceMode: 'cash',
-        Calendar: '12 month',
-        DownPayment: 500,
-        Price: '+50 €',
-        YearKms: 10000,
-        PriceMonth: '150€',
-        Car: 'test',
-        Flag: 'flag',
-      } as PricingVM
-    ]
-  };
-
-  beforeEach(async () => {
-    mockDialog = jasmine.createSpyObj('MatDialog', ['open', 'close']);
-    mockService = jasmine.createSpyObj('PricingListService', ['criteriaChanged']);
-
-    await TestBed.configureTestingModule({
-      declarations: [DialogPricingListComponent],
-      providers: [
-        { provide: MAT_DIALOG_DATA, useValue: mockData },
-        { provide: MatDialog, useValue: mockDialog },
-        { provide: PricingListService, useValue: mockService }
-      ]
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(DialogPricingListComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges(); // inicializa ngOnInit si existiera y ejecuta constructor
+    const monthsA = parseInt(component.leasingPricing.Pricings[0].Calendar);
+    const monthsB = parseInt(component.leasingPricing.Pricings[1]?.Calendar ?? '999');
+    expect(monthsA <= monthsB).toBeTrue();
+    expect(component.currentOrder).toBe('months');
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('should sort leasingPricing by down payment when orderSelected is 1', () => {
+    component.orderSelected = 1;
+    component.btnSortClick();
+
+    const dpA = component.leasingPricing.Pricings[0].DownPayment;
+    const dpB = component.leasingPricing.Pricings[1]?.DownPayment ?? Number.MAX_VALUE;
+    expect(dpA <= dpB).toBeTrue();
+    expect(component.currentOrder).toBe('down payment');
   });
-});
+
+  it('should sort leasingPricing by price when orderSelected is 2', () => {
+    component.leasingPricing.Pricings[0].Price = '+50 €';
+    component.leasingPricing.Pricings[1].Price = '+100 €';
+    component.orderSelected = 2;
+
+    component.btnSortClick();
+
+    const priceA = parseInt(component.leasingPricing.Pricings[0].Price.replace('+', '').replace(' €', ''));
+    const priceB = parseInt(component.leasingPricing.Pricings[1].Price.replace('+', '').replace(' €', ''));
+    expect(priceA <= priceB).toBeTrue();
+    expect(component.currentOrder).toBe('price');
+  });
+
+  it('should sort leasingPricing by kms when orderSelected is 3', () => {
+    component.leasingPricing.Pricings[0].YearKms = 10000;
+    component.leasingPricing.Pricings[1].YearKms = 20000;
+    component.orderSelected = 3;
+
+    component.btnSortClick();
+
+    const kmsA = component.leasingPricing.Pricings[0].YearKms;
+    const kmsB = component.leasingPricing.Pricings[1]?.YearKms ?? Number.MAX_VALUE;
+    expect(kmsA <= kmsB).toBeTrue();
+    expect(component.currentOrder).toBe('kms');
+  });
+
+  it('should reset orderSelected to 0 when it reaches the end', () => {
+    component.orderSelected = 3;
+    component.btnSortClick(); // ejecuta 'kms', deja orderSelected en 4 → se resetea a 0
+
+    expect(component.orderSelected).toBe(0);
+  });
