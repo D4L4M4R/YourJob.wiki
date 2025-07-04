@@ -1,14 +1,11 @@
-export class CampaignDetailResolved {
-  campaignDetail: CampaignDetail | undefined;
-  campaignModificationEntity: CampaignModificationEntity | undefined;
-  masterData : Record<TabType, MasterData[]> | undefined;
-  error?: any;
-}
-
-export class MasterData {
-    field: string | undefined;
-    code: string | undefined;
-    tenant: string | undefined;
-    value: string | undefined;
-    id: string | undefined;
-}
+masterData: {
+              [TabType.Metadata]: [
+                {
+                  field: FieldType[FieldType.mileage_unit_of_measure], // ← 'mileage_unit_of_measure'
+                  code: 'KM',
+                  tenant: 'tenant1',
+                  value: 'Kilómetros',
+                  id: '1'
+                }
+              ]
+            }
