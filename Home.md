@@ -1,102 +1,149 @@
 describe('onSubmit', () => {
-  let component: MarketplacePricingsComponent;
-  let fixture: ComponentFixture<MarketplacePricingsComponent>;
-  let pricingServiceMock: any;
-  let marketPricingsServiceMock: any;
-
-  beforeEach(() => {
-    pricingServiceMock = {
-      deletePricings: jest.fn(),
-      updatePricings: jest.fn()
-    };
-
-    marketPricingsServiceMock = {
-      getCampaignMarketplaceModify: jest.fn()
-    };
-
-    TestBed.configureTestingModule({
-      declarations: [MarketplacePricingsComponent],
-      providers: [
-        { provide: PricingService, useValue: pricingServiceMock },
-        { provide: MarketPricingsService, useValue: marketPricingsServiceMock },
-        // ...otros mocks necesarios
-      ]
-    });
-
-    fixture = TestBed.createComponent(MarketplacePricingsComponent);
-    component = fixture.componentInstance;
-    component.mainForm = new FormGroup({});
-    jest.spyOn(component as any, 'checkValidData').mockReturnValue(true);
-    jest.spyOn(component as any, 'handleApiResponse').mockReturnValue(true);
-    jest.spyOn(component as any, 'persistCampaignResolvedPricings').mockImplementation(() => {});
-    jest.spyOn(component as any, 'openDialog').mockImplementation(() => {});
-  });
-
-  it('should do nothing if marketplaceId is not defined', () => {
+  it('should do nothing if marketplaceId is undefined', () => {
     component.marketplaceId = undefined;
+
+    const spy = spyOn<any>(component, 'checkValidData');
     component.onSubmit();
-    expect(pricingServiceMock.deletePricings).not.toHaveBeenCalled();
-    expect(pricingServiceMock.updatePricings).not.toHaveBeenCalled();
+
+    expect(spy).not.toHaveBeenCalled();
   });
 
-  it('should do nothing if checkValidData returns false', () => {
-    component.marketplaceId = '123';
-    jest.spyOn(component as any, 'checkValidData').mockReturnValue(false);
+  it('should return if checkValidData() returns false', () => {
+    component.marketplaceId = 'mp1';
+    spyOn<any>(component, 'checkValidData').and.returnValue(false);
+
     component.onSubmit();
-    expect(pricingServiceMock.deletePricings).not.toHaveBeenCalled();
+
+    expect(pricingModificationService.updatePricings).not.toHaveBeenCalled();
+    expect(pricingModificationService.deletePricings).not.toHaveBeenCalled();
   });
 
-  it('should call deletePricings when samePricesAsGlobals is true', () => {
-    component.marketplaceId = '123';
+  it('should call deletePricings if samePricesAsGlobals is true', () => {
+    component.marketplaceId = 'mp1';
+    component.campaignDetail = {
+      id: 1,
+      countrySource: 'ES',
+      draft: false
+    } as any;
+
     component.samePricesAsGlobals = true;
-    component.campaignDetail = { id: 1, countrySource: 'ES' } as any;
-    component.draft = false;
 
-    const mockObservable = of({});
-    pricingServiceMock.deletePricings.mockReturnValue(mockObservable);
+    spyOn<any>(component, 'checkValidData').and.returnValue(true);
+    const persistSpy = spyOn<any>(component, 'persistCampaignResolvedPricings');
+    const handleApiSpy = spyOn<any>(component, 'handleApiResponse').and.returnValue(true);
+    pricingModificationService.deletePricings.and.returnValue(of({}));
 
     component.onSubmit();
 
-    expect(pricingServiceMock.deletePricings).toHaveBeenCalled();
+    expect(pricingModificationService.deletePricings).toHaveBeenCalled();
+    expect(handleApiSpy).toHaveBeenCalled();
+    expect(persistSpy).toHaveBeenCalledWith(undefined, undefined, undefined, undefined);
   });
 
-  it('should call updatePricings when samePricesAsGlobals is false and campaign exists', () => {
-    component.marketplaceId = '123';
+  it('should call updatePricings if samePricesAsGlobals is false and data is valid', () => {
+    component.marketplaceId = 'mp1';
+    component.campaignDetail = {
+      id: 1,
+      countrySource: 'ES',
+      draft: false
+    } as any;
     component.samePricesAsGlobals = false;
-    component.campaignDetail = { id: 1, countrySource: 'ES' } as any;
-    component.draft = false;
 
-    const fakePricings = {
-      pricings: [{}],
-      salePrices: [{}],
-      loanPrices: [{}],
-      availableFinanceModes: ['Loan']
+    spyOn<any>(component, 'checkValidData').and.returnValue(true);
+    const mockPricingData = {
+      pricings: [{ pricingId: 1 }],
+      loanPrices: [{ pricingId: 2 }],
+      salePrices: [{ pricingId: 3 }],
+      availableFinanceModes: ['Cash']
     };
+    marketPricingsService.getCampaignMarketplaceModify.and.returnValue(mockPricingData);
 
-    marketPricingsServiceMock.getCampaignMarketplaceModify.mockReturnValue(fakePricings);
-    pricingServiceMock.updatePricings.mockReturnValue(of({}));
+    const persistSpy = spyOn<any>(component, 'persistCampaignResolvedPricings');
+    const handleApiSpy = spyOn<any>(component, 'handleApiResponse').and.returnValue(true);
+
+    pricingModificationService.updatePricings.and.returnValue(of({}));
 
     component.onSubmit();
 
-    expect(pricingServiceMock.updatePricings).toHaveBeenCalledWith(1, '123', fakePricings, 'ES', false);
+    expect(pricingModificationService.updatePricings).toHaveBeenCalled();
+    expect(persistSpy).toHaveBeenCalledWith(
+      mockPricingData.pricings,
+      mockPricingData.salePrices,
+      mockPricingData.loanPrices,
+      mockPricingData.availableFinanceModes
+    );
+    expect(handleApiSpy).toHaveBeenCalled();
   });
 
-  it('should handle error from updatePricings', () => {
-    component.marketplaceId = '123';
+  it('should persist empty data if getCampaignMarketplaceModify returns undefined after update', () => {
+    component.marketplaceId = 'mp1';
+    component.campaignDetail = {
+      id: 1,
+      countrySource: 'ES',
+      draft: false
+    } as any;
     component.samePricesAsGlobals = false;
-    component.campaignDetail = { id: 1, countrySource: 'ES' } as any;
-    component.draft = false;
 
-    const error = { message: 'Error updating' };
-    marketPricingsServiceMock.getCampaignMarketplaceModify.mockReturnValue({});
-    pricingServiceMock.updatePricings.mockReturnValue(
-      new Observable(subscriber => subscriber.error(error))
-    );
+    spyOn<any>(component, 'checkValidData').and.returnValue(true);
+    marketPricingsService.getCampaignMarketplaceModify.and.returnValue({}); // initially valid
+    pricingModificationService.updatePricings.and.returnValue(of({}));
+    spyOn<any>(component, 'handleApiResponse').and.returnValue(true);
+    const persistSpy = spyOn<any>(component, 'persistCampaignResolvedPricings');
 
-    const openDialogSpy = jest.spyOn(component as any, 'openDialog');
+    // Simulate undefined returned in the second call
+    marketPricingsService.getCampaignMarketplaceModify
+      .withArgs('mp1')
+      .and.returnValues({}, undefined);
 
     component.onSubmit();
 
-    expect(openDialogSpy).toHaveBeenCalledWith('Error updating');
+    expect(persistSpy).toHaveBeenCalledWith(undefined, undefined, undefined, undefined);
+  });
+
+  it('should call openDialog with error message if deletePricings fails', () => {
+    component.marketplaceId = 'mp1';
+    component.campaignDetail = {
+      id: 1,
+      countrySource: 'ES',
+      draft: false
+    } as any;
+    component.samePricesAsGlobals = true;
+
+    spyOn<any>(component, 'checkValidData').and.returnValue(true);
+    const dialogSpy = spyOn<any>(component, 'openDialog');
+
+    const error = { message: 'Delete error' };
+    pricingModificationService.deletePricings.and.returnValue(of().pipe(() => { throw error }));
+
+    pricingModificationService.deletePricings.and.returnValue({
+      subscribe: ({ error }: any) => error(error)
+    } as any);
+
+    component.onSubmit();
+
+    expect(dialogSpy).toHaveBeenCalledWith('Delete error');
+  });
+
+  it('should call openDialog with error message if updatePricings fails', () => {
+    component.marketplaceId = 'mp1';
+    component.campaignDetail = {
+      id: 1,
+      countrySource: 'ES',
+      draft: false
+    } as any;
+    component.samePricesAsGlobals = false;
+
+    spyOn<any>(component, 'checkValidData').and.returnValue(true);
+    const dialogSpy = spyOn<any>(component, 'openDialog');
+
+    const error = { message: 'Update error' };
+    marketPricingsService.getCampaignMarketplaceModify.and.returnValue({});
+    pricingModificationService.updatePricings.and.returnValue({
+      subscribe: ({ error }: any) => error(error)
+    } as any);
+
+    component.onSubmit();
+
+    expect(dialogSpy).toHaveBeenCalledWith('Update error');
   });
 });
