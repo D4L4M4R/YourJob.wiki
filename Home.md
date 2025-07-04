@@ -1,80 +1,62 @@
-Ahora necesito lo mismo para este:
-
-import { Component, Inject } from '@angular/core';
-import { MatDialog, MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { PricingsForGridVM } from './Pricing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DialogPricingListComponent } from './dialogPricingList.component';
+import { MAT_DIALOG_DATA, MatDialog } from '@angular/material/dialog';
+import { PricingsForGridVM, PricingVM } from './Pricing';
 import { PricingListService } from './pricingList.service';
 
-@Component({
-    templateUrl: './dialogPricingList.component.html',
-})
+describe('DialogPricingListComponent', () => {
+  let component: DialogPricingListComponent;
+  let fixture: ComponentFixture<DialogPricingListComponent>;
+  let mockDialog: jasmine.SpyObj<MatDialog>;
+  let mockService: jasmine.SpyObj<PricingListService>;
 
-export class DialogPricingListComponent {
+  const mockData: PricingsForGridVM = {
+    Id: 123,
+    Pricings: [
+      {
+        PricingId: '1',
+        FinanceMode: 'leasing',
+        Calendar: '24 month',
+        DownPayment: 1000,
+        Price: '+100 €',
+        YearKms: 15000,
+        PriceMonth: '200€',
+        Car: 'test',
+        Flag: 'flag',
+      } as PricingVM,
+      {
+        PricingId: '2',
+        FinanceMode: 'cash',
+        Calendar: '12 month',
+        DownPayment: 500,
+        Price: '+50 €',
+        YearKms: 10000,
+        PriceMonth: '150€',
+        Car: 'test',
+        Flag: 'flag',
+      } as PricingVM
+    ]
+  };
 
-    salePrices: PricingsForGridVM = new PricingsForGridVM(0, []);
-    orders: string[] = ['months', 'down payment', 'price', 'kms'];
-    orderSelected: number = 0;
-    leasingPricing: PricingsForGridVM = new PricingsForGridVM(0, []);
-    constructor(@Inject(MAT_DIALOG_DATA) public data: PricingsForGridVM, public dialog: MatDialog, private pricingsListService: PricingListService) {
-        this.leasingPricing = { ...data, Pricings: data.Pricings.filter(p => p.FinanceMode === 'leasing') };
-        this.salePrices = { ...data, Pricings: data.Pricings.filter(p => p.FinanceMode === 'cash') };
-        this.btnSortClick();
-    }
-    currentOrder: string = "months";
-    itemOrder: string = "";
-    btnSortClick() {       
-        this.itemOrder = this.orders[this.orderSelected];
+  beforeEach(async () => {
+    mockDialog = jasmine.createSpyObj('MatDialog', ['open', 'close']);
+    mockService = jasmine.createSpyObj('PricingListService', ['criteriaChanged']);
 
-        switch (this.itemOrder) {
-            case 'months':
-                this.leasingPricing.Pricings = this.leasingPricing.Pricings.sort((a, b) => {
-                    let calendarA = +(a.Calendar.replace("N/A", "0").replace(" month", ""));
-                    let calendarB = +(b.Calendar.replace("N/A", "0").replace(" month", ""));
-                    if (calendarA <= calendarB)
-                        return -1;
-                    if (calendarA > calendarB)
-                        return 1;
-                    return 0;
-                });
-                break;
+    await TestBed.configureTestingModule({
+      declarations: [DialogPricingListComponent],
+      providers: [
+        { provide: MAT_DIALOG_DATA, useValue: mockData },
+        { provide: MatDialog, useValue: mockDialog },
+        { provide: PricingListService, useValue: mockService }
+      ]
+    }).compileComponents();
 
-            case 'down payment':
-                this.leasingPricing.Pricings = this.leasingPricing.Pricings.sort((a, b) => {
-                    if (a.DownPayment <= b.DownPayment)
-                        return -1;
-                    if (a.DownPayment > b.DownPayment)
-                        return 1;
-                    return 0;
-                });
-                break;
+    fixture = TestBed.createComponent(DialogPricingListComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges(); // inicializa ngOnInit si existiera y ejecuta constructor
+  });
 
-            case 'price':
-                this.leasingPricing.Pricings = this.leasingPricing.Pricings.sort((a, b) => {
-                    let priceA = +(a.Price.replace(" N/A", "").replace("N/A", "0").replace("+", ""));
-                    let priceB = +(b.Price.replace(" N/A", "").replace("N/A", "0").replace("+", ""));
-                    if (priceA <= priceB)
-                        return -1;
-                    if (priceA > priceB)
-                        return 1;
-                    return 0;
-                });
-                break;
-
-            case 'kms':
-                this.leasingPricing.Pricings = this.leasingPricing.Pricings.sort((a, b) => {
-                    if (a.YearKms <= b.YearKms)
-                        return -1;
-                    if (a.YearKms > b.YearKms)
-                        return 1;
-                    return 0;
-                });
-                break;
-        }
-        this.currentOrder = this.itemOrder;
-        this.orderSelected = this.orderSelected + 1;
-        if (this.orderSelected == this.orders.length)
-            this.orderSelected = 0;
-    }
-}
-
-Me lo preparas con el describe y el beforeEach?
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});
