@@ -1,27 +1,33 @@
-import { Injectable, ComponentRef, ComponentFactoryResolver, ApplicationRef, Injector } from '@angular/core';
-import { Observable, Subject } from 'rxjs';
+import { TestBed } from '@angular/core/testing';
+import { PopupService } from './popup-service.service';
+import { ApplicationRef, ComponentFactoryResolver, Injector } from '@angular/core';
 
-@Injectable({
-  providedIn: 'root',
-})
-export abstract class PopupServiceBase {
-  protected popupControl?: ComponentRef<any>;
-  protected isPopupOpen: boolean = false;
+describe('PopupService', () => {
+  let service: PopupService;
 
-  protected currentPopupSubject?: Subject<any>;
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        PopupService,
+        {
+          provide: ComponentFactoryResolver,
+          useValue: jasmine.createSpyObj('ComponentFactoryResolver', ['resolveComponentFactory'])
+        },
+        {
+          provide: ApplicationRef,
+          useValue: jasmine.createSpyObj('ApplicationRef', ['attachView', 'detachView'])
+        },
+        {
+          provide: Injector,
+          useValue: jasmine.createSpyObj('Injector', ['get'])
+        }
+      ]
+    });
 
-  constructor(
-    protected appRef: ApplicationRef,
-  ) { }
+    service = TestBed.inject(PopupService);
+  });
 
-  protected abstract openPopup(title: string, data?: any, positionTop?: number, positionLeft?: number): Observable<any>;
-
-  closePopup(): void {
-    if (this.popupControl){
-      this.appRef.detachView(this.popupControl.hostView);
-      this.popupControl.destroy();
-    }
-
-    this.isPopupOpen = false;
-  }
-}
+  it('should be created', () => {
+    expect(service).toBeTruthy();
+  });
+});
