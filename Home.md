@@ -1,13 +1,36 @@
-En el test 'should call deletePricings on submit if samePricesAsGlobals is true' en la línea
-mockCampaignModificationService.deletePricings.and.returnValue(of({}));
-Me dice esto:
+En este test:
 
-Property 'and' does not exist on type '(campaignId: string, marketplaceId: string, countrySource: string, hasChanged: boolean, draft: boolean) => Observable<any>'.ts(2339)
+  it('should reset checks when onUseGlobal is true', () => {
+    spyOn(component, 'onLeaseAvailableChange').and.callThrough();
+    spyOn(component, 'onLoanAvailableChange').and.callThrough();
+    spyOn(component, 'onSaleAvailableChange').and.callThrough();
 
-En el test 'should open modal with correct parameters on openModal', en la línea
-const fakeEvent = { target: { getBoundingClientRect: () => ({ left: 100 }) } } as MouseEvent;
+    component.onUseGlobal(true);
 
-me dice esto:
+    expect(fakeCampaignMarketplaceDetailConfig.leaseAvailableChecked).toBeFalse();
+    expect(fakeCampaignMarketplaceDetailConfig.loanAvailableChecked).toBeFalse();
+    expect(fakeCampaignMarketplaceDetailConfig.saleAvailableChecked).toBeFalse();
 
-Conversion of type '{ target: { getBoundingClientRect: () => { left: number; }; }; }' to type 'MouseEvent' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
-  Type '{ target: { getBoundingClientRect: () => { left: number; }; }; }' is missing the following properties from type 'MouseEvent': altKey, button, buttons, clientX, and 44 more.ts(2352)
+    expect(component.onLeaseAvailableChange).toHaveBeenCalled();
+    expect(component.onLoanAvailableChange).toHaveBeenCalled();
+    expect(component.onSaleAvailableChange).toHaveBeenCalled();
+  });
+
+Me devuelve esto:
+
+Expected undefined to be false.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/pricing-modification/per-channel/marketplace-pricings/marketplace-pricings.component.spec.ts:238:71)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected undefined to be false.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/pricing-modification/per-channel/marketplace-pricings/marketplace-pricings.component.spec.ts:239:70)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected undefined to be false.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/pricing-modification/per-channel/marketplace-pricings/marketplace-pricings.component.spec.ts:240:70)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+[MarketplacePricingsComponent](http://localhost:9876/context.html?spec=MarketplacePricingsComponent)
