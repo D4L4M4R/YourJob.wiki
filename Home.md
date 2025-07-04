@@ -1,154 +1,80 @@
-De todo esto:
+Ahora necesito lo mismo para este:
 
-import { TestBed } from "@angular/core/testing";
-import { PricingListService } from "./pricingList.service";
-import { provideHttpClient, withInterceptorsFromDi } from "@angular/common/http";
-import { provideHttpClientTesting } from "@angular/common/http/testing";
-import { GridPricingHttp, PricingListCriteria } from "./Pricing";
-import { of, throwError } from "rxjs";
+import { Component, Inject } from '@angular/core';
+import { MatDialog, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { PricingsForGridVM } from './Pricing';
+import { PricingListService } from './pricingList.service';
 
-fdescribe('PricingListService', () => {
-    let service: PricingListService;
+@Component({
+    templateUrl: './dialogPricingList.component.html',
+})
 
-    beforeEach(() => {
-        TestBed.configureTestingModule({
-            providers: [
-                provideHttpClient(withInterceptorsFromDi()),
-                provideHttpClientTesting(),
-            ]
-        });
-        service = TestBed.inject(PricingListService);
-    });
+export class DialogPricingListComponent {
 
-    it('should be created', () => {
-        expect(service).toBeTruthy();
-    });
+    salePrices: PricingsForGridVM = new PricingsForGridVM(0, []);
+    orders: string[] = ['months', 'down payment', 'price', 'kms'];
+    orderSelected: number = 0;
+    leasingPricing: PricingsForGridVM = new PricingsForGridVM(0, []);
+    constructor(@Inject(MAT_DIALOG_DATA) public data: PricingsForGridVM, public dialog: MatDialog, private pricingsListService: PricingListService) {
+        this.leasingPricing = { ...data, Pricings: data.Pricings.filter(p => p.FinanceMode === 'leasing') };
+        this.salePrices = { ...data, Pricings: data.Pricings.filter(p => p.FinanceMode === 'cash') };
+        this.btnSortClick();
+    }
+    currentOrder: string = "months";
+    itemOrder: string = "";
+    btnSortClick() {       
+        this.itemOrder = this.orders[this.orderSelected];
 
-    it('should emit criteria when criteriaChanged is called', (done) => {
-        const criteria = new PricingListCriteria(123);
+        switch (this.itemOrder) {
+            case 'months':
+                this.leasingPricing.Pricings = this.leasingPricing.Pricings.sort((a, b) => {
+                    let calendarA = +(a.Calendar.replace("N/A", "0").replace(" month", ""));
+                    let calendarB = +(b.Calendar.replace("N/A", "0").replace(" month", ""));
+                    if (calendarA <= calendarB)
+                        return -1;
+                    if (calendarA > calendarB)
+                        return 1;
+                    return 0;
+                });
+                break;
 
-        service.pricingListCriteriaAction$.subscribe(value => {
-            expect(value).toEqual(criteria);
-            done();
-        });
+            case 'down payment':
+                this.leasingPricing.Pricings = this.leasingPricing.Pricings.sort((a, b) => {
+                    if (a.DownPayment <= b.DownPayment)
+                        return -1;
+                    if (a.DownPayment > b.DownPayment)
+                        return 1;
+                    return 0;
+                });
+                break;
 
-        service.criteriaChanged(criteria);
-    });
+            case 'price':
+                this.leasingPricing.Pricings = this.leasingPricing.Pricings.sort((a, b) => {
+                    let priceA = +(a.Price.replace(" N/A", "").replace("N/A", "0").replace("+", ""));
+                    let priceB = +(b.Price.replace(" N/A", "").replace("N/A", "0").replace("+", ""));
+                    if (priceA <= priceB)
+                        return -1;
+                    if (priceA > priceB)
+                        return 1;
+                    return 0;
+                });
+                break;
 
-    it('should map and emit pricing list from HTTP response', (done) => {
-        const mockResponse = {
-            body: {
-                id: 'abc',
-                pricings: [
-                    {
-                        pricingId: '1',
-                        mileageUnit: 'KM',
-                        currency: 'EUR',
-                        financeMode: 'Lease',
-                        monthFee: 200,
-                        termInMonths: 24,
-                        yearKms: 15000,
-                        downPayment: 1000
-                    },
-                    {
-                        pricingId: '2',
-                        mileageUnit: 'KM',
-                        currency: 'EUR',
-                        financeMode: 'Lease',
-                        monthFee: 220,
-                        termInMonths: 36,
-                        yearKms: 20000,
-                        downPayment: 1500
-                    }
-                ]
-            }
-        };
+            case 'kms':
+                this.leasingPricing.Pricings = this.leasingPricing.Pricings.sort((a, b) => {
+                    if (a.YearKms <= b.YearKms)
+                        return -1;
+                    if (a.YearKms > b.YearKms)
+                        return 1;
+                    return 0;
+                });
+                break;
+        }
+        this.currentOrder = this.itemOrder;
+        this.orderSelected = this.orderSelected + 1;
+        if (this.orderSelected == this.orders.length)
+            this.orderSelected = 0;
+    }
+}
 
-        spyOn(http, 'get').and.returnValue(of(mockResponse as any));
-
-        service.pricingList$.subscribe(result => {
-            expect(result.Id).toBe('abc');
-            expect(result.Pricings.length).toBe(2);
-            expect(result.Pricings[0].PriceMonth).toContain('€');
-            done();
-        });
-
-        service.criteriaChanged({ Id: 123 });
-    });
-
-    it('should catch error when HTTP request fails in pricingList$', (done) => {
-        const errorResponse = { status: 500 };
-
-        spyOn(http, 'get').and.returnValue(
-            throwError(() => errorResponse)
-        );
-        spyOn<any>(service, 'handleHttpErrorDeclarative').and.returnValue(of({ Id: null, Pricings: [] }));
-
-        service.pricingList$.subscribe(result => {
-            expect(result.Pricings.length).toBe(0);
-            done();
-        });
-
-        service.criteriaChanged({ Id: 456 });
-    });
-
-    it('should fill prices correctly in fillPrices function', () => {
-        const mock: GridPricingHttp[] = [
-            {
-                pricingId: '1',
-                mileageUnit: 'KM',
-                currency: 'EUR',
-                financeMode: 'Lease',
-                monthFee: 100,
-                termInMonths: 12,
-                yearKms: 10000,
-                downPayment: 500,
-                debitInterest: "",
-                effectiveInterest: "",
-                totalAmountToBePaid: "",
-                excessMileageRate: "",
-                underMileageRate: "",
-                annualMileageUnit: ""
-            },
-            {
-                pricingId: '2',
-                mileageUnit: 'KM',
-                currency: 'EUR',
-                financeMode: 'Lease',
-                monthFee: 150,
-                termInMonths: 24,
-                yearKms: 15000,
-                downPayment: 1000,
-                debitInterest: "",
-                effectiveInterest: "",
-                totalAmountToBePaid: "",
-                excessMileageRate: "",
-                underMileageRate: "",
-                annualMileageUnit: ""
-            }
-        ];
-
-        const result = (fillPrices as any)(mock);
-        expect(result.length).toBe(2);
-        expect(result[0].PriceMonth).toBe('100€');
-        expect(result[1].Price).toContain('+50');
-    });
-
-});
-
-Aquí:
-spyOn(http, 'get').and.returnValue(of(mockResponse as any));
-Me dice esto:
-            expect(result.Id).toBe('abc');
-
-Aquí:
-spyOn(http, 'get').and.returnValue(
-            throwError(() => errorResponse)
-        );
-Me dice esto:
-            expect(result.Id).toBe('abc');
-
-
-const result = (fillPrices as any)(mock);
-Me dice esto:
-Cannot find name 'fillPrices'.ts(2304)
+Me lo preparas con el describe y el beforeEach?
