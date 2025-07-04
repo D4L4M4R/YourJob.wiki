@@ -1,70 +1,64 @@
-it('should open modal with lease pricing data when pricingType is lease', () => {
-  const fakeLeasePricings = [{ pricingId: 'lease1' }] as any;
-  component.campaignLeasePricings = fakeLeasePricings;
+Ahora este componente:
 
-  // Simula un clic (posición del botón)
-  const mockEvent = {
-    target: {
-      getBoundingClientRect: () => ({ left: 100 })
-    }
-  } as MouseEvent;
+import { Injectable, ComponentFactoryResolver, ApplicationRef, Injector } from '@angular/core';
+import { PopupGlobalInfoPricingsComponent } from './popup-global-info-pricings.component';
+import { PricingType } from 'src/app/enums/pricingType';
+import { Observable, of, Subject } from 'rxjs';
+import { PopupServiceBase } from 'src/app/campaign-modification/controls/component-popup-base/popup-service-base.service';
 
-  const popupSpy = spyOn(component['popupService'], 'openPopup').and.returnValue(of([]));
+@Injectable({
+  providedIn: 'root',
+})
+export class PopupService extends PopupServiceBase {
 
-  component.openModal(mockEvent, PricingType.lease);
+  constructor(
+    private resolver: ComponentFactoryResolver,
+    protected override appRef: ApplicationRef,
+    private injector: Injector
+  ) { 
+    super(appRef);
+  }
 
-  expect(popupSpy).toHaveBeenCalledWith(
-    'Global lease pricings',
-    PricingType.lease,
-    fakeLeasePricings,
-    150,
-    100
-  );
-});
+  openPopup(title: string, priceType: PricingType, data?: any, positionTop?: number, positionLeft?: number): Observable<any> {
+    if (this.isPopupOpen) return of(null);
 
+    const factory = this.resolver.resolveComponentFactory(PopupGlobalInfoPricingsComponent);
+    this.popupControl = factory.create(this.injector);
 
-it('should open modal with loan pricing data when pricingType is loan', () => {
-  const fakeLoanPricings = [{ pricingId: 'loan1' }] as any;
-  component.campaignLoanPrices = fakeLoanPricings;
+    this.popupControl.instance.title = title;
+    this.popupControl.instance.priceType = priceType;
+    this.popupControl.instance.data = data;
+    this.popupControl.instance.positionTop = positionTop;
+    this.popupControl.instance.positionLeft = positionLeft;
 
-  const mockEvent = {
-    target: {
-      getBoundingClientRect: () => ({ left: 200 })
-    }
-  } as MouseEvent;
+    this.currentPopupSubject = new Subject<any>();
 
-  const popupSpy = spyOn(component['popupService'], 'openPopup').and.returnValue(of([]));
+    this.popupControl.instance.onCloneItem.subscribe((cloneData: any)=> {
+      this.currentPopupSubject?.next(cloneData);
+    });
 
-  component.openModal(mockEvent, PricingType.loan);
+    this.appRef.attachView(this.popupControl.hostView);
+    document.body.appendChild(this.popupControl.location.nativeElement);
 
-  expect(popupSpy).toHaveBeenCalledWith(
-    'Global loan pricings',
-    PricingType.loan,
-    fakeLoanPricings,
-    150,
-    200
-  );
-});
+    this.isPopupOpen = true;
 
-it('should open modal with sale pricing data when pricingType is sale', () => {
-  const fakeSalePricings = [{ pricingId: 'sale1' }] as any;
-  component.campaignSalePrices = fakeSalePricings;
+    return this.currentPopupSubject?.asObservable();
+  }
+}
 
-  const mockEvent = {
-    target: {
-      getBoundingClientRect: () => ({ left: 300 })
-    }
-  } as MouseEvent;
+Esto es lo que tengo:
 
-  const popupSpy = spyOn(component['popupService'], 'openPopup').and.returnValue(of([]));
+import { TestBed } from "@angular/core/testing";
+import { PopupService } from "./popup-service.service";
 
-  component.openModal(mockEvent, PricingType.sale);
+fdescribe('PopupService', () => {
+    let service: PopupService
 
-  expect(popupSpy).toHaveBeenCalledWith(
-    'Global sale pricings',
-    PricingType.sale,
-    fakeSalePricings,
-    150,
-    300
-  );
+    beforeEach(() => {
+        service = TestBed.inject(PopupService);
+    });
+
+    it('should be created', () => {
+        expect(service).toBeTruthy();
+    });
 });
