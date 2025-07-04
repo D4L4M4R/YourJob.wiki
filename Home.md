@@ -1,10 +1,18 @@
-it('should apply global loan info if confirmed in onShowLoanGlobalInfoChange', () => {
-  spyOn<any>(component, 'openGenericConfirmDialog').and.returnValue(of(true));
-  component.campaignLoanPrices = [{ pricingId: 'globalLoan' } as any];
+it('should uncheck all availability flags when onUseGlobal is true', () => {
+  component.marketplaceId = '123';
+  component.campaignMarketplaceDetailConfig = fakeCampaignMarketplaceDetailConfig;
 
-  fakeCampaignMarketplaceDetailConfig.loanPrices = [{ pricingId: 'old' }];
-  component.onShowLoanGlobalInfoChange({ checked: true, source: {} });
+  spyOn(component, 'onLeaseAvailableChange').and.callThrough();
+  spyOn(component, 'onLoanAvailableChange').and.callThrough();
+  spyOn(component, 'onSaleAvailableChange').and.callThrough();
 
-  expect(fakeCampaignMarketplaceDetailConfig.SetLoanPrices).toHaveBeenCalled();
-  expect(component.mainForm.dirty).toBeTrue();
+  component.onUseGlobal(true);
+
+  expect(component.campaignMarketplaceDetailConfig.leaseAvailableChecked).toBeFalse();
+  expect(component.campaignMarketplaceDetailConfig.loanAvailableChecked).toBeFalse();
+  expect(component.campaignMarketplaceDetailConfig.saleAvailableChecked).toBeFalse();
+
+  expect(component.onLeaseAvailableChange).toHaveBeenCalledWith(false);
+  expect(component.onLoanAvailableChange).toHaveBeenCalledWith(false);
+  expect(component.onSaleAvailableChange).toHaveBeenCalledWith(false);
 });
