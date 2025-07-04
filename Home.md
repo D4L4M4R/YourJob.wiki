@@ -1,95 +1,13 @@
-// Test para ngOnInit
-it('should initialize form on ngOnInit', () => {
-  component.ngOnInit();
-  expect(component.mainForm).toBeDefined();
-  expect(component.mainForm.get('lease')).toBeTruthy();
-  expect(component.mainForm.get('loan')).toBeTruthy();
-  expect(component.mainForm.get('sale')).toBeTruthy();
-});
+En el test 'should call deletePricings on submit if samePricesAsGlobals is true' en la línea
+mockCampaignModificationService.deletePricings.and.returnValue(of({}));
+Me dice esto:
 
-// Test para onLeaseAvailableChange
-it('should clear leaseForm when leaseAvailable is unchecked', () => {
-  spyOn(component.leaseForm, 'clear').and.callThrough();
+Property 'and' does not exist on type '(campaignId: string, marketplaceId: string, countrySource: string, hasChanged: boolean, draft: boolean) => Observable<any>'.ts(2339)
 
-  component.onLeaseAvailableChange({ checked: false });
+En el test 'should open modal with correct parameters on openModal', en la línea
+const fakeEvent = { target: { getBoundingClientRect: () => ({ left: 100 }) } } as MouseEvent;
 
-  expect(component.leaseForm.clear).toHaveBeenCalled();
-  expect(fakeCampaignMarketplaceDetailConfig.leaseAvailableChecked).toBeFalse();
-});
+me dice esto:
 
-// Test para onLoanAvailableChange
-it('should clear loanForm when loanAvailable is unchecked', () => {
-  spyOn(component.loanForm, 'clear').and.callThrough();
-
-  component.onLoanAvailableChange({ checked: false });
-
-  expect(component.loanForm.clear).toHaveBeenCalled();
-  expect(fakeCampaignMarketplaceDetailConfig.loanAvailableChecked).toBeFalse();
-});
-
-// Test para onSaleAvailableChange
-it('should clear saleForm when saleAvailable is unchecked', () => {
-  spyOn(component.saleForm, 'clear').and.callThrough();
-
-  component.onSaleAvailableChange({ checked: false });
-
-  expect(component.saleForm.clear).toHaveBeenCalled();
-  expect(fakeCampaignMarketplaceDetailConfig.saleAvailableChecked).toBeFalse();
-});
-
-// Test para onUseGlobal(true)
-it('should reset checks when onUseGlobal is true', () => {
-  spyOn(component, 'onLeaseAvailableChange').and.callThrough();
-  spyOn(component, 'onLoanAvailableChange').and.callThrough();
-  spyOn(component, 'onSaleAvailableChange').and.callThrough();
-
-  component.onUseGlobal(true);
-
-  expect(fakeCampaignMarketplaceDetailConfig.leaseAvailableChecked).toBeFalse();
-  expect(fakeCampaignMarketplaceDetailConfig.loanAvailableChecked).toBeFalse();
-  expect(fakeCampaignMarketplaceDetailConfig.saleAvailableChecked).toBeFalse();
-
-  expect(component.onLeaseAvailableChange).toHaveBeenCalled();
-  expect(component.onLoanAvailableChange).toHaveBeenCalled();
-  expect(component.onSaleAvailableChange).toHaveBeenCalled();
-});
-
-// Test para onSubmit con samePricesAsGlobals = true
-it('should call deletePricings on submit if samePricesAsGlobals is true', () => {
-  component.marketplaceId = '123';
-  component.samePricesAsGlobals = true;
-  mockCampaignModificationService.deletePricings.and.returnValue(of({}));
-
-  component.onSubmit();
-
-  expect(mockCampaignModificationService.deletePricings).toHaveBeenCalled();
-});
-
-// Test para canDeactivate con formulario sucio
-it('should open confirm dialog on canDeactivate if form is dirty', fakeAsync(() => {
-  component.mainForm.markAsDirty();
-  spyOn<any>(component, 'openGenericConfirmDialog').and.returnValue(of(true));
-
-  let result = false;
-  component.canDeactivate().subscribe(r => result = r);
-  tick();
-
-  expect(component['openGenericConfirmDialog']).toHaveBeenCalled();
-  expect(result).toBeTrue();
-}));
-
-// Test para openModal
-it('should open modal with correct parameters on openModal', () => {
-  spyOn(component['popupService'], 'openPopup').and.returnValue(of([]));
-  const fakeEvent = { target: { getBoundingClientRect: () => ({ left: 100 }) } } as MouseEvent;
-
-  component.openModal(fakeEvent, PricingType.sale);
-
-  expect(component['popupService'].openPopup).toHaveBeenCalledWith(
-    'Global sale pricings',
-    PricingType.sale,
-    component.campaignSalePrices,
-    150,
-    100
-  );
-});
+Conversion of type '{ target: { getBoundingClientRect: () => { left: number; }; }; }' to type 'MouseEvent' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type '{ target: { getBoundingClientRect: () => { left: number; }; }; }' is missing the following properties from type 'MouseEvent': altKey, button, buttons, clientX, and 44 more.ts(2352)
