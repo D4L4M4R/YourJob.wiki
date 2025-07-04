@@ -1,12 +1,27 @@
-[PopupService](http://localhost:9876/context.html?spec=PopupService) > [should be created](http://localhost:9876/context.html?spec=PopupService%20should%20be%20created)
-TypeError: Cannot read properties of undefined (reading 'subscribe')
-    at new ChangeDetectionSchedulerImpl (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:33388:54)
-    at Object.factory (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:33573:100)
-    at callback (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3237:47)
-    at runInInjectorProfilerContext (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:872:9)
-    at R3Injector.hydrate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3236:21)
-    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3099:33)
-    at injectInjectorOnly (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:1107:40)
-    at ɵɵinject (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:1113:60)
-    at Object.factory (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3343:29)
-    at http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3237:47
+import { Injectable, ComponentRef, ComponentFactoryResolver, ApplicationRef, Injector } from '@angular/core';
+import { Observable, Subject } from 'rxjs';
+
+@Injectable({
+  providedIn: 'root',
+})
+export abstract class PopupServiceBase {
+  protected popupControl?: ComponentRef<any>;
+  protected isPopupOpen: boolean = false;
+
+  protected currentPopupSubject?: Subject<any>;
+
+  constructor(
+    protected appRef: ApplicationRef,
+  ) { }
+
+  protected abstract openPopup(title: string, data?: any, positionTop?: number, positionLeft?: number): Observable<any>;
+
+  closePopup(): void {
+    if (this.popupControl){
+      this.appRef.detachView(this.popupControl.hostView);
+      this.popupControl.destroy();
+    }
+
+    this.isPopupOpen = false;
+  }
+}
