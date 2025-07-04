@@ -1,14 +1,10 @@
-it('should create campaignMarketplaces array if undefined in persistCampaignResolvedPricings', () => {
-  component.marketplaceId = 'xyz';
-  component.campaignDetailResolved = {
-    campaignDetail: {}
-  } as any;
+it('should apply global lease info if confirmed in onShowLeaseGlobalInfoChange', () => {
+  spyOn<any>(component, 'openGenericConfirmDialog').and.returnValue(of(true));
+  component.campaignLeasePricings = [{ pricingId: 'globalLease' } as any];
 
-  const sale = [{ pricingId: 's1' }] as any;
+  fakeCampaignMarketplaceDetailConfig.pricings = [{ pricingId: 'old' }];
+  component.onShowLeaseGlobalInfoChange({ checked: true, source: {} });
 
-  (component as any).persistCampaignResolvedPricings(undefined, sale, undefined, undefined);
-
-  const cm = component.campaignDetailResolved.campaignDetail!.campaignMarketplaces![0];
-  expect(cm.marketplaceId).toBe('xyz');
-  expect(cm.salePrices).toEqual(sale);
+  expect(fakeCampaignMarketplaceDetailConfig.SetLeasePrices).toHaveBeenCalled();
+  expect(component.mainForm.dirty).toBeTrue();
 });
