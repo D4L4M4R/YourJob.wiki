@@ -1,37 +1,46 @@
-  it('should return of(null) if popup is already open', (done) => {
-    (service as any).isPopupOpen = true;
-
-    service.openPopup('Already Open', PricingType.lease).subscribe(value => {
-      expect(value).toBeNull();
-      done();
-    });
-  });
-
-
-  it('should create and configure popup correctly when none is open', () => {
-    const result$ = service.openPopup('Lease Popup', PricingType.lease, ['data'], 100, 200);
-
-    expect(resolverSpy.resolveComponentFactory).toHaveBeenCalled();
-    expect(fakeInstance.title).toBe('Lease Popup');
-    expect(fakeInstance.priceType).toBe(PricingType.lease);
-    expect(fakeInstance.data).toEqual(['data']);
-    expect(fakeInstance.positionTop).toBe(100);
-    expect(fakeInstance.positionLeft).toBe(200);
-    expect((service as any).isPopupOpen).toBeTrue();
-    expect(result$).toBeTruthy();
-  });
-
-
-  it('should emit value through returned observable when onCloneItem emits', (done) => {
-    const result$ = service.openPopup('Emit Test', PricingType.sale);
-
-    const emittedValue = { clone: 'test' };
-
-    result$.subscribe(value => {
-      expect(value).toEqual(emittedValue);
-      done();
-    });
-
-    fakeInstance.onCloneItem.next(emittedValue);
-  });
-});
+[PopupService](http://localhost:9876/context.html?spec=PopupService) > [should emit value through returned observable when onCloneItem emits](http://localhost:9876/context.html?spec=PopupService%20should%20emit%20value%20through%20returned%20observable%20when%20onCloneItem%20emits)
+TypeError: view.attachToAppRef is not a function
+    at ApplicationRef.attachView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:32902:14)
+    at PopupService.openPopup (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/pricing-modification/per-channel/popup-global-info/popup-service.service.ts:38:17)
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/pricing-modification/per-channel/popup-global-info/popup-service.service.spec.ts:91:33)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
+    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
+    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:213:38)
+    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:231:32)
+    at <Jasmine>
+TypeError: view.destroy is not a function
+    at forEach (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:32935:56)
+    at Array.forEach (<anonymous>)
+    at ApplicationRef.ngOnDestroy (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:32935:33)
+    at R3Injector.destroy (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3020:25)
+    at NgModuleRef.destroy (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:19024:41)
+    at TestBedImpl.tearDownTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2162:33)
+    at TestBedImpl.resetTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1921:26)
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2282:21)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+[PopupService](http://localhost:9876/context.html?spec=PopupService) > [should create and configure popup correctly when none is open](http://localhost:9876/context.html?spec=PopupService%20should%20create%20and%20configure%20popup%20correctly%20when%20none%20is%20open)
+TypeError: view.attachToAppRef is not a function
+    at ApplicationRef.attachView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:32902:14)
+    at PopupService.openPopup (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/pricing-modification/per-channel/popup-global-info/popup-service.service.ts:38:17)
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/pricing-modification/per-channel/popup-global-info/popup-service.service.spec.ts:77:33)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
+    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
+    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:216:38)
+    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:234:32)
+    at <Jasmine>
+TypeError: view.destroy is not a function
+    at forEach (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:32935:56)
+    at Array.forEach (<anonymous>)
+    at ApplicationRef.ngOnDestroy (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:32935:33)
+    at R3Injector.destroy (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3020:25)
+    at NgModuleRef.destroy (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:19024:41)
+    at TestBedImpl.tearDownTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2162:33)
+    at TestBedImpl.resetTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1921:26)
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2282:21)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
