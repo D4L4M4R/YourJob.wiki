@@ -1,36 +1,31 @@
-En este test:
+it('should reset checks when onUseGlobal is true', () => {
+  // Asegúrate de inicializar completamente campaignMarketplaceDetailConfig
+  component.campaignMarketplaceDetailConfig = {
+    leaseAvailableChecked: true,
+    loanAvailableChecked: true,
+    saleAvailableChecked: true,
+    leaseGlobalInfoChecked: false,
+    saleGlobalInfoChecked: false,
+    loanGlobalInfoChecked: false,
+    SetSalePrices: jasmine.createSpy('SetSalePrices'),
+    CleanSalePrices: jasmine.createSpy('CleanSalePrices'),
+    SetLeasePrices: jasmine.createSpy('SetLeasePrices'),
+    CleanLeasePrices: jasmine.createSpy('CleanLeasePrices'),
+    SetLoanPrices: jasmine.createSpy('SetLoanPrices'),
+    CleanLoanPrices: jasmine.createSpy('CleanLoanPrices'),
+  };
 
-  it('should reset checks when onUseGlobal is true', () => {
-    spyOn(component, 'onLeaseAvailableChange').and.callThrough();
-    spyOn(component, 'onLoanAvailableChange').and.callThrough();
-    spyOn(component, 'onSaleAvailableChange').and.callThrough();
+  spyOn(component, 'onLeaseAvailableChange').and.callThrough();
+  spyOn(component, 'onLoanAvailableChange').and.callThrough();
+  spyOn(component, 'onSaleAvailableChange').and.callThrough();
 
-    component.onUseGlobal(true);
+  component.onUseGlobal(true);
 
-    expect(fakeCampaignMarketplaceDetailConfig.leaseAvailableChecked).toBeFalse();
-    expect(fakeCampaignMarketplaceDetailConfig.loanAvailableChecked).toBeFalse();
-    expect(fakeCampaignMarketplaceDetailConfig.saleAvailableChecked).toBeFalse();
+  expect(component.campaignMarketplaceDetailConfig.leaseAvailableChecked).toBeFalse();
+  expect(component.campaignMarketplaceDetailConfig.loanAvailableChecked).toBeFalse();
+  expect(component.campaignMarketplaceDetailConfig.saleAvailableChecked).toBeFalse();
 
-    expect(component.onLeaseAvailableChange).toHaveBeenCalled();
-    expect(component.onLoanAvailableChange).toHaveBeenCalled();
-    expect(component.onSaleAvailableChange).toHaveBeenCalled();
-  });
-
-Me devuelve esto:
-
-Expected undefined to be false.
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/pricing-modification/per-channel/marketplace-pricings/marketplace-pricings.component.spec.ts:238:71)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-Expected undefined to be false.
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/pricing-modification/per-channel/marketplace-pricings/marketplace-pricings.component.spec.ts:239:70)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-Expected undefined to be false.
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/pricing-modification/per-channel/marketplace-pricings/marketplace-pricings.component.spec.ts:240:70)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-[MarketplacePricingsComponent](http://localhost:9876/context.html?spec=MarketplacePricingsComponent)
+  expect(component.onLeaseAvailableChange).toHaveBeenCalledWith(false);
+  expect(component.onLoanAvailableChange).toHaveBeenCalledWith(false);
+  expect(component.onSaleAvailableChange).toHaveBeenCalledWith(false);
+});
