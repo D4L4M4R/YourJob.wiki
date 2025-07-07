@@ -1,64 +1,91 @@
-De este componente:
-
-import { Injectable } from '@angular/core';
-import { BehaviorSubject, catchError, Observable, of, Subject } from 'rxjs';
-import { CampaignMarketplaceModify, EditingPricingData, FormStatusByType, PricingDetail, SalePriceDetail } from '../campaign-detail';
-import { OmegaServiceBase } from 'src/app/core/omegaServiceBase.service';
-import { FormStatus } from 'src/app/images-modification/ImagesModificationEntity';
-import { PricingType } from 'src/app/enums/pricingType';
-import { EnumStatusApiCall } from 'src/app/enums/enumStatusApiCall';
+import { TestBed } from '@angular/core/testing';
+import { PricingService } from './pricing-modification.service';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { environment } from 'src/environments/environment';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { CallAPIResult } from 'src/app/core/common';
+import { EnumStatusApiCall } from 'src/app/enums/enumStatusApiCall';
 
-@Injectable({
-  providedIn: 'root'
-})
-export class PricingService extends OmegaServiceBase {
-  constructor(private http: HttpClient) {
-    super();
-  }
+describe('PricingService', () => {
+  let service: PricingService;
+  let httpMock: HttpTestingController;
 
-  private formStatusSubject = new Subject<FormStatusByType>();
-  public formStatusAction$: Observable<FormStatusByType> = this.formStatusSubject.asObservable();
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule],
+      providers: [PricingService]
+    });
 
-  setFormStatus(formStatus: FormStatus, type: PricingType): void {
-    this.formStatusSubject.next({ formStatus, type });
-  }
+    service = TestBed.inject(PricingService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
 
 
-  private editingPricingIdSubject = new Subject<EditingPricingData>();
-  public editingPricingIdAction$: Observable<EditingPricingData> = this.editingPricingIdSubject.asObservable();
+  it('should not call HTTP DELETE if hasChanged is false', () => {
+    service.deletePricings('123', '456', 'ES', false, false).subscribe(response => {
+      expect(response.status).toBe(EnumStatusApiCall.NoCall);
+      expect(response.message).toBe(EnumStatusApiCall.NoCall);
+    });
 
-  setCurrentPricing(data: EditingPricingData): void {    
-    this.editingPricingIdSubject.next(data);
-  }
+    httpMock.expectNone(`${environment.uriOmega}Campaigns/123/Marketplaces/456/Prices?countrySource=ES`);
+  });
 
-  deletePricings(campaignId: string, marketplaceId: string, countrySource: string, hasChanged: boolean, draft: boolean): Observable<any> {
-      const urlPricings = `${environment.uriOmega}Campaigns/${draft?"drafts/":""}${campaignId}/Marketplaces/${marketplaceId}/Prices?countrySource=${countrySource}`;
-  
-      if (!hasChanged)
-        return of({ status: EnumStatusApiCall.NoCall, message: EnumStatusApiCall.NoCall });
-  
-      return this.http.delete(urlPricings, {responseType: 'text' as 'json'}).pipe(
-        //retry(3)
-        catchError(this.handleHttpErrorWithNoError)
-      );
-    }
-  
-    updatePricings(campaignId: string, marketplaceId: string, campaignMarketplaceDetail: CampaignMarketplaceModify, countrySource: string, draft: boolean): Observable<Object | CallAPIResult> {
+  it('should call DELETE with correct URL when draft is false', () => {
+    const campaignId = '123';
+    const marketplaceId = '456';
+    const countrySource = 'ES';
+    const draft = false;
 
-      console.log('updatePricings: ');
-      console.log(campaignMarketplaceDetail);
+    service.deletePricings(campaignId, marketplaceId, countrySource, true, draft).subscribe();
 
-      const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
-      const urlPricings = `${environment.uriOmega}Campaigns/${draft?"drafts/":""}${campaignId}/Marketplaces/${marketplaceId}/Prices?countrySource=${countrySource}`;
-  
-      return this.http.put(urlPricings, campaignMarketplaceDetail, {headers: headers, responseType: 'text' as 'json'}).pipe(
-        catchError(this.handleHttpErrorWithNoError)
-      );    
-    }
-}
+    const req = httpMock.expectOne(`${environment.uriOmega}Campaigns/123/Marketplaces/456/Prices?countrySource=ES`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush({});
+  });
 
-Necesito tests para los métodos deletePricings y updatePricings.
-Además quiero que en los tests se compruebe que la ruta sea correcta
+  it('should call DELETE with correct URL when draft is true', () => {
+    const campaignId = '123';
+    const marketplaceId = '456';
+    const countrySource = 'ES';
+    const draft = true;
+
+    service.deletePricings(campaignId, marketplaceId, countrySource, true, draft).subscribe();
+
+    const req = httpMock.expectOne(`${environment.uriOmega}Campaigns/drafts/123/Marketplaces/456/Prices?countrySource=ES`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush({});
+  });
+
+
+  it('should call PUT with correct URL and body when draft is false', () => {
+    const campaignId = '123';
+    const marketplaceId = '456';
+    const countrySource = 'ES';
+    const draft = false;
+    const mockBody = { some: 'data' };
+
+    service.updatePricings(campaignId, marketplaceId, mockBody as any, countrySource, draft).subscribe();
+
+    const req = httpMock.expectOne(`${environment.uriOmega}Campaigns/123/Marketplaces/456/Prices?countrySource=ES`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual(mockBody);
+    expect(req.request.headers.get('Content-Type')).toBe('application/json');
+    req.flush({});
+  });
+
+  it('should call PUT with correct URL when draft is true', () => {
+    const campaignId = '123';
+    const marketplaceId = '456';
+    const countrySource = 'ES';
+    const draft = true;
+    const mockBody = { salePrices: [], pricings: [], loanPrices: [] };
+
+    service.updatePricings(campaignId, marketplaceId, mockBody as any, countrySource, draft).subscribe();
+
+    const req = httpMock.expectOne(`${environment.uriOmega}Campaigns/drafts/123/Marketplaces/456/Prices?countrySource=ES`);
+    expect(req.request.method).toBe('PUT');
+    req.flush({});
+  });
+});
