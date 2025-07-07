@@ -1,3 +1,5 @@
+De este componente:
+
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, catchError, Observable, of, Subject } from 'rxjs';
 import { CampaignMarketplaceModify, EditingPricingData, FormStatusByType, PricingDetail, SalePriceDetail } from '../campaign-detail';
@@ -57,3 +59,6 @@ export class PricingService extends OmegaServiceBase {
       );    
     }
 }
+
+Necesito tests para los métodos deletePricings y updatePricings.
+Además quiero que en los tests se compruebe que la ruta sea correcta
