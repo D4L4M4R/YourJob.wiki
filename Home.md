@@ -1,59 +1,6 @@
-it('should return early if duplicate lease/loan pricing is detected', () => {
-  const formValue = {
-    pricingId: '123',
-    vat: 0.21,
-    monthFee: 100,
-    downPayment: 0,
-    termInMonths: 12
-  };
-  component.status = FormStatus.New;
-  component.pricingType = PricingType.lease;
-
-  spyOn(component, 'checkDuplicateLeaseLoanPricing').and.returnValue(true);
-  spyOn(component, 'checkDuplicateLeaseLoanId').and.returnValue(false);
-  const saveSpy = spyOn(component as any, 'saveItem');
-  const stopSpy = spyOn(component as any, 'stopEditing');
-
-  component.form.setValue(formValue);
-  component.savePricing();
-
-  expect(saveSpy).not.toHaveBeenCalled();
-  expect(stopSpy).not.toHaveBeenCalled();
-});
-
-
-
-it('should calculate monthFeeExcludingTaxes and save item for lease pricing', () => {
-  const formValue = {
-    pricingId: '123',
-    vat: 0.21,
-    monthFee: 121,
-    downPayment: 0,
-    termInMonths: 12
-  };
-
-  const expectedMonthFeeExcludingTaxes = 100;
-
-  component.status = FormStatus.New;
-  component.pricingType = PricingType.lease;
-
-  spyOn(component, 'checkDuplicateLeaseLoanPricing').and.returnValue(false);
-  spyOn(component, 'checkDuplicateLeaseLoanId').and.returnValue(false);
-  const saveSpy = spyOn(component as any, 'saveItem');
-  const stopSpy = spyOn(component as any, 'stopEditing');
-
-  component.form = fb.group({
-    pricingId: [formValue.pricingId],
-    vat: [formValue.vat],
-    monthFee: [formValue.monthFee],
-    downPayment: [formValue.downPayment],
-    termInMonths: [formValue.termInMonths]
-  });
-
-  component.savePricing();
-
-  expect(saveSpy).toHaveBeenCalled();
-  const savedData = saveSpy.calls.mostRecent().args[0];
-  expect(savedData.monthFeeExcludingTaxes).toBeCloseTo(expectedMonthFeeExcludingTaxes, 1);
-  expect(stopSpy).toHaveBeenCalled();
-});
+[PricingEditComponent](http://localhost:9876/context.html?spec=PricingEditComponent) > [should return early if duplicate lease/loan pricing is detected](http://localhost:9876/context.html?spec=PricingEditComponent%20should%20return%20early%20if%20duplicate%20lease%2Floan%20pricing%20is%20detected)
+Expected spy stopEditing not to have been called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/pricing-modification/pricing-orchestrator/pricing-edit/pricing-edit.component.spec.ts:346:25)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
