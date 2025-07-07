@@ -1,60 +1,59 @@
-  it('should return false for leaseDisabled when global info is false', () => {
-    const cfg = new CampaignMarketplaceDetailConfig(mockDetail, false, true, true);
-    cfg.leaseAvailableChecked = true;
-    expect(cfg.leaseDisabled).toBeFalse();
-  });
+import { Injectable } from '@angular/core';
+import { BehaviorSubject, catchError, Observable, of, Subject } from 'rxjs';
+import { CampaignMarketplaceModify, EditingPricingData, FormStatusByType, PricingDetail, SalePriceDetail } from '../campaign-detail';
+import { OmegaServiceBase } from 'src/app/core/omegaServiceBase.service';
+import { FormStatus } from 'src/app/images-modification/ImagesModificationEntity';
+import { PricingType } from 'src/app/enums/pricingType';
+import { EnumStatusApiCall } from 'src/app/enums/enumStatusApiCall';
+import { environment } from 'src/environments/environment';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { CallAPIResult } from 'src/app/core/common';
 
-  it('should return false for leaseDisabled when global info is true but not checked', () => {
-    const cfg = new CampaignMarketplaceDetailConfig(mockDetail, true, true, true);
-    cfg.leaseAvailableChecked = true;
-    cfg.leaseGlobalInfoChecked = false;
-    expect(cfg.leaseDisabled).toBeFalse();
-  });
+@Injectable({
+  providedIn: 'root'
+})
+export class PricingService extends OmegaServiceBase {
+  constructor(private http: HttpClient) {
+    super();
+  }
 
-  it('should return true for leaseDisabled when global info is true and checked', () => {
-    const cfg = new CampaignMarketplaceDetailConfig(mockDetail, true, true, true);
-    cfg.leaseAvailableChecked = true;
-    cfg.leaseGlobalInfoChecked = true;
-    expect(cfg.leaseDisabled).toBeTrue();
-  });
+  private formStatusSubject = new Subject<FormStatusByType>();
+  public formStatusAction$: Observable<FormStatusByType> = this.formStatusSubject.asObservable();
 
-  it('should return false for saleDisabled when global info is false', () => {
-    const cfg = new CampaignMarketplaceDetailConfig(mockDetail, true, true, false);
-    cfg.saleAvailableChecked = true;
-    expect(cfg.saleDisabled).toBeFalse();
-  });
+  setFormStatus(formStatus: FormStatus, type: PricingType): void {
+    this.formStatusSubject.next({ formStatus, type });
+  }
 
-  it('should return false for saleDisabled when global info is true but not checked', () => {
-    const cfg = new CampaignMarketplaceDetailConfig(mockDetail, true, true, true);
-    cfg.saleAvailableChecked = true;
-    cfg.saleGlobalInfoChecked = false;
-    expect(cfg.saleDisabled).toBeFalse();
-  });
 
-  it('should return true for saleDisabled when global info is true and checked', () => {
-    const cfg = new CampaignMarketplaceDetailConfig(mockDetail, true, true, true);
-    cfg.saleAvailableChecked = true;
-    cfg.saleGlobalInfoChecked = true;
-    expect(cfg.saleDisabled).toBeTrue();
-  });
+  private editingPricingIdSubject = new Subject<EditingPricingData>();
+  public editingPricingIdAction$: Observable<EditingPricingData> = this.editingPricingIdSubject.asObservable();
 
-  it('should return false for loanDisabled when global info is false', () => {
-    const cfg = new CampaignMarketplaceDetailConfig(mockDetail, true, false, true);
-    cfg.loanAvailableChecked = true;
-    expect(cfg.loanDisabled).toBeFalse();
-  });
+  setCurrentPricing(data: EditingPricingData): void {    
+    this.editingPricingIdSubject.next(data);
+  }
 
-  it('should return false for loanDisabled when global info is true but not checked', () => {
-    const cfg = new CampaignMarketplaceDetailConfig(mockDetail, true, true, true);
-    cfg.loanAvailableChecked = true;
-    cfg.loanGlobalInfoChecked = false;
-    expect(cfg.loanDisabled).toBeFalse();
-  });
+  deletePricings(campaignId: string, marketplaceId: string, countrySource: string, hasChanged: boolean, draft: boolean): Observable<any> {
+      const urlPricings = `${environment.uriOmega}Campaigns/${draft?"drafts/":""}${campaignId}/Marketplaces/${marketplaceId}/Prices?countrySource=${countrySource}`;
+  
+      if (!hasChanged)
+        return of({ status: EnumStatusApiCall.NoCall, message: EnumStatusApiCall.NoCall });
+  
+      return this.http.delete(urlPricings, {responseType: 'text' as 'json'}).pipe(
+        //retry(3)
+        catchError(this.handleHttpErrorWithNoError)
+      );
+    }
+  
+    updatePricings(campaignId: string, marketplaceId: string, campaignMarketplaceDetail: CampaignMarketplaceModify, countrySource: string, draft: boolean): Observable<Object | CallAPIResult> {
 
-  it('should return true for loanDisabled when global info is true and checked', () => {
-    const cfg = new CampaignMarketplaceDetailConfig(mockDetail, true, true, true);
-    cfg.loanAvailableChecked = true;
-    cfg.loanGlobalInfoChecked = true;
-    expect(cfg.loanDisabled).toBeTrue();
-  });
-});
+      console.log('updatePricings: ');
+      console.log(campaignMarketplaceDetail);
+
+      const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
+      const urlPricings = `${environment.uriOmega}Campaigns/${draft?"drafts/":""}${campaignId}/Marketplaces/${marketplaceId}/Prices?countrySource=${countrySource}`;
+  
+      return this.http.put(urlPricings, campaignMarketplaceDetail, {headers: headers, responseType: 'text' as 'json'}).pipe(
+        catchError(this.handleHttpErrorWithNoError)
+      );    
+    }
+}
