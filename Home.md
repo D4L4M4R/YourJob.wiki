@@ -1,63 +1,26 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BrandsComponent } from './brands.component';
-import { OwnersService } from '../owners.service';
-import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { of, Subject } from 'rxjs';
-import { DebugElement } from '@angular/core';
-import { By } from '@angular/platform-browser';
-
-describe('BrandsComponent', () => {
-  let component: BrandsComponent;
-  let fixture: ComponentFixture<BrandsComponent>;
-  let mockOwnersService: any;
-  let brandChanged$: Subject<any>;
-
-  beforeEach(async () => {
-    brandChanged$ = new Subject();
-
-    mockOwnersService = {
-      brandChangedAction$: brandChanged$
-    };
-
-    await TestBed.configureTestingModule({
-      declarations: [BrandsComponent],
-      imports: [FormsModule, ReactiveFormsModule],
-      providers: [
-        { provide: OwnersService, useValue: mockOwnersService }
-      ]
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(BrandsComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should update FormControl, placeholder, brands and emit value when data is received', () => {
-    const spyEmit = spyOn(component.onBrandAssigned, 'next');
-
-    const testData = {
-      id: 'BrandA',
-      brands: ['BrandA', 'BrandB']
-    };
-
-    brandChanged$.next(testData);
-    fixture.detectChanges();
-
-    expect(component.brandsFC.value).toBe('BrandA');
-    expect(component.brands).toEqual(testData.brands);
-    expect(component.placeHolder).toBe('Select one option');
-    expect(spyEmit).toHaveBeenCalledWith('BrandA');
-  });
-
-  it('should set placeholder to default if brands list is empty or invalid', () => {
-    const testData = {
-      id: '',
-      brands: ['']
-    };
-
-    brandChanged$.next(testData);
-    fixture.detectChanges();
-
-    expect(component.placeHolder).toBe('Select one owner first with data');
-  });
-});
+[BrandsComponent](http://localhost:9876/context.html?spec=BrandsComponent) > [should update FormControl, placeholder, brands and emit value when data is received](http://localhost:9876/context.html?spec=BrandsComponent%20should%20update%20FormControl%2C%20placeholder%2C%20brands%20and%20emit%20value%20when%20data%20is%20received)
+Error: NG0301: Export of name 'matAutocomplete' not found! Find more at https://angular.dev/errors/NG0301
+error properties: Object({ code: -301 })
+    at cacheMatchingLocalNames (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12931:23)
+    at resolveDirectives (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12679:13)
+    at elementStartFirstCreatePass (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:24301:5)
+    at ɵɵelementStart (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:24337:11)
+    at templateFn (ng:///BrandsComponent.js:22:5)
+    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
+    at renderView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13366:13)
+    at createAndRenderEmbeddedLView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13436:9)
+    at TemplateRef.createEmbeddedViewImpl (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:14389:31)
+    at ViewContainerRef.createEmbeddedView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:17109:37)
+[BrandsComponent](http://localhost:9876/context.html?spec=BrandsComponent) > [should set placeholder to default if brands list is empty or invalid](http://localhost:9876/context.html?spec=BrandsComponent%20should%20set%20placeholder%20to%20default%20if%20brands%20list%20is%20empty%20or%20invalid)
+Error: NG0301: Export of name 'matAutocomplete' not found! Find more at https://angular.dev/errors/NG0301
+error properties: Object({ code: -301 })
+    at cacheMatchingLocalNames (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12931:23)
+    at resolveDirectives (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12679:13)
+    at elementStartFirstCreatePass (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:24301:5)
+    at ɵɵelementStart (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:24337:11)
+    at templateFn (ng:///BrandsComponent.js:22:5)
+    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
+    at renderView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13366:13)
+    at createAndRenderEmbeddedLView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13436:9)
+    at TemplateRef.createEmbeddedViewImpl (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:14389:31)
+    at ViewContainerRef.createEmbeddedView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:1
