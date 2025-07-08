@@ -1,31 +1,76 @@
-El test:
+De este componente:
 
-  it('should set countryId, countries and emit onCountryAssigned when data is received', () => {
-    const spyEmit = spyOn(component.onCountryAssigned, 'next');
-    const testData = {
-      countryId: 'ES',
-      countries: [{ code: 'ES', name: 'Spain' }] as Country[]
-    };
+import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges } from '@angular/core';
+import { Marketplace } from '../owner';
+import { ActivatedRoute } from '@angular/router';
+import { OwnersService } from '../owners.service';
+import { animateChild, query, style, transition, trigger, useAnimation } from '@angular/animations';
+import { transitionAnimationOut } from '../animations';
 
-    countryChanged$.next(testData);
+@Component({
+  selector: 'pm-marketplaces',
+  templateUrl: './marketplaces.component.html',
+  animations: [
+    trigger('ngIfAnimation', [
+      transition(':enter, :leave', [
+        query('@*', animateChild())
+      ])
+    ]),
+    trigger('easeInOut', [
+      transition('void => *', [
+        useAnimation(transitionAnimationOut, {
+          params: {
+            opacitystart : 0,
+            opacityend : 1
+          }
+        })         
+      ]),
+      transition('* => void', [
+        useAnimation(transitionAnimationOut, {
+          params: {
+            opacitystart : 1,
+            opacityend : 0
+          }
+        })   
+      ])
+    ])
+  ]
+})
+export class MarketplacesComponent implements OnInit, OnChanges {
+  @Input() showFirstLabelMarketplace:boolean=true;
+  @Input() firstLabelMarketplace: string = "ALL";
+  @Input() loading: boolean = false;
+  @Output() onMarketplaceAssigned = new EventEmitter();
 
-    expect(component.countryId).toBe('ES');
-    expect(component.countries).toEqual(testData.countries);
-    expect(spyEmit).toHaveBeenCalledWith('ES');
-  });
+  marketplaces: Marketplace[] = [];
+  marketplaceId: string = "";
+  constructor(private route:ActivatedRoute, private ownersService:OwnersService) { }
 
-Me dice esto:
+  
+  ngOnInit(): void {
+    if(this.ownersService.marketplaceChangedAction$)
+    {
+      this.ownersService.marketplaceChangedAction$.subscribe((data) => 
+      {
+        this.marketplaces = data.marketplaces;
+        this.marketplaceId = data.id;
+        this.onMarketplaceAssigned.next(this.marketplaceId);
+      });
+    }
+  }
+  //When the combo is changed
+  onChange($event: Event) {
+    //method prevents propagation of the same event from being called.
+    $event.stopPropagation();
+    this.onMarketplaceAssigned.next(this.marketplaceId);
+  }
+  //When the input values change
+  ngOnChanges(changes: SimpleChanges): void {
+    this.onMarketplaceAssigned.next(this.marketplaceId);
+  }
 
-[CountriesComponent](http://localhost:9876/context.html?spec=CountriesComponent) > [should set countryId, countries and emit onCountryAssigned when data is received](http://localhost:9876/context.html?spec=CountriesComponent%20should%20set%20countryId%2C%20countries%20and%20emit%20onCountryAssigned%20when%20data%20is%20received)
-Error: NG0301: Export of name 'ngModel' not found! Find more at https://angular.dev/errors/NG0301
-error properties: Object({ code: -301 })
-    at cacheMatchingLocalNames (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12931:23)
-    at resolveDirectives (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12679:13)
-    at elementStartFirstCreatePass (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:24301:5)
-    at ɵɵelementStart (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:24337:11)
-    at templateFn (ng:///CountriesComponent.js:33:5)
-    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
-    at renderView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13366:13)
-    at createAndRenderEmbeddedLView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13436:9)
-    at TemplateRef.createEmbeddedViewImpl (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:14389:31)
-    at ViewContainerRef.createEmbeddedView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:171
+}
+
+Sólo necesito testear el código que está en 
+
+this.ownersService.marketplaceChangedAction$.subscribe((data) => 
