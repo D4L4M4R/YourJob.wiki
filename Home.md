@@ -1,30 +1,13 @@
-import { FormControl } from '@angular/forms';
-import { decimalValidator } from './decimal-validator'; // ruta real según tu proyecto
-
-describe('decimalValidator (integer = true)', () => {
-  const validator = decimalValidator(true);
-
-  it('should return null for valid integers', () => {
+it('should return null for valid decimal values (0-2 decimals)', () => {
     expect(validator(new FormControl('123'))).toBeNull();
-    expect(validator(new FormControl('0'))).toBeNull();
+    expect(validator(new FormControl('123.4'))).toBeNull();
+    expect(validator(new FormControl('123.45'))).toBeNull();
+    expect(validator(new FormControl('0.99'))).toBeNull();
   });
 
-  it('should return error for values with decimals', () => {
-    const result = validator(new FormControl('123.45'));
+  it('should return error for more than 2 decimal places', () => {
+    const result = validator(new FormControl('123.456'));
     expect(result).toEqual({
-      decimal: { valid: false, message: 'Value with no decimal places' }
+      decimal: { valid: false, message: 'Value can have up to 2 decimal places' }
     });
   });
-
-  it('should return error for non-numeric values', () => {
-    const result = validator(new FormControl('abc'));
-    expect(result).toEqual({
-      decimal: { valid: false, message: 'Value with no decimal places' }
-    });
-  });
-
-  it('should return null for empty or null values', () => {
-    expect(validator(new FormControl(''))).toBeNull();
-    expect(validator(new FormControl(null))).toBeNull();
-  });
-});
