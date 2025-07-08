@@ -1,93 +1,18 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DateControlComponent } from './date-control.component';
-import { DatePipe } from '@angular/common';
-import { ReactiveFormsModule, Validators } from '@angular/forms';
-import { MAT_DATE_LOCALE } from '@angular/material/core';
-
-describe('DateControlComponent', () => {
-  let component: DateControlComponent;
-  let fixture: ComponentFixture<DateControlComponent>;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      declarations: [DateControlComponent],
-      imports: [ReactiveFormsModule],
-      providers: [
-        DatePipe,
-        { provide: MAT_DATE_LOCALE, useValue: 'en-US' }
-      ]
-    });
-
-    fixture = TestBed.createComponent(DateControlComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
-  it('should format date string correctly', () => {
-    const formatted = component['formatDateString']('2023-12-01');
-    expect(formatted).toBe('2023-12-01');
-  });
-
-  it('should return null if formatDateString gets invalid input', () => {
-    const formatted = component['formatDateString']('invalid-date');
-    expect(formatted).toBeNull();
-  });
-
-  it('should set value on writeValue', () => {
-    const spy = spyOn(component['form'].get('date')!, 'setValue');
-    component.writeValue('2023-12-01');
-    expect(spy).toHaveBeenCalledWith('2023-12-01');
-  });
-
-  it('should call onChange when valid date is added', () => {
-    const spy = jasmine.createSpy();
-    component.onChange = spy;
-    const date = new Date(2023, 11, 1); // Month is 0-based
-    component.addEvent('change', { value: date } as any);
-    expect(spy).toHaveBeenCalledWith('2023-12-01');
-  });
-
-  it('should not call onChange when invalid date is added', () => {
-    const spy = jasmine.createSpy();
-    component.onChange = spy;
-    component.form.get('date')?.setErrors({ invalid: true });
-    component.addEvent('change', { value: new Date(2023, 11, 1) } as any);
-    expect(spy).not.toHaveBeenCalled();
-  });
-
-  it('should call registerOnChange and registerOnTouched', () => {
-    const changeFn = jasmine.createSpy();
-    const touchedFn = jasmine.createSpy();
-
-    component.registerOnChange(changeFn);
-    component.registerOnTouched(touchedFn);
-
-    expect(component.onChange).toBe(changeFn);
-    expect(component.onTouched).toBe(touchedFn);
-  });
-
-  it('should enable and disable the form correctly', () => {
-    component.setDisabledState!(true);
-    expect(component.form.disabled).toBeTrue();
-
-    component.setDisabledState!(false);
-    expect(component.form.enabled).toBeTrue();
-  });
-
-  it('should validate with required true', () => {
-    const mockControl = { validator: () => ({ required: true }) } as any;
-    const result = component.validate(mockControl);
-    expect(result).toBeNull(); // the internal form is valid on init
-  });
-
-  it('should validate with required false and invalid internal form', () => {
-    component.form.get('date')?.setValue('invalid-date');
-    const mockControl = { validator: () => ({}) } as any;
-    const result = component.validate(mockControl);
-    expect(result).toEqual({ invalidForm: { valid: false, message: 'Review format' } });
-  });
-});
+[DateControlComponent](http://localhost:9876/context.html?spec=DateControlComponent) > [should enable and disable the form correctly](http://localhost:9876/context.html?spec=DateControlComponent%20should%20enable%20and%20disable%20the%20form%20correctly)
+Expected false to be true.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/controls/date-control/date-control.component.spec.ts:78:36)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+[DateControlComponent](http://localhost:9876/context.html?spec=DateControlComponent) > [should validate with required true](http://localhost:9876/context.html?spec=DateControlComponent%20should%20validate%20with%20required%20true)
+Expected Object({ invalidForm: Object({ valid: false, message: 'Review format' }) }) to be null.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/controls/date-control/date-control.component.spec.ts:84:20)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+[DateControlComponent](http://localhost:9876/context.html?spec=DateControlComponent) > [should not call onChange when invalid date is added](http://localhost:9876/context.html?spec=DateControlComponent%20should%20not%20call%20onChange%20when%20invalid%20date%20is%20added)
+Expected spy unknown not to have been called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/controls/date-control/date-control.component.spec.ts:59:21)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
