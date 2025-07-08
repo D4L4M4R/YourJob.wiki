@@ -1,82 +1,83 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BreadcrumbComponent } from './breadcrumb.component';
-import { BreadcrumbService } from './breadcrumbService';
-import { Router, ActivatedRoute, UrlSerializer } from '@angular/router';
-import { of, Subject } from 'rxjs';
-import { Component } from '@angular/core';
+De este componente:
 
-describe('BreadcrumbComponent', () => {
-  let component: BreadcrumbComponent;
-  let fixture: ComponentFixture<BreadcrumbComponent>;
-  let breadcrumbServiceMock: any;
-  let routerMock: any;
-  let activatedRouteMock: any;
-  let urlSerializerMock: any;
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges } from '@angular/core';
+import { Country } from '../owner';
+import { OwnersService } from '../owners.service';
+import { animateChild, query, style, transition, trigger, useAnimation } from '@angular/animations';
+import { transitionAnimationOut } from '../animations';
+import { Form, FormGroup, FormGroupDirective } from '@angular/forms';
+import { Subscription } from 'rxjs';
 
-  beforeEach(async () => {
-    breadcrumbServiceMock = {
-      getBreadCrumb: jasmine.createSpy('getBreadCrumb').and.returnValue([]),
-      navigateToAction$: new Subject(),
-      goBackSubjectAction$: new Subject(),
-      goBack: jasmine.createSpy('goBack'),
-    };
+@Component({
+  selector: 'pm-countries',
+  templateUrl: './countries.component.html',
+  animations: [
+    trigger('ngIfAnimation', [
+      transition(':enter, :leave', [
+        query('@*', animateChild())
+      ])
+    ]),
+    trigger('easeInOut', [
+      transition('void => *', [
+        useAnimation(transitionAnimationOut, {
+          params: {
+            opacitystart : 0,
+            opacityend : 1
+          }
+        })         
+      ]),
+      transition('* => void', [
+        useAnimation(transitionAnimationOut, {
+          params: {
+            opacitystart : 1,
+            opacityend : 0
+          }
+        })   
+      ])
+    ])
+  ]
+})
+export class CountriesComponent implements OnChanges, OnDestroy {
+  @Input() loading: boolean = false;  
+  @Input() countryRequired: boolean = false;
+  @Input() form: FormGroup | undefined;
+  @Input() submitted: boolean = false;
+  @Input() showAll: boolean = true;
+  @Output() onCountryAssigned = new EventEmitter<any>();
+  @Output() onDataPopulated = new EventEmitter();
 
-    routerMock = {
-      navigateByUrl: jasmine.createSpy('navigateByUrl'),
-    };
+  countryId: string = "";
+  countries: Country[] = [];
+  sub: Subscription | undefined;
+  constructor(private ownersService:OwnersService) {
+    this.sub = this.ownersService.countryChangedAction$.subscribe((data) => 
+      {
+        if(data)
+        {
+          this.countryId = data.id;
+          this.countries = data.countries;
+          if(this.onCountryAssigned)
+          {
+            this.onCountryAssigned.next(this.countryId);
+          }
+        }
+      });
+   }
+  ngOnDestroy(): void {
+    if(this.sub)
+      this.sub.unsubscribe();
+  }
+  onChange($event: Event) {
+    this.parentNewCriteriaEvent();
+    this.onCountryAssigned.next(this.countryId);
+  }
+  ngOnChanges(changes: SimpleChanges): void {
+    this.onCountryAssigned.next(this.countryId);
+  }
+  parentNewCriteriaEvent() {
+    this.onDataPopulated.next({ countryId: this.countryId });
+  }
+}
 
-    activatedRouteMock = {};
-    urlSerializerMock = {};
 
-    await TestBed.configureTestingModule({
-      declarations: [BreadcrumbComponent],
-      providers: [
-        { provide: BreadcrumbService, useValue: breadcrumbServiceMock },
-        { provide: Router, useValue: routerMock },
-        { provide: ActivatedRoute, useValue: activatedRouteMock },
-        { provide: UrlSerializer, useValue: urlSerializerMock },
-      ]
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(BreadcrumbComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
-  it('should call navigateByUrl on navigateTo with params', () => {
-    component.basePath = '/base';
-    component.navigateTo(['path'], null, { id: 123 });
-    expect(routerMock.navigateByUrl).toHaveBeenCalledWith('/base/path?id=123', { relativeTo: activatedRouteMock });
-  });
-
-  it('should call goBack and navigateByUrl if navigation data is returned', () => {
-    const fakeNavigationData = {
-      url: ['/returnedPath'],
-      extras: { queryParams: { foo: 'bar' } },
-    };
-    breadcrumbServiceMock.goBack.and.returnValue(fakeNavigationData);
-
-    component.goBack();
-
-    expect(routerMock.navigateByUrl).toHaveBeenCalledWith('/returnedPath?foo=bar');
-  });
-
-  it('should subscribe to navigateToAction$ and call navigateTo', () => {
-    spyOn(component, 'navigateTo');
-    const navData = { pageNameFrom: 'page', navigateTo: ['x'], criteria: {}, params: {} };
-    breadcrumbServiceMock.navigateToAction$.next(navData);
-
-    expect(component.navigateTo).toHaveBeenCalledWith(['x'], {}, {});
-  });
-
-  it('should subscribe to goBackSubjectAction$ and call goBack', () => {
-    spyOn(component, 'goBack');
-    breadcrumbServiceMock.goBackSubjectAction$.next({ pageNavigateTo: 'page' });
-
-    expect(component.goBack).toHaveBeenCalledWith('page');
-  });
-});
+Sólo necesito testear el if que está en el subscribe del constructor
