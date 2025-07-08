@@ -1,30 +1,32 @@
-import { FormControl } from '@angular/forms';
-import { commaValidator } from './custom-validators'; // Ajusta el path si es necesario
+Tengo este componente:
 
-describe('commaValidator', () => {
-  const validator = commaValidator();
+import { Component, Inject, Input } from '@angular/core';
+import { MatDialogRef, MatDialogModule, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MatButtonModule } from '@angular/material/button';
 
-  it('should return null for null value', () => {
-    expect(validator(new FormControl(null))).toBeNull();
-  });
+@Component({
+  selector: 'confirm-dialog-simply',
+  templateUrl: 'confirm-dialog-simply.component.html',
+  standalone: true,
+  imports: [MatDialogModule, MatButtonModule],
+})
+export class ConfirmDialogSimplyComponent {
 
-  it('should return null for empty string', () => {
-    expect(validator(new FormControl(''))).toBeNull();
-  });
+  @Input() textButtonAccept: string = "Lost the changes";
 
-  it('should return null for string without comma', () => {
-    expect(validator(new FormControl('123.45'))).toBeNull();
-    expect(validator(new FormControl('abc.def'))).toBeNull();
-  });
-
-  it('should return error for string with comma', () => {
-    expect(validator(new FormControl('123,45'))).toEqual({
-      comma: { valid: false, message: "Value can not include ','" }
-    });
-    expect(validator(new FormControl('abc,def'))).toEqual({
-      comma: { valid: false, message: "Value can not include ','" }
-    });
-  });
-});
+  constructor(public dialogRef: MatDialogRef<ConfirmDialogSimplyComponent>,
+    @Inject(MAT_DIALOG_DATA) public data: any) {
+    if (data.textButtonAccept)
+      this.textButtonAccept = data.textButtonAccept;
+  }
 
 
+  onNoClick(): void {
+    this.dialogRef.close(false);
+  }
+  onYesClick(): void {
+    this.dialogRef.close(true);
+  }
+}
+
+ y necesito testear lo métodos onNoClick y onYesClick
