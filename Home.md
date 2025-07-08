@@ -1,61 +1,63 @@
-Ahora este componente:
-
-import { Component, EventEmitter, Input, OnInit, Output, SimpleChanges } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BrandsComponent } from './brands.component';
 import { OwnersService } from '../owners.service';
-import { FormControl } from '@angular/forms';
-import { Observable, map, startWith } from 'rxjs';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { of, Subject } from 'rxjs';
+import { DebugElement } from '@angular/core';
+import { By } from '@angular/platform-browser';
 
-@Component({
-  selector: 'pm-brands',
-  templateUrl: './brands.component.html',
-  styleUrls: ['./brands.component.css']})
-export class BrandsComponent implements OnInit {
+describe('BrandsComponent', () => {
+  let component: BrandsComponent;
+  let fixture: ComponentFixture<BrandsComponent>;
+  let mockOwnersService: any;
+  let brandChanged$: Subject<any>;
 
-  @Input() loading: boolean = false;  
-  @Output() onBrandAssigned = new EventEmitter();
+  beforeEach(async () => {
+    brandChanged$ = new Subject();
 
-  placeHolder = "Select one owner first with data";
-  brandsFC = new FormControl();
-  brands: string[] = [];
-  brandsFiltered: Observable<string[]> | undefined;
+    mockOwnersService = {
+      brandChangedAction$: brandChanged$
+    };
 
-  constructor(private ownersService:OwnersService) { }
+    await TestBed.configureTestingModule({
+      declarations: [BrandsComponent],
+      imports: [FormsModule, ReactiveFormsModule],
+      providers: [
+        { provide: OwnersService, useValue: mockOwnersService }
+      ]
+    }).compileComponents();
 
-  ngOnInit(): void {
-    this.brandsFiltered = this.brandsFC.valueChanges
-        .pipe(
-          startWith(''),
-          map(value => this.filterBrands(value))
-        );
+    fixture = TestBed.createComponent(BrandsComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
 
-    this.brandsFC.valueChanges.subscribe(value => {
-      this.onBrandAssigned.next(value);
-    });
-    this.ownersService.brandChangedAction$.subscribe((data) => 
-    {
-      this.brandsFC.setValue(data.id);
-      if(data.brands && data.brands.length>0 && data.brands[0]!=='')
-      {
-        this.placeHolder = "Select one option";
-      }
-      else
-      {
-        this.placeHolder = "Select one owner first with data";
-      }
-      this.brands = data.brands;
-      this.onBrandAssigned.next(this.brandsFC.value);
-    });
-  }
-  onChange($event: Event) {
-    this.onBrandAssigned.next(this.brandsFC.value);
-  }
-  ngOnChanges(changes: SimpleChanges): void {
-    this.onBrandAssigned.next(this.brandsFC.value);
-  }  
-  private filterBrands(value: string): string[] {
-    const filterValue = value.toLowerCase();
-    return this.brands!.filter(option => option.toLowerCase().includes(filterValue));
-  }
-}
+  it('should update FormControl, placeholder, brands and emit value when data is received', () => {
+    const spyEmit = spyOn(component.onBrandAssigned, 'next');
 
+    const testData = {
+      id: 'BrandA',
+      brands: ['BrandA', 'BrandB']
+    };
 
+    brandChanged$.next(testData);
+    fixture.detectChanges();
+
+    expect(component.brandsFC.value).toBe('BrandA');
+    expect(component.brands).toEqual(testData.brands);
+    expect(component.placeHolder).toBe('Select one option');
+    expect(spyEmit).toHaveBeenCalledWith('BrandA');
+  });
+
+  it('should set placeholder to default if brands list is empty or invalid', () => {
+    const testData = {
+      id: '',
+      brands: ['']
+    };
+
+    brandChanged$.next(testData);
+    fixture.detectChanges();
+
+    expect(component.placeHolder).toBe('Select one owner first with data');
+  });
+});
