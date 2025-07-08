@@ -1,29 +1,86 @@
-describe('decimalValidator (integer = false)', () => {
-  const validator = decimalValidator(false);
+import { AbstractControl, ValidationErrors, ValidatorFn } from "@angular/forms";
 
-  it('should return null for valid decimal values (0-2 decimals)', () => {
-    expect(validator(new FormControl('123'))).toBeNull();
-    expect(validator(new FormControl('123.4'))).toBeNull();
-    expect(validator(new FormControl('123.45'))).toBeNull();
-    expect(validator(new FormControl('0.99'))).toBeNull();
-  });
+export function yearValidator(): ValidatorFn {
+    return (control: AbstractControl): ValidationErrors | null => {
+        const value = control.value;
+        if (value == null || value === '') return null;
 
-  it('should return error for more than 2 decimal places', () => {
-    const result = validator(new FormControl('123.456'));
-    expect(result).toEqual({
-      decimal: { valid: false, message: 'Value can have up to 2 decimal places' }
-    });
-  });
+        const isValidFormat = /^\d{4}$/.test(value);
+        if (!isValidFormat)
+            return { date: { valid: false, message: 'Year must be in format yyyy-MM-dd' } };
 
-  it('should return error for non-numeric values', () => {
-    const result = validator(new FormControl('abc'));
-    expect(result).toEqual({
-      decimal: { valid: false, message: 'Value can have up to 2 decimal places' }
-    });
-  });
+        var currentYear = new Date().getFullYear();
+        if (value < 1900 || value > currentYear)
+            return { date: { valid: false, message: 'Year must be greater than 1900 and less current one' } };
+                
+        return null;
+    };
+}
 
-  it('should return null for empty or null values', () => {
-    expect(validator(new FormControl(''))).toBeNull();
-    expect(validator(new FormControl(null))).toBeNull();
-  });
-});
+export function timeValidator(): ValidatorFn {
+    return (control: AbstractControl): ValidationErrors | null => {
+        const value = control.value;
+        if (!value) {
+          return null;
+        }
+    
+        // Regex to validate HH:MM:SS format
+        const timePattern = /^([01]\d|2[0-3]):([0-5]\d):([0-5]\d)$/;
+    
+        const isValid = timePattern.test(value);
+        return isValid ? null : { invalidTimeFormat: true };
+      };
+}
+
+export function dateValidator(): ValidatorFn {
+    return (control: AbstractControl): ValidationErrors | null => {
+        const value = control.value;
+        if (value == null || value === '') return null;
+
+        const isValidFormat = /^\d{4}-\d{2}-\d{2}$/.test(value);
+        if (!isValidFormat)
+            return { date: { valid: false, message: 'yyyy-MM-dd' } };
+
+        const [year, month, day] = value.split('-').map(Number);
+        var currentYear = new Date().getFullYear();
+        if (year < 1900 || year > currentYear)
+            return { date: { valid: false, message: 'Year must be greater than 1900 and less current one' } };
+        if (month < 1 || month > 12)
+            return { date: { valid: false, message: 'Month must be correct' } };
+
+        const daysInMonth = new Date(year, month, 0).getDate();
+        if (day < 1 || day > daysInMonth) {
+            return { date: { valid: false, message: 'Day must be correct' } };
+        }
+        return null;
+    };
+}
+
+export function yearOrYearRangeValidator(): ValidatorFn {
+    return (control: AbstractControl): ValidationErrors | null => {
+        const value = control.value;
+
+        const yearRegex = /^\d{4}$/;
+        const rangeRegex = /^\d{4}-\d{4}$/;
+
+        if (!value) {
+            return null;
+        }
+
+        if (yearRegex.test(value)) {
+            return null;
+        }
+
+        if (rangeRegex.test(value)) {
+            const [startYear, endYear] = value.split('-').map((yearStr: string) => parseInt(yearStr, 10));
+
+            if (endYear < startYear) {
+                return { dateOrRange: { valid: false, message: 'Second year cannot be earlier than first' } };
+            }
+
+            return null;
+        }
+
+        return { dateOrRange: { valid: false, message: 'Invalid year or year range format' } };
+    }
+}
