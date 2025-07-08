@@ -1,14 +1,61 @@
-[MarketplacesComponent](http://localhost:9876/context.html?spec=MarketplacesComponent) > [should update marketplaceId, marketplaces and emit onMarketplaceAssigned on data received](http://localhost:9876/context.html?spec=MarketplacesComponent%20should%20update%20marketplaceId%2C%20marketplaces%20and%20emit%20onMarketplaceAssigned%20on%20data%20received)
-NullInjectorError: R3InjectorError(DynamicTestModule)[ActivatedRoute -> ActivatedRoute]: 
-  NullInjectorError: No provider for ActivatedRoute!
-error properties: Object({ ngTempTokenPath: null, ngTokenPath: [ 'ActivatedRoute', 'ActivatedRoute' ] })
-    at NullInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:1663:27)
-    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
-    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
-    at ChainedInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5454:36)
-    at lookupTokenUsingModuleInjector (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5807:39)
-    at getOrCreateInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5855:12)
-    at ɵɵdirectiveInject (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:11933:19)
-    at NodeInjectorFactory.factory (ng:///MarketplacesComponent/ɵfac.js:4:65)
-    at getNodeInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:6067:44)
-    at createRootComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:16916:35)
+Ahora este componente:
+
+import { Component, EventEmitter, Input, OnInit, Output, SimpleChanges } from '@angular/core';
+import { OwnersService } from '../owners.service';
+import { FormControl } from '@angular/forms';
+import { Observable, map, startWith } from 'rxjs';
+
+@Component({
+  selector: 'pm-brands',
+  templateUrl: './brands.component.html',
+  styleUrls: ['./brands.component.css']})
+export class BrandsComponent implements OnInit {
+
+  @Input() loading: boolean = false;  
+  @Output() onBrandAssigned = new EventEmitter();
+
+  placeHolder = "Select one owner first with data";
+  brandsFC = new FormControl();
+  brands: string[] = [];
+  brandsFiltered: Observable<string[]> | undefined;
+
+  constructor(private ownersService:OwnersService) { }
+
+  ngOnInit(): void {
+    this.brandsFiltered = this.brandsFC.valueChanges
+        .pipe(
+          startWith(''),
+          map(value => this.filterBrands(value))
+        );
+
+    this.brandsFC.valueChanges.subscribe(value => {
+      this.onBrandAssigned.next(value);
+    });
+    this.ownersService.brandChangedAction$.subscribe((data) => 
+    {
+      this.brandsFC.setValue(data.id);
+      if(data.brands && data.brands.length>0 && data.brands[0]!=='')
+      {
+        this.placeHolder = "Select one option";
+      }
+      else
+      {
+        this.placeHolder = "Select one owner first with data";
+      }
+      this.brands = data.brands;
+      this.onBrandAssigned.next(this.brandsFC.value);
+    });
+  }
+  onChange($event: Event) {
+    this.onBrandAssigned.next(this.brandsFC.value);
+  }
+  ngOnChanges(changes: SimpleChanges): void {
+    this.onBrandAssigned.next(this.brandsFC.value);
+  }  
+  private filterBrands(value: string): string[] {
+    const filterValue = value.toLowerCase();
+    return this.brands!.filter(option => option.toLowerCase().includes(filterValue));
+  }
+}
+
+
