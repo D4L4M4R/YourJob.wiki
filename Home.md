@@ -1,10 +1,17 @@
-[ErrorsCounterComponent](http://localhost:9876/context.html?spec=ErrorsCounterComponent) > [should clear interval and unsubscribe on destroy](http://localhost:9876/context.html?spec=ErrorsCounterComponent%20should%20clear%20interval%20and%20unsubscribe%20on%20destroy)
-TypeError: Cannot set properties of undefined (setting 'interval')
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/admin-home/errors-counter/errors-counter.component.spec.ts:132:23)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
-    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
-    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:216:38)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:234:32)
-    at <Jasmine>
+it('should clear interval and unsubscribe on destroy', () => {
+  fixture = TestBed.createComponent(ErrorsCounterComponent);
+  component = fixture.componentInstance;
+
+  const intervalId = setInterval(() => {}, 1000);
+  component.interval = intervalId;
+
+  const subMock = jasmine.createSpyObj('Subscription', ['unsubscribe']);
+  component.sub = subMock;
+
+  spyOn(window, 'clearInterval');
+
+  component.ngOnDestroy();
+
+  expect(clearInterval).toHaveBeenCalledWith(intervalId);
+  expect(subMock.unsubscribe).toHaveBeenCalled();
+});
