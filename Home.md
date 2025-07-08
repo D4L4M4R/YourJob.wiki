@@ -1,49 +1,14 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MarketplacesComponent } from './marketplaces.component';
-import { OwnersService } from '../owners.service';
-import { Subject } from 'rxjs';
-import { FormsModule } from '@angular/forms'; // Por si hay ngModel en el HTML
-import { Marketplace } from '../owner';
-
-describe('MarketplacesComponent', () => {
-  let component: MarketplacesComponent;
-  let fixture: ComponentFixture<MarketplacesComponent>;
-  let marketplaceChanged$: Subject<{ marketplaces: Marketplace[], id: string }>;
-
-  beforeEach(() => {
-    // Mock del observable
-    marketplaceChanged$ = new Subject();
-
-    const mockOwnersService = {
-      marketplaceChangedAction$: marketplaceChanged$
-    };
-
-    TestBed.configureTestingModule({
-      declarations: [MarketplacesComponent],
-      imports: [FormsModule], // necesario si usa [(ngModel)]
-      providers: [
-        { provide: OwnersService, useValue: mockOwnersService }
-      ]
-    });
-
-    fixture = TestBed.createComponent(MarketplacesComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should update marketplaceId, marketplaces and emit onMarketplaceAssigned on data received', () => {
-    const spy = spyOn(component.onMarketplaceAssigned, 'next');
-    const testData = {
-      marketplaces: [{ id: 'ES', name: 'Spain' }] as Marketplace[],
-      id: 'ES'
-    };
-
-    // Emitimos el cambio como si viniera del servicio
-    marketplaceChanged$.next(testData);
-
-    // Verificamos que actualiza correctamente y emite evento
-    expect(component.marketplaceId).toBe('ES');
-    expect(component.marketplaces).toEqual(testData.marketplaces);
-    expect(spy).toHaveBeenCalledWith('ES');
-  });
-});
+[MarketplacesComponent](http://localhost:9876/context.html?spec=MarketplacesComponent) > [should update marketplaceId, marketplaces and emit onMarketplaceAssigned on data received](http://localhost:9876/context.html?spec=MarketplacesComponent%20should%20update%20marketplaceId%2C%20marketplaces%20and%20emit%20onMarketplaceAssigned%20on%20data%20received)
+NullInjectorError: R3InjectorError(DynamicTestModule)[ActivatedRoute -> ActivatedRoute]: 
+  NullInjectorError: No provider for ActivatedRoute!
+error properties: Object({ ngTempTokenPath: null, ngTokenPath: [ 'ActivatedRoute', 'ActivatedRoute' ] })
+    at NullInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:1663:27)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at ChainedInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5454:36)
+    at lookupTokenUsingModuleInjector (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5807:39)
+    at getOrCreateInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5855:12)
+    at ɵɵdirectiveInject (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:11933:19)
+    at NodeInjectorFactory.factory (ng:///MarketplacesComponent/ɵfac.js:4:65)
+    at getNodeInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:6067:44)
+    at createRootComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:16916:35)
