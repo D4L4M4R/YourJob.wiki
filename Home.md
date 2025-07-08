@@ -1,89 +1,82 @@
-Este es el componente que hace referencia al servicio:
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BreadcrumbComponent } from './breadcrumb.component';
+import { BreadcrumbService } from './breadcrumbService';
+import { Router, ActivatedRoute, UrlSerializer } from '@angular/router';
+import { of, Subject } from 'rxjs';
+import { Component } from '@angular/core';
 
-import { Component, Input, OnInit } from '@angular/core';
-import { DataBreadCrumb, BreadcrumbService } from './breadcrumbService';
-import { ActivatedRoute, NavigationExtras, Params, Router, UrlSerializer } from '@angular/router';
+describe('BreadcrumbComponent', () => {
+  let component: BreadcrumbComponent;
+  let fixture: ComponentFixture<BreadcrumbComponent>;
+  let breadcrumbServiceMock: any;
+  let routerMock: any;
+  let activatedRouteMock: any;
+  let urlSerializerMock: any;
 
-@Component({
-  selector: 'app-breadcrumb',
-  templateUrl: './breadcrumb.component.html',
-  styleUrls: ['./breadcrumb.component.css']
-})
-export class BreadcrumbComponent implements OnInit {
-  @Input() componentKey: string = '';
-  @Input() criteria: any | null = null;
-  @Input() basePath: string = '';
-  @Input() showInterface: boolean = false;
+  beforeEach(async () => {
+    breadcrumbServiceMock = {
+      getBreadCrumb: jasmine.createSpy('getBreadCrumb').and.returnValue([]),
+      navigateToAction$: new Subject(),
+      goBackSubjectAction$: new Subject(),
+      goBack: jasmine.createSpy('goBack'),
+    };
 
-  breadcrumb: DataBreadCrumb[];
+    routerMock = {
+      navigateByUrl: jasmine.createSpy('navigateByUrl'),
+    };
 
-  constructor(
-    private breadcrumbService: BreadcrumbService,
-    private router: Router,
-    private activatedRoute: ActivatedRoute,
-    private urlSerializer: UrlSerializer
-  ) {
-    this.breadcrumb = this.breadcrumbService.getBreadCrumb(this);
-  }
+    activatedRouteMock = {};
+    urlSerializerMock = {};
 
-  ngOnInit(): void {
-    this.breadcrumbService.navigateToAction$.subscribe({
-      next: (data: { pageNameFrom: string, navigateTo: string[], criteria: any, params: Params | null }) => {
-        this.navigateTo(data.navigateTo, data.criteria, data.params);
-      },
-      error: (error: any) => { console.log(error) }
-    });
+    await TestBed.configureTestingModule({
+      declarations: [BreadcrumbComponent],
+      providers: [
+        { provide: BreadcrumbService, useValue: breadcrumbServiceMock },
+        { provide: Router, useValue: routerMock },
+        { provide: ActivatedRoute, useValue: activatedRouteMock },
+        { provide: UrlSerializer, useValue: urlSerializerMock },
+      ]
+    }).compileComponents();
 
-    this.breadcrumbService.goBackSubjectAction$.subscribe({
-      next: (data: { pageNavigateTo?: string; }) => {
-        this.goBack(data.pageNavigateTo);
-      },
-      error: (error: any) => { console.log(error) }
-    });
-  }
+    fixture = TestBed.createComponent(BreadcrumbComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
 
-  navigateTo(navigateTo: string[], criteria: any | null = null, params: Params | null = null) {
-    const extras: NavigationExtras = {
-      relativeTo: this.activatedRoute
-    }
-    let queryParams = '';
-    if(params)
-    {
-      queryParams+='?';
-        for(const key in params){
-          if(params.hasOwnProperty(key)){
-            queryParams += `${key}=${params[key]}&`;
-          }
-        }
-        queryParams = queryParams.slice(0,-1);
-    }
-    this.breadcrumb = this.breadcrumbService.getBreadCrumb(this);
-    this.router.navigateByUrl(this.basePath + '/' + navigateTo!.join('/')+queryParams, extras);
-  }
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
 
-  goBack(pageNavigateTo?: string) {
-    let navigationData = this.breadcrumbService.goBack(this, pageNavigateTo);
+  it('should call navigateByUrl on navigateTo with params', () => {
+    component.basePath = '/base';
+    component.navigateTo(['path'], null, { id: 123 });
+    expect(routerMock.navigateByUrl).toHaveBeenCalledWith('/base/path?id=123', { relativeTo: activatedRouteMock });
+  });
 
-    console.log('goBack: ' + JSON.stringify(navigationData));
+  it('should call goBack and navigateByUrl if navigation data is returned', () => {
+    const fakeNavigationData = {
+      url: ['/returnedPath'],
+      extras: { queryParams: { foo: 'bar' } },
+    };
+    breadcrumbServiceMock.goBack.and.returnValue(fakeNavigationData);
 
-    if (navigationData && navigationData.url) {
-      //navigationData.extras.relativeTo = this.activatedRoute;
-      //this.router.navigate(navigationData!.url, navigationData?.extras);
+    component.goBack();
 
-      const basePath = navigationData!.url.join('/');
-      let querystring = basePath;
-      
-      //building the querystring parameters from extras property
-      if (navigationData.extras && navigationData.extras.queryParams && Object.keys(navigationData.extras.queryParams).length > 0) {
-        querystring = Object.keys(navigationData.extras.queryParams)
-          .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(navigationData!.extras!.queryParams![key])}`)
-          .join('&');
+    expect(routerMock.navigateByUrl).toHaveBeenCalledWith('/returnedPath?foo=bar');
+  });
 
-        querystring = basePath + '?' + querystring;
-      }
+  it('should subscribe to navigateToAction$ and call navigateTo', () => {
+    spyOn(component, 'navigateTo');
+    const navData = { pageNameFrom: 'page', navigateTo: ['x'], criteria: {}, params: {} };
+    breadcrumbServiceMock.navigateToAction$.next(navData);
 
-      this.breadcrumb = this.breadcrumbService.getBreadCrumb(this);
-      this.router.navigateByUrl(querystring);
-    }
-  }
-}
+    expect(component.navigateTo).toHaveBeenCalledWith(['x'], {}, {});
+  });
+
+  it('should subscribe to goBackSubjectAction$ and call goBack', () => {
+    spyOn(component, 'goBack');
+    breadcrumbServiceMock.goBackSubjectAction$.next({ pageNavigateTo: 'page' });
+
+    expect(component.goBack).toHaveBeenCalledWith('page');
+  });
+});
