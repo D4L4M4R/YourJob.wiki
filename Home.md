@@ -1,32 +1,43 @@
-Tengo este componente:
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ConfirmDialogSimplyComponent } from './confirm-dialog-simply.component';
+import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 
-import { Component, Inject, Input } from '@angular/core';
-import { MatDialogRef, MatDialogModule, MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { MatButtonModule } from '@angular/material/button';
+describe('ConfirmDialogSimplyComponent', () => {
+  let component: ConfirmDialogSimplyComponent;
+  let fixture: ComponentFixture<ConfirmDialogSimplyComponent>;
+  let dialogRefSpy: jasmine.SpyObj<MatDialogRef<ConfirmDialogSimplyComponent>>;
 
-@Component({
-  selector: 'confirm-dialog-simply',
-  templateUrl: 'confirm-dialog-simply.component.html',
-  standalone: true,
-  imports: [MatDialogModule, MatButtonModule],
-})
-export class ConfirmDialogSimplyComponent {
+  beforeEach(() => {
+    dialogRefSpy = jasmine.createSpyObj('MatDialogRef', ['close']);
 
-  @Input() textButtonAccept: string = "Lost the changes";
+    TestBed.configureTestingModule({
+      imports: [ConfirmDialogSimplyComponent],
+      providers: [
+        { provide: MatDialogRef, useValue: dialogRefSpy },
+        { provide: MAT_DIALOG_DATA, useValue: {} }
+      ]
+    }).compileComponents();
 
-  constructor(public dialogRef: MatDialogRef<ConfirmDialogSimplyComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: any) {
-    if (data.textButtonAccept)
-      this.textButtonAccept = data.textButtonAccept;
-  }
+    fixture = TestBed.createComponent(ConfirmDialogSimplyComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
 
+  it('should close with false when onNoClick is called', () => {
+    component.onNoClick();
+    expect(dialogRefSpy.close).toHaveBeenCalledWith(false);
+  });
 
-  onNoClick(): void {
-    this.dialogRef.close(false);
-  }
-  onYesClick(): void {
-    this.dialogRef.close(true);
-  }
-}
+  it('should close with true when onYesClick is called', () => {
+    component.onYesClick();
+    expect(dialogRefSpy.close).toHaveBeenCalledWith(true);
+  });
 
- y necesito testear lo métodos onNoClick y onYesClick
+  it('should set textButtonAccept from data if provided', () => {
+    const fixtureWithText = TestBed.createComponent(ConfirmDialogSimplyComponent);
+    const comp = fixtureWithText.componentInstance;
+    comp.data = { textButtonAccept: 'Discard Changes' };
+    comp.ngOnInit?.(); // optional if you use ngOnInit
+    expect(comp.textButtonAccept).toBe('Discard Changes');
+  });
+});
