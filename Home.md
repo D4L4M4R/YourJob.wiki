@@ -1,101 +1,89 @@
-import { BreadcrumbService, DataBreadCrumb } from './breadcrumbService';
-import { BreadcrumbComponent } from './breadcrumb.component';
+Este es el componente que hace referencia al servicio:
 
-describe('BreadcrumbService', () => {
-  let service: BreadcrumbService;
+import { Component, Input, OnInit } from '@angular/core';
+import { DataBreadCrumb, BreadcrumbService } from './breadcrumbService';
+import { ActivatedRoute, NavigationExtras, Params, Router, UrlSerializer } from '@angular/router';
 
-  beforeEach(() => {
-    sessionStorage.clear();
-    service = new BreadcrumbService();
-  });
+@Component({
+  selector: 'app-breadcrumb',
+  templateUrl: './breadcrumb.component.html',
+  styleUrls: ['./breadcrumb.component.css']
+})
+export class BreadcrumbComponent implements OnInit {
+  @Input() componentKey: string = '';
+  @Input() criteria: any | null = null;
+  @Input() basePath: string = '';
+  @Input() showInterface: boolean = false;
 
-  it('should emit correct data when calling onNavigateTo', (done) => {
-    const expected = {
-      pageNameFrom: 'TestPage',
-      navigateTo: ['/home'],
-      criteria: { filter: 'abc' },
-      params: { id: 1 }
-    };
+  breadcrumb: DataBreadCrumb[];
 
-    service.navigateToAction$.subscribe(data => {
-      expect(data).toEqual(expected);
-      done();
+  constructor(
+    private breadcrumbService: BreadcrumbService,
+    private router: Router,
+    private activatedRoute: ActivatedRoute,
+    private urlSerializer: UrlSerializer
+  ) {
+    this.breadcrumb = this.breadcrumbService.getBreadCrumb(this);
+  }
+
+  ngOnInit(): void {
+    this.breadcrumbService.navigateToAction$.subscribe({
+      next: (data: { pageNameFrom: string, navigateTo: string[], criteria: any, params: Params | null }) => {
+        this.navigateTo(data.navigateTo, data.criteria, data.params);
+      },
+      error: (error: any) => { console.log(error) }
     });
 
-    service.onNavigateTo('TestPage', ['/home'], { filter: 'abc' }, { id: 1 });
-  });
-
-  it('should emit correct data when calling onGoBack', (done) => {
-    service.goBackSubjectAction$.subscribe(data => {
-      expect(data).toEqual({ pageNavigateTo: 'PreviousPage' });
-      done();
+    this.breadcrumbService.goBackSubjectAction$.subscribe({
+      next: (data: { pageNavigateTo?: string; }) => {
+        this.goBack(data.pageNavigateTo);
+      },
+      error: (error: any) => { console.log(error) }
     });
+  }
 
-    service.onGoBack('PreviousPage');
-  });
+  navigateTo(navigateTo: string[], criteria: any | null = null, params: Params | null = null) {
+    const extras: NavigationExtras = {
+      relativeTo: this.activatedRoute
+    }
+    let queryParams = '';
+    if(params)
+    {
+      queryParams+='?';
+        for(const key in params){
+          if(params.hasOwnProperty(key)){
+            queryParams += `${key}=${params[key]}&`;
+          }
+        }
+        queryParams = queryParams.slice(0,-1);
+    }
+    this.breadcrumb = this.breadcrumbService.getBreadCrumb(this);
+    this.router.navigateByUrl(this.basePath + '/' + navigateTo!.join('/')+queryParams, extras);
+  }
 
-  it('should store breadcrumb in sessionStorage', () => {
-    const spy = spyOn(sessionStorage, 'setItem').and.callThrough();
-    (service as any).addNavigateElement('TestPage', { foo: 'bar' });
+  goBack(pageNavigateTo?: string) {
+    let navigationData = this.breadcrumbService.goBack(this, pageNavigateTo);
 
-    expect(spy).toHaveBeenCalledWith('Breadcrumb', jasmine.any(String));
+    console.log('goBack: ' + JSON.stringify(navigationData));
 
-    const payload = JSON.parse(spy.calls.mostRecent().args[1]);
-    expect(payload[0].pageName).toBe('TestPage');
-    expect(payload[0].criteria).toEqual({ foo: 'bar' });
-  });
+    if (navigationData && navigationData.url) {
+      //navigationData.extras.relativeTo = this.activatedRoute;
+      //this.router.navigate(navigationData!.url, navigationData?.extras);
 
-  it('should retrieve breadcrumb criteria correctly', () => {
-    (service as any).breadcrumb = [
-      { pageName: 'TestPage', url: ['/test'], criteria: { test: true } }
-    ];
+      const basePath = navigationData!.url.join('/');
+      let querystring = basePath;
+      
+      //building the querystring parameters from extras property
+      if (navigationData.extras && navigationData.extras.queryParams && Object.keys(navigationData.extras.queryParams).length > 0) {
+        querystring = Object.keys(navigationData.extras.queryParams)
+          .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(navigationData!.extras!.queryParams![key])}`)
+          .join('&');
 
-    const result = service.getCriteria('TestPage');
-    expect(result).toEqual({ test: true });
-  });
+        querystring = basePath + '?' + querystring;
+      }
 
-  it('should clear breadcrumb on onClear', () => {
-    service['breadcrumb'] = [
-      { pageName: 'TestPage', url: ['/test'], criteria: {} }
-    ];
-    service.onClear();
-
-    const stored = sessionStorage.getItem('Breadcrumb');
-    expect(stored).toBeNull();
-    expect(service['breadcrumb'].length).toBe(0);
-  });
-
-  it('should throw error if goBack is called from outside BreadcrumbComponent', () => {
-    expect(() => service.goBack({}, 'TestPage')).toThrowError();
-  });
-
-  it('should throw error if getBreadCrumb is called from outside BreadcrumbComponent', () => {
-    expect(() => service.getBreadCrumb({})).toThrowError();
-  });
-
-  it('should go back and return navigation data if valid pageName is provided', () => {
-    const breadcrumb: DataBreadCrumb[] = [
-      { pageName: 'Page1', url: ['/page1'], criteria: { a: 1 } },
-      { pageName: 'Page2', url: ['/page2'], criteria: { b: 2 } },
-    ];
-
-    sessionStorage.setItem('Breadcrumb', JSON.stringify(breadcrumb));
-    service = new BreadcrumbService();
-
-    const result = service.goBack(new BreadcrumbComponent(), 'Page2');
-    expect(result).toEqual({ url: ['/page2'], extras: { queryParams: { b: 2 } } });
-  });
-
-  it('should pop the last breadcrumb and return navigation data if no pageName provided', () => {
-    const breadcrumb: DataBreadCrumb[] = [
-      { pageName: 'Page1', url: ['/page1'], criteria: { a: 1 } },
-      { pageName: 'Page2', url: ['/page2'], criteria: { b: 2 } },
-    ];
-
-    sessionStorage.setItem('Breadcrumb', JSON.stringify(breadcrumb));
-    service = new BreadcrumbService();
-
-    const result = service.goBack(new BreadcrumbComponent());
-    expect(result).toEqual({ url: ['/page2'], extras: { queryParams: { b: 2 } } });
-  });
-});
+      this.breadcrumb = this.breadcrumbService.getBreadCrumb(this);
+      this.router.navigateByUrl(querystring);
+    }
+  }
+}
