@@ -1,182 +1,55 @@
-Ahora este:
+import { BreadcrumbService, DataBreadCrumb } from './breadcrumb.service';
+import { BreadcrumbComponent } from './breadcrumb.component';
+import { fakeAsync, tick } from '@angular/core/testing';
 
-import { Injectable } from "@angular/core";
-import { NavigationExtras, Params } from "@angular/router";
-import { Subject } from "rxjs";
-import { BreadcrumbComponent } from "./breadcrumb.component";
+describe('BreadcrumbService', () => {
+  let service: BreadcrumbService;
 
-export interface DataBreadCrumb {
-    pageName: string,
-    url: string[],
-    criteria: any
-}
+  beforeEach(() => {
+    sessionStorage.clear();
+    service = new BreadcrumbService();
+  });
 
-@Injectable({
-    providedIn: 'root'
-})
-export class BreadcrumbService {
-    private readonly sessionBreadCrumbName: string = "Breadcrumb";
-    private breadcrumb: DataBreadCrumb[];
+  it('should emit correct data when calling onNavigateTo', (done) => {
+    const pageNameFrom = 'TestPage';
+    const navigateTo = ['/page', '123'];
+    const criteria = { search: 'abc' };
+    const params = { sort: 'desc' };
 
-    constructor() {
-        this.breadcrumb = this.getBreadcrumbFromSessionStorage();
-    }
+    service.navigateToAction$.subscribe((data) => {
+      expect(data.pageNameFrom).toBe(pageNameFrom);
+      expect(data.navigateTo).toEqual(navigateTo);
+      expect(data.criteria).toEqual(criteria);
+      expect(data.params).toEqual(params);
+      done();
+    });
 
-    private navigateToSubject = new Subject<{ pageNameFrom: string, navigateTo: string[], criteria: any | null, params: Params | null }>();
-    navigateToAction$ = this.navigateToSubject.asObservable();
+    // Simula que estás en una URL
+    spyOnProperty(window, 'location').and.returnValue({
+      pathname: '/page/123'
+    } as Location);
 
-    private goBackSubject = new Subject<{ pageNavigateTo?: string }>();
-    goBackSubjectAction$ = this.goBackSubject.asObservable();
+    service.onNavigateTo(pageNameFrom, navigateTo, criteria, params);
+  });
 
-    /**
-     * To be used by other components
-     * @param pageNameFrom Identifier of the caller page
-     * @param navigateTo path we want to navigate to
-     * @param criteria Search/Sort criteria
-     */
-    onNavigateTo(pageNameFrom: string, navigateTo: string[], criteria: any | null = null, params : Params | null = null): void {
-        this.addNavigateElement(pageNameFrom, criteria);
+  it('should store breadcrumb in sessionStorage', () => {
+    const pageNameFrom = 'TestPage';
+    const navigateTo = ['/page'];
+    const criteria = { filter: 'x' };
 
-        const dataWithNavigateTo = {
-            pageNameFrom: pageNameFrom,
-            criteria: criteria,
-            navigateTo: navigateTo,
-            params: params
-        };
+    spyOnProperty(window, 'location').and.returnValue({
+      pathname: '/page'
+    } as Location);
 
-        this.navigateToSubject.next(dataWithNavigateTo);
-    }
+    service.onNavigateTo(pageNameFrom, navigateTo, criteria);
 
-    /**
-     * To be used by other components
-     * @param pageNavigateTo 
-     */
-    onGoBack(pageNavigateTo?: string): any {
+    const breadcrumbRaw = sessionStorage.getItem('Breadcrumb');
+    expect(breadcrumbRaw).toBeTruthy();
 
-        const data = {
-            pageNavigateTo: pageNavigateTo
-        };
-
-        this.goBackSubject.next(data);
-    }
-
-    onClear(): void {
-       this.clear();
-    }
-
-    getCriteria(pageName: string): any | null {
-        const item = this.breadcrumb.find(item => item.pageName === pageName);
-        return item ? item.criteria : null;
-    }
-
-    /**
-     * This method is only allowed to be called from BreadcrumbComponent component
-     * @param componentCaller Intance of the component who call this method (just pass 'this' value)
-     * @param pageNameNavigateTo Identifier of the page who call
-     * @returns 
-     */
-    goBack(componentCaller: any, pageNameNavigateTo?: string): { url: string[], extras: NavigationExtras } | null {
-
-        if (!(componentCaller instanceof BreadcrumbComponent)) {
-            throw new Error('This method is only allowed to be called from BreadcrumbComponent component.');   
-        }
-
-        let navigationData: { url: string[], extras: NavigationExtras } | null = null;
-
-        if (pageNameNavigateTo) {
-            const index = this.breadcrumb.findIndex(item => item.pageName === pageNameNavigateTo);
-
-            if (index !== -1) {
-                const url = this.breadcrumb[index].url;
-                const criteria = this.breadcrumb[index].criteria;
-                
-                this.breadcrumb = this.breadcrumb.slice(0, index);
-                this.setBreadcrumbIntoSessionStorage(this.breadcrumb);
-                
-                const navigationExtras = this.getNavigationExtrasFromCriteria(criteria);
-                navigationData = { url: url, extras: navigationExtras };
-            }
-        } else {
-            if (this.breadcrumb.length > 0) {
-                const lastItem = this.breadcrumb.pop();
-                
-                if (lastItem) {
-                    const navigationExtras = this.getNavigationExtrasFromCriteria(lastItem.criteria);
-                    navigationData = { url: lastItem.url, extras: navigationExtras };
-
-                    if (this.breadcrumb.length == 0)
-                        this.clear();
-                    else
-                        this.setBreadcrumbIntoSessionStorage(this.breadcrumb);
-                }
-            }
-        }
-
-        return navigationData;
-    }
-
-    /**
-     * This method is only allowed to be called from BreadcrumbComponent component
-     * @param componentCaller Intance of the component who call this method (just pass 'this' value)
-     * @returns 
-     */
-    getBreadCrumb(componentCaller: any): DataBreadCrumb[] {
-        if (!(componentCaller instanceof BreadcrumbComponent)) {
-            throw new Error('This method is only allowed to be called from BreadcrumbComponent component.');   
-        }
-
-        return this.getBreadcrumbFromSessionStorage();
-    }
-
-    private addNavigateElement(pageNameFrom: string, criteria: any | null = null): void {
-        const pathSegments = window.location.pathname.split('/');
-
-        // Verify if an element with the same pageName exists
-        const existingIndex = this.breadcrumb.findIndex(item => item.pageName === pageNameFrom);
-        if (existingIndex !== -1) {
-            // If exists, update
-            this.breadcrumb[existingIndex] = {
-                pageName: pageNameFrom,
-                url: pathSegments,
-                criteria: criteria
-            };
-        } else {
-            // If not exists, add to array
-            const breadcrumbItem: DataBreadCrumb = {
-                pageName: pageNameFrom,
-                url: pathSegments,
-                criteria: criteria
-            };
-            this.breadcrumb.push(breadcrumbItem);
-        }
-        
-        this.setBreadcrumbIntoSessionStorage(this.breadcrumb);
-    }
-
-    private clear(): void {
-        sessionStorage.removeItem(this.sessionBreadCrumbName);
-        this.breadcrumb = [];
-    }
-
-    private setBreadcrumbIntoSessionStorage(breadcrumb: DataBreadCrumb[]): void {
-        sessionStorage.setItem(this.sessionBreadCrumbName, JSON.stringify(breadcrumb));
-    }
-
-    private getBreadcrumbFromSessionStorage(): DataBreadCrumb[] {
-        const breadcrumbString = sessionStorage.getItem(this.sessionBreadCrumbName);
-        return breadcrumbString ? JSON.parse(breadcrumbString) : [];
-    }
-
-    private getNavigationExtrasFromCriteria(criteria: any): NavigationExtras {
-        const queryParams: any = {};
-        for (const key in criteria) {
-            if (criteria.hasOwnProperty(key)) {
-                const value = criteria[key];
-                if (value !== null && value !== '' && value !== undefined) {
-                    queryParams[key] = value;
-                }
-            }
-        }
-        return { queryParams };
-    }
-}
+    const breadcrumbParsed: DataBreadCrumb[] = JSON.parse(breadcrumbRaw!);
+    expect(breadcrumbParsed.length).toBe(1);
+    expect(breadcrumbParsed[0].pageName).toBe(pageNameFrom);
+    expect(breadcrumbParsed[0].criteria).toEqual(criteria);
+    expect(breadcrumbParsed[0].url).toEqual(['', 'page']); // split de /page
+  });
+});
