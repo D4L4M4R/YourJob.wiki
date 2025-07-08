@@ -1,50 +1,10 @@
-it('should clear interval and unsubscribe on destroy', () => {
-  const intervalId = setInterval(() => {}, 1000);
-  component.interval = intervalId;
-
-  const subMock = jasmine.createSpyObj('Subscription', ['unsubscribe']);
-  component.sub = subMock;
-
-  spyOn(window, 'clearInterval');
-
-  component.ngOnDestroy();
-
-  expect(clearInterval).toHaveBeenCalledWith(intervalId);
-  expect(subMock.unsubscribe).toHaveBeenCalled();
-});
-
-
-it('should set interval to call checkErrors if user is admin', fakeAsync(() => {
-  const authService = TestBed.inject(AuthService);
-  spyOn(authService, 'isAdmin').and.returnValue(true);
-  const service = TestBed.inject(HomeLogsService);
-
-  spyOn(service, 'checkErrors');
-
-  fixture = TestBed.createComponent(ErrorsCounterComponent);
-  component = fixture.componentInstance;
-  fixture.detectChanges();
-
-  component.ngAfterViewInit();
-  tick(60000);
-
-  expect(service.checkErrors).toHaveBeenCalled();
-  discardPeriodicTasks();
-}));
-
-it('should handle error in subscription of ngOnInit', () => {
-  const consoleSpy = spyOn(console, 'log');
-  const mockError = { friendlyMessage: 'Custom error' };
-  const service = TestBed.inject(HomeLogsService);
-  (service as any).errorsCounter$ = new Observable((observer) => {
-    observer.error(mockError);
-  });
-
-  fixture = TestBed.createComponent(ErrorsCounterComponent);
-  component = fixture.componentInstance;
-  fixture.detectChanges();
-
-  component.ngOnInit();
-
-  expect(consoleSpy).toHaveBeenCalledWith('Custom error');
-});
+[ErrorsCounterComponent](http://localhost:9876/context.html?spec=ErrorsCounterComponent) > [should clear interval and unsubscribe on destroy](http://localhost:9876/context.html?spec=ErrorsCounterComponent%20should%20clear%20interval%20and%20unsubscribe%20on%20destroy)
+TypeError: Cannot set properties of undefined (setting 'interval')
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/admin-home/errors-counter/errors-counter.component.spec.ts:132:23)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
+    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
+    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:216:38)
+    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:234:32)
+    at <Jasmine>
