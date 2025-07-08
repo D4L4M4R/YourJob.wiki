@@ -1,122 +1,8 @@
-Ahora este control:
-
-
-import { DatePipe } from '@angular/common';
-import { Component, Inject, Input, LOCALE_ID, OnInit, forwardRef } from '@angular/core';
-import { ControlValueAccessor, FormGroup, FormBuilder, Validators, AbstractControl, ValidationErrors, NG_VALIDATORS, NG_VALUE_ACCESSOR, Validator, FormControl } from '@angular/forms';
-import { MAT_MOMENT_DATE_ADAPTER_OPTIONS, MomentDateAdapter } from '@angular/material-moment-adapter';
-import { DateAdapter, MAT_DATE_FORMATS, MAT_DATE_LOCALE } from '@angular/material/core';
-import { MatDatepickerInputEvent } from '@angular/material/datepicker';
-import { MY_DATE_FORMATS } from 'src/app/shared/MY_DATE_FORMATS';
-import { dateValidator } from 'src/app/shared/validators/date-validator';
-
-@Component({
-  selector: 'pm-date-control',
-  templateUrl: './date-control.component.html',
-  styleUrls: ['./date-control.component.css'],
-  providers: [
-    {
-      provide: NG_VALUE_ACCESSOR,
-      useExisting: forwardRef(() => DateControlComponent), multi: true
-    },
-    {
-      provide: NG_VALIDATORS,
-      useExisting: forwardRef(() => DateControlComponent), multi: true
-    },
-    {
-      provide : MAT_DATE_FORMATS,
-      useValue: MY_DATE_FORMATS
-    },
-    {
-      provide: DateAdapter,
-      useClass: MomentDateAdapter,
-      deps: [MAT_DATE_LOCALE, MAT_MOMENT_DATE_ADAPTER_OPTIONS],
-    },
-  ]
-})
-export class DateControlComponent implements ControlValueAccessor, OnInit {
-  @Input() label: string = 'tag_control';
-  @Input() toolTip: string = 'tag_control';
-  form!: FormGroup;
-  constructor(private fb: FormBuilder, private datePipe: DatePipe, @Inject(LOCALE_ID) public locale: string) {
-  }
-  ngOnInit(): void {
-    this.form = this.fb.group(
-      {
-        date: ['', [dateValidator()]]
-      }
-    )
-
-  }
-  validate(control: AbstractControl<any, any>): ValidationErrors | null {
-    //Using parent required specification
-    const parentRequired = control?.validator?.({} as AbstractControl)?.['required'];
-    if (parentRequired) {
-      this.form.get('date')?.setValidators([Validators.required, dateValidator()]);
-    }
-    else {
-      this.form.get('date')?.setValidators(dateValidator());
-    }
-    this.form.get('date')?.updateValueAndValidity();
-    return this.form.valid ? null : { invalidForm: { valid: false, message: 'Review format' } };
-  }
-  protected formatDateString(dateString: string | undefined): string | null {
-    if (dateString) {
-      try {
-      const date = new Date(dateString);
-      let transformed = this.datePipe.transform(date, 'yyyy-MM-dd', undefined, this.locale);
-      return transformed;
-      } catch (error) { }
-    }
-    return null;
-  }
-  onChange = (value: string) => { };
-  onTouched = (value: string) => { };
-
-  writeValue(value: any): void {
-    if (value) {
-      this.form.get('date')?.setValue(this.formatDateString(value));
-    }
-  }
-  registerOnChange(fn: any): void {
-    this.onChange = fn;
-  }
-  registerOnTouched(fn: any): void {
-    this.onTouched = fn;
-  }
-  addEvent(type: string, event: MatDatepickerInputEvent<Date>) {
-    try {
-      let transformed = this.datePipe.transform(event.value, 'yyyy-MM-dd', undefined, this.locale);
-      console.log(transformed);
-      this.form.get('date')?.setValue(transformed);
-      if (this.form.valid && transformed)
-        this.onChange(transformed);
-    } catch (error) { }
-  }
-  // onInputChange(event: any): void {
-  //   let value = event.target.value;
-  //   try {
-  //     let transformed = this.datePipe.transform(value, 'yyyy-MM-dd', undefined, this.locale);
-  //     this.form.get('date')?.setValue(transformed);
-  //     if (this.form.valid)
-  //       this.onChange(value);
-  //   } catch (error) { }
-  // }
-  setDisabledState?(isDisabled: boolean): void {
-    isDisabled ? this.form.disable() : this.form.enable;
-  }
-  //End of implementations
-  private onTouchCallback: () => void = () => { console.log('on touched') };
-
-}
-
-
-Tengo esto:
-
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-
 import { DateControlComponent } from './date-control.component';
 import { DatePipe } from '@angular/common';
+import { ReactiveFormsModule, Validators } from '@angular/forms';
+import { MAT_DATE_LOCALE } from '@angular/material/core';
 
 describe('DateControlComponent', () => {
   let component: DateControlComponent;
@@ -125,8 +11,13 @@ describe('DateControlComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       declarations: [DateControlComponent],
-      providers:[DatePipe]
+      imports: [ReactiveFormsModule],
+      providers: [
+        DatePipe,
+        { provide: MAT_DATE_LOCALE, useValue: 'en-US' }
+      ]
     });
+
     fixture = TestBed.createComponent(DateControlComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -134,5 +25,69 @@ describe('DateControlComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should format date string correctly', () => {
+    const formatted = component['formatDateString']('2023-12-01');
+    expect(formatted).toBe('2023-12-01');
+  });
+
+  it('should return null if formatDateString gets invalid input', () => {
+    const formatted = component['formatDateString']('invalid-date');
+    expect(formatted).toBeNull();
+  });
+
+  it('should set value on writeValue', () => {
+    const spy = spyOn(component['form'].get('date')!, 'setValue');
+    component.writeValue('2023-12-01');
+    expect(spy).toHaveBeenCalledWith('2023-12-01');
+  });
+
+  it('should call onChange when valid date is added', () => {
+    const spy = jasmine.createSpy();
+    component.onChange = spy;
+    const date = new Date(2023, 11, 1); // Month is 0-based
+    component.addEvent('change', { value: date } as any);
+    expect(spy).toHaveBeenCalledWith('2023-12-01');
+  });
+
+  it('should not call onChange when invalid date is added', () => {
+    const spy = jasmine.createSpy();
+    component.onChange = spy;
+    component.form.get('date')?.setErrors({ invalid: true });
+    component.addEvent('change', { value: new Date(2023, 11, 1) } as any);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('should call registerOnChange and registerOnTouched', () => {
+    const changeFn = jasmine.createSpy();
+    const touchedFn = jasmine.createSpy();
+
+    component.registerOnChange(changeFn);
+    component.registerOnTouched(touchedFn);
+
+    expect(component.onChange).toBe(changeFn);
+    expect(component.onTouched).toBe(touchedFn);
+  });
+
+  it('should enable and disable the form correctly', () => {
+    component.setDisabledState!(true);
+    expect(component.form.disabled).toBeTrue();
+
+    component.setDisabledState!(false);
+    expect(component.form.enabled).toBeTrue();
+  });
+
+  it('should validate with required true', () => {
+    const mockControl = { validator: () => ({ required: true }) } as any;
+    const result = component.validate(mockControl);
+    expect(result).toBeNull(); // the internal form is valid on init
+  });
+
+  it('should validate with required false and invalid internal form', () => {
+    component.form.get('date')?.setValue('invalid-date');
+    const mockControl = { validator: () => ({}) } as any;
+    const result = component.validate(mockControl);
+    expect(result).toEqual({ invalidForm: { valid: false, message: 'Review format' } });
   });
 });
