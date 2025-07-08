@@ -1,13 +1,30 @@
-import { AbstractControl,ValidationErrors,ValidatorFn } from "@angular/forms"
+import { FormControl } from '@angular/forms';
+import { commaValidator } from './custom-validators'; // Ajusta el path si es necesario
 
-export function commaValidator() : ValidatorFn {
-    return (control:AbstractControl): ValidationErrors | null => {
-        const value = control.value;
-        if(value == null || value ==='') return null;
-        if(value.includes(','))
-            return {comma: {valid:false, message: "Value can not include ','"}};
-        return null;
-    };
-}
+describe('commaValidator', () => {
+  const validator = commaValidator();
+
+  it('should return null for null value', () => {
+    expect(validator(new FormControl(null))).toBeNull();
+  });
+
+  it('should return null for empty string', () => {
+    expect(validator(new FormControl(''))).toBeNull();
+  });
+
+  it('should return null for string without comma', () => {
+    expect(validator(new FormControl('123.45'))).toBeNull();
+    expect(validator(new FormControl('abc.def'))).toBeNull();
+  });
+
+  it('should return error for string with comma', () => {
+    expect(validator(new FormControl('123,45'))).toEqual({
+      comma: { valid: false, message: "Value can not include ','" }
+    });
+    expect(validator(new FormControl('abc,def'))).toEqual({
+      comma: { valid: false, message: "Value can not include ','" }
+    });
+  });
+});
 
 
