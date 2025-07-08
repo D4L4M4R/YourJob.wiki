@@ -1,47 +1,59 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ConfirmDialogComponent } from './confirm-dialog.component';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { Component } from '@angular/core';
+Ahora este componente:
 
-// Mock component template (ya que usa standalone + HTML externo)
+import { Component, Inject } from '@angular/core';
+import { MatDialogRef, MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { SimpleDialogComponent } from '../simple-dialog/simple-dialog.component';
+import { MatButtonModule } from '@angular/material/button';
+import { ResumeApiCallsDialogEntity } from './resume-api-calls-dialog-entity';
+import { CommonModule } from '@angular/common';
+import { EnumStatusApiCall } from 'src/app/enums/enumStatusApiCall';
+
 @Component({
-  selector: 'confirm-dialog',
-  template: ''
+  selector: 'pm-resume-api-calls-dialog',
+  templateUrl: './resume-api-calls-dialog.component.html',
+  styleUrls: ['./resume-api-calls-dialog.component.css'],
+  standalone: true,
+  imports: [MatDialogModule, MatButtonModule, CommonModule],
 })
-class MockConfirmDialogComponent extends ConfirmDialogComponent {}
+export class ResumeApiCallsDialogComponent {
+  constructor(public dialogRef: MatDialogRef<SimpleDialogComponent>,
+    @Inject(MAT_DIALOG_DATA) public data: ResumeApiCallsDialogEntity) { }
 
-describe('ConfirmDialogComponent', () => {
-  let component: ConfirmDialogComponent;
-  let fixture: ComponentFixture<ConfirmDialogComponent>;
+  EnumStatusApiCall = EnumStatusApiCall;
+}
 
-  const mockDialogRef = {
-    close: jasmine.createSpy('close')
-  };
 
-  const mockData = {
-    title: 'Confirm',
-    message: 'Are you sure?'
-  };
+Esto es lo que tengo:
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [ConfirmDialogComponent],
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { ResumeApiCallsDialogComponent } from './resume-api-calls-dialog.component';
+import { MAT_DIALOG_DATA,  MatDialogRef } from '@angular/material/dialog';
+
+describe('ResumeApiCallsDialogComponent', () => {
+  let component: ResumeApiCallsDialogComponent;
+  let fixture: ComponentFixture<ResumeApiCallsDialogComponent>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      declarations: [],
       providers: [
-        { provide: MatDialogRef, useValue: mockDialogRef },
-        { provide: MAT_DIALOG_DATA, useValue: mockData }
-      ]
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(ConfirmDialogComponent);
+        {
+          provide: MatDialogRef,
+          useValue:{close: jasmine.createSpy('close')}
+        },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue:{}
+        }
+      ],
+    });
+    fixture = TestBed.createComponent(ResumeApiCallsDialogComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
-  it('should create ConfirmDialogComponent', () => {
+  it('should create', () => {
     expect(component).toBeTruthy();
-  });
-
-  it('should receive injected data', () => {
-    expect(component.data).toEqual(mockData);
   });
 });
