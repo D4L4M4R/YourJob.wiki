@@ -1,11 +1,41 @@
-Variable 'authMockService' implicitly has an 'any' type.ts(7005)
+import { Component, Input, OnInit } from '@angular/core';
+import { AuthService } from 'src/app/core/auth.service';
+import { OptionMenu } from './option';
+import { Router } from '@angular/router';
+import { BreadcrumbService } from '../breadcrumb/breadcrumbService';
 
+@Component({
+  selector: 'pm-menu-option',
+  templateUrl: './menu-option.component.html'
+})
+export class MenuOptionComponent implements OnInit {
 
-[Owner Service unit tests](http://localhost:9876/context.html?spec=Owner%20Service%20unit%20tests) > [should return marketplaces when ownerChange is triggered](http://localhost:9876/context.html?spec=Owner%20Service%20unit%20tests%20should%20return%20marketplaces%20when%20ownerChange%20is%20triggered)
-Expected '2' to be '100'.
-    at <Jasmine>
-    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/shared/owners/owners.service.spec.ts:123:38)
-    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
-    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
-[Owner Service unit tests](http://localhost:9876/context.html?spec=Owner%20Service%20unit%20tests)
-[object Object] thrown
+  @Input() optionMenu! : OptionMenu;
+  constructor(protected authService : AuthService, private router: Router,
+    private breadcrumbService: BreadcrumbService,
+  ) {  }
+
+  ngOnInit(): void {
+  }  
+
+  withPermission():boolean
+  {
+    let result:boolean = false;
+    if(!this.authService.isAuthenticated())
+      return false;
+    if(this.optionMenu.policies)
+    {
+      this.optionMenu.policies.forEach(policy => {
+       if(this.authService.authorize(policy))
+       {
+        result = true;
+       }
+      });
+    }
+    return result;
+  }
+
+  ClearBreadCRumb(route: string) {
+    this.breadcrumbService.onClear();
+  }
+}
