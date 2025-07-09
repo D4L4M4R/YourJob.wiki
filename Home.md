@@ -1,51 +1,95 @@
-Vamos con este componente:
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { SpecialOfferComponent } from './special-offer.component';
+import { FormGroup, FormControl } from '@angular/forms';
+import { MatChipsModule, MatChipInputEvent } from '@angular/material/chips';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
-import { FormGroup } from '@angular/forms';
-import { COMMA, ENTER } from '@angular/cdk/keycodes';
-import { Chips } from '../special-offers-wizard';
-import { MatChipInputEvent} from '@angular/material/chips';
+describe('SpecialOfferComponent', () => {
+  let component: SpecialOfferComponent;
+  let fixture: ComponentFixture<SpecialOfferComponent>;
 
-@Component({
-  selector: 'pm-special-offer',
-  templateUrl: './special-offer.component.html'
-})
-export class SpecialOfferComponent implements OnInit {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [SpecialOfferComponent],
+      imports: [MatChipsModule, NoopAnimationsModule]
+    }).compileComponents();
 
-  @Input() i:number = 0;
-  @Input() formGroup!: FormGroup;
-  @Input() chips: Chips | undefined;
-  @Output() onActionInOffer = new EventEmitter();
-  readonly separatorKeysCodes: number[] = [ENTER, COMMA];
-  
-  constructor() { }
+    fixture = TestBed.createComponent(SpecialOfferComponent);
+    component = fixture.componentInstance;
+    component.formGroup = new FormGroup({
+      dummy: new FormControl('')
+    });
+    fixture.detectChanges();
+  });
 
-  ngOnInit(): void {
-  }
-  
-  removeModel(value: string,index: number) {
-    this.onActionInOffer.next({index: index, type:'model', action:'remove',value: value});
-  }
-  addModel($event: MatChipInputEvent,index: number) {
-    this.onActionInOffer.next({index: index, type:'model', action:'add', chipEvent:$event});
-  }
-  removeFuel(value: string,index: number) {
-    this.onActionInOffer.next({index: index, type:'fuel', action:'remove', value: value});
-  }
-  addText(index: number) {
-    this.onActionInOffer.next({index: index, type:'text', action:'add'});
-  }
-  removeOffer(index: number) {
-    this.onActionInOffer.next({index: index, type:'offer', action:'remove'});
-  }
-  addLocation($event: MatChipInputEvent,index: number) {
-    this.onActionInOffer.next({index: index, type:'location', action:'add',chipEvent:$event});
-  }
-  addFuel($event: MatChipInputEvent,index: number) {
-    this.onActionInOffer.next({index: index, type:'fuel', action:'add',chipEvent:$event});
-  }
-  removeLocation(value: string,index: number) {
-    this.onActionInOffer.next({index: index, type:'location', action:'remove',value: value});
-  }
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
 
-}
+  it('should emit remove model event', () => {
+    spyOn(component.onActionInOffer, 'emit');
+    component.removeModel('value1', 1);
+    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
+      index: 1, type: 'model', action: 'remove', value: 'value1'
+    });
+  });
+
+  it('should emit add model event', () => {
+    spyOn(component.onActionInOffer, 'emit');
+    const chipEvent = { value: 'Audi', input: null } as unknown as MatChipInputEvent;
+    component.addModel(chipEvent, 0);
+    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
+      index: 0, type: 'model', action: 'add', chipEvent
+    });
+  });
+
+  it('should emit remove fuel event', () => {
+    spyOn(component.onActionInOffer, 'emit');
+    component.removeFuel('Diesel', 2);
+    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
+      index: 2, type: 'fuel', action: 'remove', value: 'Diesel'
+    });
+  });
+
+  it('should emit add text event', () => {
+    spyOn(component.onActionInOffer, 'emit');
+    component.addText(1);
+    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
+      index: 1, type: 'text', action: 'add'
+    });
+  });
+
+  it('should emit remove offer event', () => {
+    spyOn(component.onActionInOffer, 'emit');
+    component.removeOffer(3);
+    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
+      index: 3, type: 'offer', action: 'remove'
+    });
+  });
+
+  it('should emit add location event', () => {
+    spyOn(component.onActionInOffer, 'emit');
+    const chipEvent = { value: 'Madrid', input: null } as unknown as MatChipInputEvent;
+    component.addLocation(chipEvent, 4);
+    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
+      index: 4, type: 'location', action: 'add', chipEvent
+    });
+  });
+
+  it('should emit add fuel event', () => {
+    spyOn(component.onActionInOffer, 'emit');
+    const chipEvent = { value: 'Hybrid', input: null } as unknown as MatChipInputEvent;
+    component.addFuel(chipEvent, 5);
+    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
+      index: 5, type: 'fuel', action: 'add', chipEvent
+    });
+  });
+
+  it('should emit remove location event', () => {
+    spyOn(component.onActionInOffer, 'emit');
+    component.removeLocation('Valencia', 6);
+    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
+      index: 6, type: 'location', action: 'remove', value: 'Valencia'
+    });
+  });
+});
