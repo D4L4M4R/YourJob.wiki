@@ -1,69 +1,47 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MenuOptionComponent } from './menu-option.component';
-import { AuthService } from 'src/app/core/auth.service';
-import { Router } from '@angular/router';
-import { BreadcrumbService } from '../breadcrumb/breadcrumbService';
-import { OptionMenu } from './option';
+Me da este error:
 
-describe('MenuOptionComponent', () => {
-  let component: MenuOptionComponent;
-  let fixture: ComponentFixture<MenuOptionComponent>;
-  let mockAuthService: jasmine.SpyObj<AuthService>;
-  let mockBreadcrumbService: jasmine.SpyObj<BreadcrumbService>;
+Conversion of type '{ name: string; policies: string[]; }' to type 'OptionMenu' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Property 'options' is missing in type '{ name: string; policies: string[]; }' but required in type 'OptionMenu'.ts(2352)
 
-  beforeEach(async () => {
-    mockAuthService = jasmine.createSpyObj<AuthService>('AuthService', ['isAuthenticated', 'authorize']);
-    mockBreadcrumbService = jasmine.createSpyObj<BreadcrumbService>('BreadcrumbService', ['onClear']);
+Además en la línea:
+policy === 'allowed'
+da este error:
+This comparison appears to be unintentional because the types 'PolicyTypes' and 'string' have no overlap.ts(2367)
 
-    await TestBed.configureTestingModule({
-      declarations: [MenuOptionComponent],
-      providers: [
-        { provide: AuthService, useValue: mockAuthService },
-        { provide: BreadcrumbService, useValue: mockBreadcrumbService },
-        { provide: Router, useValue: {} }
-      ]
-    }).compileComponents();
 
-    fixture = TestBed.createComponent(MenuOptionComponent);
-    component = fixture.componentInstance;
-  });
+Y Estos son las clases que usa el componente:
 
-  describe('withPermission', () => {
-    it('should return false if not authenticated', () => {
-      mockAuthService.isAuthenticated.and.returnValue(false);
-      component.optionMenu = { name: 'Test', policies: ['admin'] } as OptionMenu;
+import { PolicyTypes } from "src/app/core/common";
 
-      expect(component.withPermission()).toBeFalse();
-    });
+export class Option {
+    name! : string;
+    route! : string;
+    policy : PolicyTypes | undefined = undefined;
+    withSeparator: boolean = false;
+    constructor(name:string, route:string, policy : PolicyTypes | undefined = undefined, withSeparator:boolean = false)
+    {
+        this.name = name;
+        this.route = route;
+        this.policy = policy;
+        this.withSeparator = withSeparator;
+    }
+}
 
-    it('should return true if one policy is authorized', () => {
-      mockAuthService.isAuthenticated.and.returnValue(true);
-      mockAuthService.authorize.and.callFake(policy => policy === 'allowed');
-      component.optionMenu = { name: 'Test', policies: ['forbidden', 'allowed', 'denied'] } as OptionMenu;
-
-      expect(component.withPermission()).toBeTrue();
-    });
-
-    it('should return false if no policies are authorized', () => {
-      mockAuthService.isAuthenticated.and.returnValue(true);
-      mockAuthService.authorize.and.returnValue(false);
-      component.optionMenu = { name: 'Test', policies: ['a', 'b', 'c'] } as OptionMenu;
-
-      expect(component.withPermission()).toBeFalse();
-    });
-
-    it('should return false if no policies are defined', () => {
-      mockAuthService.isAuthenticated.and.returnValue(true);
-      component.optionMenu = { name: 'Test' } as OptionMenu;
-
-      expect(component.withPermission()).toBeFalse();
-    });
-  });
-
-  describe('ClearBreadCRumb', () => {
-    it('should call breadcrumbService.onClear()', () => {
-      component.ClearBreadCRumb('some/route');
-      expect(mockBreadcrumbService.onClear).toHaveBeenCalled();
-    });
-  });
-});
+export class OptionMenu {
+    options : Option[];
+    name : string;
+    policies : PolicyTypes[];
+    constructor(options:Option[], name:string, policies:PolicyTypes[])
+    {
+        this.name = name;
+        this.policies = policies;
+        this.options = options;
+    }
+}
+export class Menu{
+    optionsMenu! : OptionMenu[]
+    constructor(optionsMenu : OptionMenu[])
+    {
+        this.optionsMenu = optionsMenu;
+    }
+}
