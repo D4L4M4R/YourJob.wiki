@@ -1,22 +1,172 @@
-[ConfirmDialogWithReasonComponent](http://localhost:9876/context.html?spec=ConfirmDialogWithReasonComponent) > [should close the dialog with success true and reason when onConfirmClose is called](http://localhost:9876/context.html?spec=ConfirmDialogWithReasonComponent%20should%20close%20the%20dialog%20with%20success%20true%20and%20reason%20when%20onConfirmClose%20is%20called)
-Error: <spyOn> : close() method does not exist
-Usage: spyOn(<object>, <methodName>)
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/shared/confirm-dialog-with-reason/confirm-dialog-with-reason.component.spec.ts:69:23)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
-    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
-    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:216:38)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:234:32)
-[ConfirmDialogWithReasonComponent](http://localhost:9876/context.html?spec=ConfirmDialogWithReasonComponent) > [should close the dialog with success false and empty reason when onCancelClose is called](http://localhost:9876/context.html?spec=ConfirmDialogWithReasonComponent%20should%20close%20the%20dialog%20with%20success%20false%20and%20empty%20reason%20when%20onCancelClose%20is%20called)
-Error: <spyOn> : close() method does not exist
-Usage: spyOn(<object>, <methodName>)
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/shared/confirm-dialog-with-reason/confirm-dialog-with-reason.component.spec.ts:76:23)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
-    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
-    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:216:38)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:234:32)
+Ahora este componente:
+
+import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { FormArray, FormGroup } from '@angular/forms';
+
+@Component({
+  selector: 'pm-special-offer-text',
+  templateUrl: './special-offer-text.component.html'
+})
+export class SpecialOfferTextComponent implements OnInit {
+
+  @Input() i:number = 0;
+  @Input() formGroup!: FormGroup;
+  @Input() offersArray:FormArray | undefined;
+  @Output() onActionInText = new EventEmitter();
+  constructor() { }
+
+  ngOnInit(): void {
+  }
+  
+  getTextsFormGroupControls(i: number) {
+    if(this.offersArray){
+      let specialOffersFieldsFA = this.offersArray.at(i) as FormGroup;
+      let offersTextFieldsFA = specialOffersFieldsFA.get('offersTextFields') as FormArray;
+      let controls = offersTextFieldsFA.controls;
+      return controls;
+    }
+    return null;    
+  }
+  getFormGroup(textIndex : number):FormGroup | null{
+    if(this.offersArray){
+      let specialOffersFieldsFA = this.offersArray.at(this.i) as FormGroup;
+      let offersTextFieldsFA = specialOffersFieldsFA.get('offersTextFields') as FormArray;
+      return offersTextFieldsFA.at(textIndex) as FormGroup;
+    }
+    return null;
+  }
+  removeText(offerIndex: number, textIndex: number): void {
+    this.onActionInText.next({offerIndex : offerIndex, textIndex: textIndex});
+  }
+
+}
+
+
+Ya tengo esto:
+
+
+
+
+import { ComponentFixture, TestBed, fakeAsync } from '@angular/core/testing';
+import { DatePipe } from '@angular/common';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute } from '@angular/router';
+import { MsalService, MSAL_INSTANCE, MSAL_GUARD_CONFIG, MSAL_INTERCEPTOR_CONFIG } from '@azure/msal-angular';
+import { of } from 'rxjs';
+import { MSALGuardConfigFactory, MSALInstanceFactory, MSALInterceptorConfigFactory } from 'src/app/app.module';
+import { SpecialOfferTextComponent } from './special-offer-text.component';
+
+describe('SpecialOfferTextComponent', () => {
+  let component: SpecialOfferTextComponent;
+  let fixture: ComponentFixture<SpecialOfferTextComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [ SpecialOfferTextComponent ],
+      providers: [ 
+        DatePipe,     
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of({ get: () => 'mockMarketplaceId' }),
+            parent: {
+              parent: {
+                parent: {
+                  data: of({ resolvedData: { campaignDetail: {}, error: null } })
+                }
+              }
+            }
+          }
+        },
+        MsalService,
+        {
+            provide: MSAL_INSTANCE,
+            useFactory: MSALInstanceFactory,
+        },
+        {
+            provide: MSAL_GUARD_CONFIG,
+            useFactory: MSALGuardConfigFactory,
+        },
+        {
+            provide: MSAL_INTERCEPTOR_CONFIG,
+            useFactory: MSALInterceptorConfigFactory,
+        },
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting(),       
+      ]
+    })
+    .compileComponents();
+
+    fixture = TestBed.createComponent(SpecialOfferTextComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });  
+});
+
+
+
+import { ComponentFixture, TestBed, fakeAsync } from '@angular/core/testing';
+import { DatePipe } from '@angular/common';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute } from '@angular/router';
+import { MsalService, MSAL_INSTANCE, MSAL_GUARD_CONFIG, MSAL_INTERCEPTOR_CONFIG } from '@azure/msal-angular';
+import { of } from 'rxjs';
+import { MSALGuardConfigFactory, MSALInstanceFactory, MSALInterceptorConfigFactory } from 'src/app/app.module';
+import { SpecialOfferTextComponent } from './special-offer-text.component';
+
+describe('SpecialOfferTextComponent', () => {
+  let component: SpecialOfferTextComponent;
+  let fixture: ComponentFixture<SpecialOfferTextComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [ SpecialOfferTextComponent ],
+      providers: [ 
+        DatePipe,     
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of({ get: () => 'mockMarketplaceId' }),
+            parent: {
+              parent: {
+                parent: {
+                  data: of({ resolvedData: { campaignDetail: {}, error: null } })
+                }
+              }
+            }
+          }
+        },
+        MsalService,
+        {
+            provide: MSAL_INSTANCE,
+            useFactory: MSALInstanceFactory,
+        },
+        {
+            provide: MSAL_GUARD_CONFIG,
+            useFactory: MSALGuardConfigFactory,
+        },
+        {
+            provide: MSAL_INTERCEPTOR_CONFIG,
+            useFactory: MSALInterceptorConfigFactory,
+        },
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting(),       
+      ]
+    })
+    .compileComponents();
+
+    fixture = TestBed.createComponent(SpecialOfferTextComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });  
+});
