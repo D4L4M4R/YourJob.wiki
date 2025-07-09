@@ -1,95 +1,168 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { SpecialOfferComponent } from './special-offer.component';
-import { FormGroup, FormControl } from '@angular/forms';
-import { MatChipsModule, MatChipInputEvent } from '@angular/material/chips';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+Tengo este error repetido varias veces:
 
-describe('SpecialOfferComponent', () => {
-  let component: SpecialOfferComponent;
-  let fixture: ComponentFixture<SpecialOfferComponent>;
+TypeError: Cannot read properties of undefined (reading 'offerChips')
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [SpecialOfferComponent],
-      imports: [MatChipsModule, NoopAnimationsModule]
-    }).compileComponents();
+Te paso las clases que usa el componente:
 
-    fixture = TestBed.createComponent(SpecialOfferComponent);
-    component = fixture.componentInstance;
-    component.formGroup = new FormGroup({
-      dummy: new FormControl('')
-    });
-    fixture.detectChanges();
-  });
+import { PaginationInfoAPIHeader } from "../core/common";
+import { FinanceModesSpecialOffers } from "../enums/enumFinanceModesSpecialOffers";
+import { OfferType } from "../enums/enumOfferType";
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
+export class AllDataModel {
+    specialOffersSearchVM: SpecialOffersSearchVM;
+    advantageCodeModel: AdvantageCodeModel | undefined;
+    offersCreateEmptyOffersVM: OffersCreateEmptyOffersVM | undefined;
+    offersCreateViewModel: OffersCreateViewModel | undefined;
+    createOrReplaceCampaignModel: CreateOrReplaceCampaignModel | undefined
+    constructor() {
+        this.specialOffersSearchVM = new SpecialOffersSearchVM("", "", "ALD", "", "carmarketB2C");
+    }
+}
 
-  it('should emit remove model event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    component.removeModel('value1', 1);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 1, type: 'model', action: 'remove', value: 'value1'
-    });
-  });
+export class AllDataModelResolved {
+    allDataModel: AllDataModel | undefined;
+    error?: any;
+}
 
-  it('should emit add model event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    const chipEvent = { value: 'Audi', input: null } as unknown as MatChipInputEvent;
-    component.addModel(chipEvent, 0);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 0, type: 'model', action: 'add', chipEvent
-    });
-  });
+export class SpecialOffersSearchVM {
+    code: string | undefined;
+    externalId: string | undefined;
+    partner: string | undefined;
+    locale: string | undefined;
+    channel: string | undefined;
 
-  it('should emit remove fuel event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    component.removeFuel('Diesel', 2);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 2, type: 'fuel', action: 'remove', value: 'Diesel'
-    });
-  });
+    constructor(code: string, externalId: string, partner: string, locale: string, channel: string) {
+        this.code = code,
+            this.externalId = externalId,
+            this.partner = partner,
+            this.locale = locale,
+            this.channel = channel
+    }
+}
 
-  it('should emit add text event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    component.addText(1);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 1, type: 'text', action: 'add'
-    });
-  });
+export class AdvantageCodeModel {
+    specialOfferCode: string | undefined;
+    startDate: string | undefined;
+    endDate: string | undefined;
+    externalId: string | undefined;
+    tenant: string | undefined;
+    offers: OfferModel[] = [];
+    offersCount:number|undefined;
+    index:number|undefined;
+}
 
-  it('should emit remove offer event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    component.removeOffer(3);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 3, type: 'offer', action: 'remove'
-    });
-  });
+export class PaginatedAdvantageCodeModel {
+    results: AdvantageCodeModel[] = []
+    paginatedInfo: PaginationInfoAPIHeader | undefined
+}
 
-  it('should emit add location event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    const chipEvent = { value: 'Madrid', input: null } as unknown as MatChipInputEvent;
-    component.addLocation(chipEvent, 4);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 4, type: 'location', action: 'add', chipEvent
-    });
-  });
+export class OfferModel {
+    type: string | undefined;
+    amount: number | undefined;
+    minPrice: number | undefined;
+    maxPrice: number | undefined;
+    offerConditions: OfferConditionsModel | undefined;
+    offerTexts: OfferTextsModel[] = [];
+}
 
-  it('should emit add fuel event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    const chipEvent = { value: 'Hybrid', input: null } as unknown as MatChipInputEvent;
-    component.addFuel(chipEvent, 5);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 5, type: 'fuel', action: 'add', chipEvent
-    });
-  });
+export class OfferConditionsModel {
+    financeMode: string | undefined;
+    fuelTypes: string[] = [];
+    location: string[] = [];
+    make: string | undefined;
+    model: string[] = [];
+}
 
-  it('should emit remove location event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    component.removeLocation('Valencia', 6);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 6, type: 'location', action: 'remove', value: 'Valencia'
-    });
-  });
-});
+export class OfferTextsModel {
+    culture: string | undefined;
+    label: string | undefined;
+    disclaimer: string | undefined;
+}
+
+export class OffersCreateViewModel {
+    specialOfferCode: string | undefined;
+    externalId: string | undefined;
+    partner: string | undefined;
+    country: string | undefined;
+    channel: string | undefined;
+    startDate: string | undefined;
+    endDate: string | undefined;
+    specialOffersFields: OffersCreateFields[] = [];
+    error: string | undefined;
+}
+
+export class OffersCreateEmptyOffersVM extends OffersCreateViewModel {
+    leaseOffers: number | undefined;
+    cashOffers: number | undefined;
+    loanOffers: number | undefined;
+    leaseOfferRanges: string | undefined;
+    cashOfferRanges: string | undefined;
+    loanOfferRanges: string | undefined;
+    globalCulture: string | undefined;
+    leaseLabel: string | undefined;
+    cashLabel: string | undefined;
+    loanLabel: string | undefined;
+    leaseDisclaimer: string | undefined;
+    cashDisclaimer: string | undefined;
+    loanDisclaimer: string | undefined;
+}
+
+export class OffersCreateFields {
+    type: string | undefined;
+    amount: string | undefined;
+    financeMode: string | undefined;
+    minPrice: string | undefined;
+    maxPrice: string | undefined;
+    fuelTypes: string | undefined;
+    make: string | undefined;
+    model: string | undefined;
+    location: string | undefined;
+    campaignId: string | undefined;
+    index: string | undefined;
+    offersTextFields: OffersTextsCreateFields[] = [];
+}
+
+export class OffersTextsCreateFields {
+    culture: string | undefined;
+    cultureError: string | undefined;
+    label: string | undefined;
+    labelError: string | undefined;
+    disclaimer: string | undefined;
+    disclaimerError: string | undefined;
+    offerId: string | undefined;
+    index: string | undefined;
+}
+
+export class CreateOrReplaceCampaignModel {
+    specialOfferCode: string | undefined;
+    startDate: string | undefined;
+    endDate: string | undefined;
+    offers: OfferModelApi[] = [];
+    externalId: string | undefined;
+    partner: string | undefined;
+    country: string | undefined;
+    channel: string | undefined;
+}
+
+export class OfferModelApi {
+    type: OfferType | undefined;
+    amount: number | undefined;
+    financeMode: FinanceModesSpecialOffers | undefined;
+    minPrice: number | undefined;
+    maxPrice!: number | null;
+    fuelTypes: string | undefined;
+    make: string | undefined;
+    model: string | undefined;
+    location: string | undefined;
+    texts: OfferTextsModel[] = [];
+}
+
+export class Chips {
+    offerChips: OfferChips[] = [];
+}
+
+export class OfferChips {
+    fuels: string[] = [];
+    models: string[] = [];
+    locations: string[] = []
+}
