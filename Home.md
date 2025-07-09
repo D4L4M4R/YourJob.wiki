@@ -1,69 +1,77 @@
+De este componente:
+
+import { animate, style, transition, trigger } from '@angular/animations';
+import { Component, Input } from '@angular/core';
+import { ImageDetail } from 'src/app/campaign-modification/campaign-detail';
+import { EnumViewImageType } from 'src/app/enums/enumViewImageType';
+
+@Component({
+  selector: 'pm-carrusel',
+  templateUrl: './carrusel.component.html',
+  styleUrls: ['./carrusel.component.css'],
+  animations: [
+    trigger('fadeInOut', [
+      transition(':enter', [
+        style({ opacity: 0 }),
+        animate('600ms', style({ opacity: 1 }))
+      ]),
+      transition(':leave', [
+        animate('600ms', style({ opacity: 0 }))
+      ])
+    ])
+  ]
+})
+export class CarruselComponent {
+  @Input() images: ImageDetail[] = [];
+  currentIndex: number = 0;
+  prev() {
+    if (this.currentIndex > 0) {
+      this.currentIndex--;
+    }
+    else {
+      this.currentIndex = this.images.length - 1;
+    }
+  }
+  next() {
+    if (this.currentIndex < this.images.length - 1) {
+      this.currentIndex++;
+    }
+    else {
+      this.currentIndex = 0;
+    }
+  }
+  getImageType(index:string | undefined):string{
+    if(!index) {
+      return '';
+    }
+    var result = EnumViewImageType[parseInt(index)];
+    if(result===undefined || result === '')
+      return index;
+    else
+      return '';
+  }
+}
+
+Tengo esto:
+
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MenuOptionComponent } from './menu-option.component';
-import { AuthService } from 'src/app/core/auth.service';
-import { BreadcrumbService } from '../breadcrumb/breadcrumbService';
-import { Router } from '@angular/router';
-import { OptionMenu } from './option';
-import { PolicyTypes } from 'src/app/core/common';
 
-describe('MenuOptionComponent', () => {
-  let component: MenuOptionComponent;
-  let fixture: ComponentFixture<MenuOptionComponent>;
-  let mockAuthService: jasmine.SpyObj<AuthService>;
-  let mockBreadcrumbService: jasmine.SpyObj<BreadcrumbService>;
+import { CarruselComponent } from './carrusel.component';
 
-  beforeEach(async () => {
-    mockAuthService = jasmine.createSpyObj<AuthService>('AuthService', ['isAuthenticated', 'authorize']);
-    mockBreadcrumbService = jasmine.createSpyObj<BreadcrumbService>('BreadcrumbService', ['onClear']);
+describe('CarruselComponent', () => {
+  let component: CarruselComponent;
+  let fixture: ComponentFixture<CarruselComponent>;
 
-    await TestBed.configureTestingModule({
-      declarations: [MenuOptionComponent],
-      providers: [
-        { provide: AuthService, useValue: mockAuthService },
-        { provide: BreadcrumbService, useValue: mockBreadcrumbService },
-        { provide: Router, useValue: {} }
-      ]
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(MenuOptionComponent);
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      declarations: [CarruselComponent]
+    });
+    fixture = TestBed.createComponent(CarruselComponent);
     component = fixture.componentInstance;
+    fixture.detectChanges();
   });
 
-  describe('withPermission', () => {
-    it('should return false if not authenticated', () => {
-      mockAuthService.isAuthenticated.and.returnValue(false);
-      component.optionMenu = new OptionMenu([], 'Test', [PolicyTypes.ALDUser]);
-      expect(component.withPermission()).toBeFalse();
-    });
-
-    it('should return true if one policy is authorized', () => {
-      mockAuthService.isAuthenticated.and.returnValue(true);
-      mockAuthService.authorize.and.callFake((policy: PolicyTypes) => policy === PolicyTypes.ALDFlex);
-      component.optionMenu = new OptionMenu([], 'Test', [PolicyTypes.ALDUser, PolicyTypes.ALDFlex]);
-
-      expect(component.withPermission()).toBeTrue();
-    });
-
-    it('should return false if no policies are authorized', () => {
-      mockAuthService.isAuthenticated.and.returnValue(true);
-      mockAuthService.authorize.and.returnValue(false);
-      component.optionMenu = new OptionMenu([], 'Test', [PolicyTypes.ALDUser, PolicyTypes.ALDReports]);
-
-      expect(component.withPermission()).toBeFalse();
-    });
-
-    it('should return false if no policies are defined', () => {
-      mockAuthService.isAuthenticated.and.returnValue(true);
-      component.optionMenu = new OptionMenu([], 'Test', []);
-
-      expect(component.withPermission()).toBeFalse();
-    });
-  });
-
-  describe('ClearBreadCRumb', () => {
-    it('should call breadcrumbService.onClear()', () => {
-      component.ClearBreadCRumb('/any-route');
-      expect(mockBreadcrumbService.onClear).toHaveBeenCalled();
-    });
+  it('should create', () => {
+    expect(component).toBeTruthy();
   });
 });
