@@ -1,93 +1,154 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { OwnersComponent } from './owners.component';
-import { OwnersService } from './owners.service';
-import { MatDialog } from '@angular/material/dialog';
-import { of, Subject } from 'rxjs';
-import { ActivatedRoute } from '@angular/router';
+De este servicio:
+
+import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { Injectable } from '@angular/core';
+import { Country, Marketplace, Owner, OwnerQueryProcessed } from './owner';
+import { OwnerModel } from 'src/app/model/ownerModel';
+import { BehaviorSubject, Observable, Subject, catchError, delay, map, of, pipe, switchMap, tap, throwError } from 'rxjs';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
+import { MarketplaceModel } from 'src/app/model/marketplaceModel';
+import { CACHEABLE } from 'src/app/core/cache.interceptor';
+import { CountryModel } from 'src/app/model/countryModel';
 import { AuthService } from 'src/app/core/auth.service';
-import { HttpClientTestingModule } from '@angular/common/http/testing';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { OmegaServiceBase } from 'src/app/core/omegaServiceBase.service';
+import { ParamMap } from '@angular/router';
+import { MasterDataTenantModel } from 'src/app/masterData/masterData';
+import { environment } from 'src/environments/environment';
+import { MatDialog } from '@angular/material/dialog';
 
-describe('OwnersComponent', () => {
-  let component: OwnersComponent;
-  let fixture: ComponentFixture<OwnersComponent>;
-  let mockOwnersService: any;
-  let mockDialog: any;
-  let mockAuthService: any;
 
-  beforeEach(async () => {
-    mockOwnersService = {
-      getOwners: jasmine.createSpy('getOwners').and.returnValue(of([])),
-      countries$: new Subject(),
-      marketplaces$: new Subject(),
-      brands$: new Subject(),
-      onOwnerChange: jasmine.createSpy('onOwnerChange'),
-      onOwnerQueryParameterFinished: jasmine.createSpy('onOwnerQueryParameterFinished'),
-      onCountryChanged: jasmine.createSpy('onCountryChanged'),
-      onMarketplaceChanged: jasmine.createSpy('onMarketplaceChanged'),
-      onBrandChanged: jasmine.createSpy('onBrandChanged')
-    };
 
-    mockDialog = {
-      open: jasmine.createSpy('open')
-    };
 
-    mockAuthService = {
-      isAdmin: () => false
-    };
+@Injectable({
+  providedIn: 'root'
+})
+export class OwnersService extends OmegaServiceBase {
 
-    await TestBed.configureTestingModule({
-      declarations: [OwnersComponent],
-      imports: [HttpClientTestingModule],
-      providers: [
-        { provide: OwnersService, useValue: mockOwnersService },
-        { provide: MatDialog, useValue: mockDialog },
-        { provide: ActivatedRoute, useValue: { queryParamMap: of(new Map()) } },
-        { provide: AuthService, useValue: mockAuthService }
-      ],
-      schemas: [NO_ERRORS_SCHEMA]
-    }).compileComponents();
+  constructor(private http: HttpClient, private authService: AuthService){
+    super();
+  }
+  //To manage when the query parameters where processed by the owner component
+  private ownerComponentQueryParameterSubject = new Subject<OwnerQueryProcessed>();
+  ownerComponentQueryParameterAction$ = this.ownerComponentQueryParameterSubject.asObservable();
 
-    fixture = TestBed.createComponent(OwnersComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
+  //To warn when the marketplace changed
+  private marketplaceChanged = new Subject<any>();
+  marketplaceChangedAction$ = this.marketplaceChanged.asObservable();
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
+  //To warn when the country changed
+  private countryChanged = new Subject<any>();
+  countryChangedAction$ = this.countryChanged.asObservable();
 
-  it('should handle load error and open dialog', () => {
-    const error = { friendlyMessage: 'Error loading data' };
-    component.onLoadError(error);
-    expect(mockDialog.open).toHaveBeenCalledWith(jasmine.any(Function), {
-      data: 'Error loading data'
-    });
-    expect(component.loading).toBeFalse();
-    expect(component.loadingCountries).toBeFalse();
-    expect(component.loadingMarketplaces).toBeFalse();
-    expect(component.loadingBrands).toBeFalse();
-  });
+   //To warn when the brand changed
+   private brandChanged = new Subject<any>();
+   brandChangedAction$ = this.brandChanged.asObservable();
 
-  it('should open dialog with given message', () => {
-    component.openDialog('0', '0', 'Test message');
-    expect(mockDialog.open).toHaveBeenCalledWith(jasmine.any(Function), {
-      data: 'Test message'
-    });
-  });
+   onBrandChanged(brand : string, brands:string[])
+  {
+    this.brandChanged.next({id:brand, brands:brands});
+  }
+  onMarketplaceChanged(id : string, marketplaces:Marketplace[])
+  {
+    this.marketplaceChanged.next({id:id, marketplaces:marketplaces});
+  }
+  onCountryChanged(id : string, countries:Country[])
+  {    
+    this.countryChanged.next({id,countries:countries});
+  }
+  onOwnerQueryParameterFinished(data : OwnerQueryProcessed): void {
+    this.ownerComponentQueryParameterSubject.next(data);
+  } 
+    
+  getOwners(): Observable<Owner[] | EntityTrackerError> {
+    let date = new Date();
+    
+    let url = `${environment.omegaConsoleAPIUrl}Owners`;
+    return this.http.get<OwnerModel[]>(url).pipe(   
+      map(        
+        owners => 
+        {    
+          date = new Date();
+          return this.authService.getOwnersFilters(owners);
+        }
+      ),
+      catchError(err => this.handleHttpError(err))
+    )
+  }  
 
-  it('should assign brand and emit criteria if changed', () => {
-    component.brand = 'oldBrand';
-    const spy = spyOn(component, 'parentNewCriteriaEvent');
-    component.assignBrand('newBrand');
-    expect(component.brand).toBe('newBrand');
-    expect(spy).toHaveBeenCalled();
-  });
+  
+  
+  private ownerChangeSubject = new Subject<{ownerId:string,useMarketplaceId:boolean}>();
+  ownerChangeAction$ = this.ownerChangeSubject.asObservable();
+   //fill marketplaces with the received new owner
+   marketplaces$ = this.ownerChangeAction$
+   .pipe
+   (
+     switchMap(data => {
+      if (data.ownerId !== '' && data.ownerId !== undefined) {
+        let params = new HttpParams();
+        params = params.append('countrySource',data.ownerId);
+        let url = `${environment.omegaConsoleAPIUrl}MarketplaceDelegations`;
+        return this.http.get<MarketplaceModel[]>(url, { params: params }).pipe(
+          
+          map(marketplaces => marketplaces.sort((a, b) => (a.Name > b.Name) ? -1 : 1).map(
+            marketplaceApi => new Marketplace(data.ownerId, marketplaceApi.Name,
+              data.useMarketplaceId ? String(marketplaceApi.MarketplaceId) : String(marketplaceApi.Id))
+          )),
+          catchError(err => this.handleHttpError(err))
+        )
+      }
+      let mks: Marketplace[] = [];
+      return of(mks)
+    })
+  );
+  countries$ = this.ownerChangeAction$
+  .pipe
+   (
+     switchMap(data => {
+      if (data.ownerId !== '' && data.ownerId !== undefined) {
+        let params = new HttpParams();
+        params = params.append('countrySource', data.ownerId);
+        let url = `${environment.omegaConsoleAPIUrl}Owners/${data.ownerId}/Countries`;
+        return this.http.get<CountryModel[]>(url, { params: params })
+        .pipe(
+          map(countries => 
+            {
+              return this.authService.getCountriesFilters(data.ownerId,countries);
+            }
+          ),
+          catchError(err => this.handleHttpError(err))
+        )
+      }
+      let countries: Country[] = [];
+      return of(countries)
+    })
+  );
 
-  it('should not emit if brand is the same', () => {
-    component.brand = 'sameBrand';
-    const spy = spyOn(component, 'parentNewCriteriaEvent');
-    component.assignBrand('sameBrand');
-    expect(spy).not.toHaveBeenCalled();
-  });
-});
+  onOwnerChange(owner:string, useMarketplaceId:boolean=false)
+  {
+     this.ownerChangeSubject.next({ownerId:owner, useMarketplaceId:useMarketplaceId});
+  }
+  private masterDataUrl = `${environment.omegaConsoleAPIUrl}Masters`;
+  //fill brands with the received new owner
+  brands$ = this.ownerChangeAction$
+  .pipe
+  (
+    switchMap(data => {
+      if (data.ownerId != "") {
+        let params = new HttpParams();
+        params = params.append('field', "brand");
+        
+       return this.http.get<MasterDataTenantModel[]>(`${this.masterDataUrl}/${data.ownerId}`, { params: params })
+        .pipe(   
+          map(brands => (brands?.length>0 ? brands?.map(brand => brand.value) : new Array(''))))
+          catchError(err => this.handleHttpError(err))
+        
+      }
+      else {
+        return of(new Array(''))
+      }
+    })
+  );
+}
+
+Me falta de cubrir el código de los switchmap de marketplaces$, countries$ y brands$
