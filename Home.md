@@ -1,44 +1,58 @@
-[Owner Service unit tests](http://localhost:9876/context.html?spec=Owner%20Service%20unit%20tests) > [should return marketplaces when ownerChange is triggered](http://localhost:9876/context.html?spec=Owner%20Service%20unit%20tests%20should%20return%20marketplaces%20when%20ownerChange%20is%20triggered)
-Error: Expected one matching request for criteria "Match URL: http://localhost:8090/MarketplaceDelegations", found none. Requests received are: GET http://localhost:8090/MarketplaceDelegations?countrySource=owner123.
-    at HttpClientTestingBackend.expectOne (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:270:19)
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/shared/owners/owners.service.spec.ts:131:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
-    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
-    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:216:38)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:234:32)
-    at <Jasmine>
-Error: Expected no open requests, found 1: GET http://localhost:8090/MarketplaceDelegations?countrySource=owner123
-    at HttpClientTestingBackend.verify (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:298:19)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/shared/owners/owners.service.spec.ts:78:27)
-    at Generator.next (<anonymous>)
-    at asyncGeneratorStep (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:3:1)
-    at _next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:17:1)
-    at executor (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:22:1)
-    at new ZoneAwarePromise (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:2702:25)
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:14:1)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-[Owner Service unit tests](http://localhost:9876/context.html?spec=Owner%20Service%20unit%20tests) > [should return countries when ownerChange is triggered](http://localhost:9876/context.html?spec=Owner%20Service%20unit%20tests%20should%20return%20countries%20when%20ownerChange%20is%20triggered)
-Error: Expected one matching request for criteria "Match URL: http://localhost:8090/Owners/owner456/Countries", found none. Requests received are: GET http://localhost:8090/Owners/owner456/Countries?countrySource=owner456.
-    at HttpClientTestingBackend.expectOne (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:270:19)
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/shared/owners/owners.service.spec.ts:152:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
-    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
-    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:216:38)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:234:32)
-    at <Jasmine>
-Error: Expected no open requests, found 1: GET http://localhost:8090/Owners/owner456/Countries?countrySource=owner456
-    at HttpClientTestingBackend.verify (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:298:19)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/shared/owners/owners.service.spec.ts:78:27)
-    at Generator.next (<anonymous>)
-    at asyncGeneratorStep (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:3:1)
-    at _next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:17:1)
-    at executor (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:22:1)
-    at new ZoneAwarePromise (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:2702:25)
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:14:1)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+it('should return marketplaces when ownerChange is triggered', () => {
+  const mockResponse = [
+    { Name: 'MKT1', MarketplaceId: 1, Id: 100 },
+    { Name: 'MKT2', MarketplaceId: 2, Id: 200 }
+  ];
+
+  service.marketplaces$.subscribe((marketplaces) => {
+    if (Array.isArray(marketplaces)) {
+      expect(marketplaces.length).toBe(2);
+      expect(marketplaces[0].name).toBe('MKT2'); // Ordenado por Name descendente
+      expect(marketplaces[0].code).toBe('100');
+    } else {
+      fail('Expected marketplaces to be an array');
+    }
+  });
+
+  service.onOwnerChange('owner123', true);
+
+  const req = httpTestingController.expectOne((request) => 
+    request.url === `${environment.omegaConsoleAPIUrl}MarketplaceDelegations` &&
+    request.params.get('countrySource') === 'owner123'
+  );
+
+  expect(req.request.method).toBe('GET');
+  req.flush(mockResponse);
+});
+
+
+
+
+it('should return countries when ownerChange is triggered', () => {
+  const mockResponse = [
+    { code: 'ES', name: 'Spain' },
+    { code: 'FR', name: 'France' }
+  ];
+
+  authMockService.getCountriesFilters = jasmine.createSpy()
+    .and.returnValue(mockResponse);
+
+  service.countries$.subscribe((countries) => {
+    if (Array.isArray(countries)) {
+      expect(countries.length).toBe(2);
+      expect(countries[0].code).toBe('ES');
+    } else {
+      fail('Expected countries to be an array');
+    }
+  });
+
+  service.onOwnerChange('owner456', false);
+
+  const req = httpTestingController.expectOne((request) =>
+    request.url === `${environment.omegaConsoleAPIUrl}Owners/owner456/Countries` &&
+    request.params.get('countrySource') === 'owner456'
+  );
+
+  expect(req.request.method).toBe('GET');
+  req.flush(mockResponse);
+});
