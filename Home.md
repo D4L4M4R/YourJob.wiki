@@ -1,12 +1,51 @@
-it('should emit onActionInText event when removeText is called', () => {
-  // Asegúrate de que la instancia esté inicializada
-  fixture = TestBed.createComponent(SpecialOfferTextComponent);
-  component = fixture.componentInstance;
-  fixture.detectChanges();
+Vamos con este componente:
 
-  spyOn(component.onActionInText, 'emit');
+import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { FormGroup } from '@angular/forms';
+import { COMMA, ENTER } from '@angular/cdk/keycodes';
+import { Chips } from '../special-offers-wizard';
+import { MatChipInputEvent} from '@angular/material/chips';
 
-  component.removeText(1, 2);
+@Component({
+  selector: 'pm-special-offer',
+  templateUrl: './special-offer.component.html'
+})
+export class SpecialOfferComponent implements OnInit {
 
-  expect(component.onActionInText.emit).toHaveBeenCalledWith({ offerIndex: 1, textIndex: 2 });
-});
+  @Input() i:number = 0;
+  @Input() formGroup!: FormGroup;
+  @Input() chips: Chips | undefined;
+  @Output() onActionInOffer = new EventEmitter();
+  readonly separatorKeysCodes: number[] = [ENTER, COMMA];
+  
+  constructor() { }
+
+  ngOnInit(): void {
+  }
+  
+  removeModel(value: string,index: number) {
+    this.onActionInOffer.next({index: index, type:'model', action:'remove',value: value});
+  }
+  addModel($event: MatChipInputEvent,index: number) {
+    this.onActionInOffer.next({index: index, type:'model', action:'add', chipEvent:$event});
+  }
+  removeFuel(value: string,index: number) {
+    this.onActionInOffer.next({index: index, type:'fuel', action:'remove', value: value});
+  }
+  addText(index: number) {
+    this.onActionInOffer.next({index: index, type:'text', action:'add'});
+  }
+  removeOffer(index: number) {
+    this.onActionInOffer.next({index: index, type:'offer', action:'remove'});
+  }
+  addLocation($event: MatChipInputEvent,index: number) {
+    this.onActionInOffer.next({index: index, type:'location', action:'add',chipEvent:$event});
+  }
+  addFuel($event: MatChipInputEvent,index: number) {
+    this.onActionInOffer.next({index: index, type:'fuel', action:'add',chipEvent:$event});
+  }
+  removeLocation(value: string,index: number) {
+    this.onActionInOffer.next({index: index, type:'location', action:'remove',value: value});
+  }
+
+}
