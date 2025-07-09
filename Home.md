@@ -152,3 +152,119 @@ export class OwnersService extends OmegaServiceBase {
 }
 
 Me falta de cubrir el código de los switchmap de marketplaces$, countries$ y brands$
+
+Esto es lo que tengo:
+
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { MatDialogModule } from '@angular/material/dialog';
+import { FormsModule } from '@angular/forms';
+import { RouterTestingModule } from '@angular/router/testing';
+import { environment } from 'src/environments/environment';
+import { OwnersService } from './owners.service';
+import { Owner } from './owner';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
+import { MsalService, MSAL_INSTANCE, MSAL_GUARD_CONFIG, MSAL_INTERCEPTOR_CONFIG } from '@azure/msal-angular';
+import { MSALInstanceFactory, MSALGuardConfigFactory, MSALInterceptorConfigFactory } from 'src/app/app.module';
+import { of } from 'rxjs';
+import { AuthService } from 'src/app/core/auth.service';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+
+describe('Owner Service unit tests', () => {
+  let service: OwnersService;
+  let fixture: ComponentFixture<OwnersService>;
+  let httpTestingController: HttpTestingController;
+  let authMockService;
+  let OWNERS = [
+    {
+        id: '1',
+        countryCode: 'ES',
+        countryModelName: 'SPAIN', 
+        locale: '', 
+        tenant: '', 
+        lightCancellation: false,
+      },
+      {
+        id: '2',
+        countryCode: 'FR',
+        countryModelName: 'FRANCE', 
+        locale: '', 
+        tenant: '', 
+        lightCancellation: false,
+      }
+  ];
+  let OWNERSAUTH = [
+    {
+        name: 'SPAIN',
+        code: 'ES'
+      },
+      {
+        name: 'FRANCE',
+        code: 'FR'
+      }
+  ];
+
+  beforeEach(async () => {
+    authMockService = jasmine.createSpyObj(['getOwnersFilters']);
+    authMockService.getOwnersFilters.and.returnValue(OWNERSAUTH);      
+    await TestBed.configureTestingModule({
+    imports: [MatDialogModule, FormsModule, RouterTestingModule],
+    providers: [OwnersService,
+        {
+            provide: AuthService, useValue: authMockService
+        },
+        MsalService,
+        {
+            provide: MSAL_INSTANCE,
+            useFactory: MSALInstanceFactory,
+        },
+        {
+            provide: MSAL_GUARD_CONFIG,
+            useFactory: MSALGuardConfigFactory,
+        },
+        {
+            provide: MSAL_INTERCEPTOR_CONFIG,
+            useFactory: MSALInterceptorConfigFactory,
+        }, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+})
+    .compileComponents();
+    //TestBed.get -> TestBed.inject
+    httpTestingController = TestBed.inject(HttpTestingController);
+    service=TestBed.inject(OwnersService);
+  });
+  afterEach(async() => {
+    httpTestingController.verify();
+  });
+
+  it('should return owners when get owners in service is used', () => {
+    service.getOwners()
+    .subscribe({
+        next: (data) => { 
+            expect((<Owner[]>data).length).toBe(OWNERSAUTH.length); 
+            expect((<Owner[]>data)[0].code).toBe(OWNERSAUTH[0].code); 
+            expect((<Owner[]>data)[0].name).toBe(OWNERSAUTH[0].name); 
+        }
+    });
+    let req:TestRequest = httpTestingController.expectOne(`${environment.omegaConsoleAPIUrl}Owners`);    
+    expect(req.request.method).toEqual('GET');
+    req.flush(OWNERS);
+    httpTestingController.verify();
+  });
+  it('should return EntityTrackerError if api call fails', () => {
+    service.getOwners()
+    .subscribe(
+      {
+        next : () =>{
+          console.log('Is not called');
+          fail('here, why?');
+        },
+        error : (error)=>{
+          expect((<EntityTrackerError>error).errorNumber=100);
+        }
+      });     
+    let req:TestRequest = httpTestingController.expectOne(`${environment.omegaConsoleAPIUrl}Owners`);    
+    expect(req.request.method).toEqual('GET');
+    req.flush("some error", { status: 500, statusText: "Error" });
+    httpTestingController.verify();
+  }); 
+});
