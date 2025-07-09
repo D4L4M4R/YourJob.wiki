@@ -1,58 +1,11 @@
-it('should return marketplaces when ownerChange is triggered', () => {
-  const mockResponse = [
-    { Name: 'MKT1', MarketplaceId: 1, Id: 100 },
-    { Name: 'MKT2', MarketplaceId: 2, Id: 200 }
-  ];
-
-  service.marketplaces$.subscribe((marketplaces) => {
-    if (Array.isArray(marketplaces)) {
-      expect(marketplaces.length).toBe(2);
-      expect(marketplaces[0].name).toBe('MKT2'); // Ordenado por Name descendente
-      expect(marketplaces[0].code).toBe('100');
-    } else {
-      fail('Expected marketplaces to be an array');
-    }
-  });
-
-  service.onOwnerChange('owner123', true);
-
-  const req = httpTestingController.expectOne((request) => 
-    request.url === `${environment.omegaConsoleAPIUrl}MarketplaceDelegations` &&
-    request.params.get('countrySource') === 'owner123'
-  );
-
-  expect(req.request.method).toBe('GET');
-  req.flush(mockResponse);
-});
+Variable 'authMockService' implicitly has an 'any' type.ts(7005)
 
 
-
-
-it('should return countries when ownerChange is triggered', () => {
-  const mockResponse = [
-    { code: 'ES', name: 'Spain' },
-    { code: 'FR', name: 'France' }
-  ];
-
-  authMockService.getCountriesFilters = jasmine.createSpy()
-    .and.returnValue(mockResponse);
-
-  service.countries$.subscribe((countries) => {
-    if (Array.isArray(countries)) {
-      expect(countries.length).toBe(2);
-      expect(countries[0].code).toBe('ES');
-    } else {
-      fail('Expected countries to be an array');
-    }
-  });
-
-  service.onOwnerChange('owner456', false);
-
-  const req = httpTestingController.expectOne((request) =>
-    request.url === `${environment.omegaConsoleAPIUrl}Owners/owner456/Countries` &&
-    request.params.get('countrySource') === 'owner456'
-  );
-
-  expect(req.request.method).toBe('GET');
-  req.flush(mockResponse);
-});
+[Owner Service unit tests](http://localhost:9876/context.html?spec=Owner%20Service%20unit%20tests) > [should return marketplaces when ownerChange is triggered](http://localhost:9876/context.html?spec=Owner%20Service%20unit%20tests%20should%20return%20marketplaces%20when%20ownerChange%20is%20triggered)
+Expected '2' to be '100'.
+    at <Jasmine>
+    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/shared/owners/owners.service.spec.ts:123:38)
+    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
+    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
+[Owner Service unit tests](http://localhost:9876/context.html?spec=Owner%20Service%20unit%20tests)
+[object Object] thrown
