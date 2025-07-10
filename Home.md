@@ -1,10 +1,12 @@
-component.allDataModel!.offersCreateViewModel!.channel = 'web';
-component.allDataModel!.offersCreateViewModel!.country = 'ES';
-component.allDataModel!.offersCreateViewModel!.externalId = 'ext123';
-component.allDataModel!.offersCreateViewModel!.partner = 'partner1';
-component.allDataModel!.offersCreateViewModel!.specialOfferCode = 'codeX';
-
-component.manageForm.patchValue({
-  startDate: '2025-01-01',
-  endDate: '2025-01-31'
+(component.manageForm.get('specialOffersFields') as FormArray).at(0).patchValue({
+  amount: '1000',
+  financeMode: 'Cash',
+  type: 'Cash',
+  minPrice: '500',
+  maxPrice: '1500',
+  fuelTypes: '',
+  make: 'Ford',
+  model: 'Focus',
+  location: 'Madrid',
+  offersTextFields: [{ culture: 'es', label: 'Label', disclaimer: 'Disclaimer' }]
 });
