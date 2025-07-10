@@ -1,178 +1,64 @@
-Ahora está así:
+import { AdvantageCodeModel, AllDataModel, OfferModel, OffersCreateFields, OffersCreateViewModel, OffersTextsCreateFields, OfferTextsModel, SpecialOffersSearchVM } from "./special-offers-wizard";
 
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { SpecialOfferComponent } from './special-offer.component';
-import { FormControl, FormGroup } from '@angular/forms';
-import { MatChipInputEvent, MatChipsModule } from '@angular/material/chips';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { EventEmitter } from '@angular/core';
+export default class SpecialOffersWizardHelper {
+    static fillAllData(result: AdvantageCodeModel, allDataModel: AllDataModel): AllDataModel {
+        let offersCreateViewModel = new OffersCreateViewModel();
+        offersCreateViewModel.partner = SpecialOffersWizardHelper.SplitTenant(result.tenant, 0);
+        offersCreateViewModel.country = SpecialOffersWizardHelper.SplitTenant(result.tenant, 1);
+        offersCreateViewModel.channel = SpecialOffersWizardHelper.SplitTenant(result.tenant, 2);
+        offersCreateViewModel.startDate = result.startDate;
+        offersCreateViewModel.endDate = result.endDate;
+        offersCreateViewModel.specialOffersFields = SpecialOffersWizardHelper.MapOffers(result.offers!);
+        offersCreateViewModel.externalId = result.externalId;
+        offersCreateViewModel.specialOfferCode = result.specialOfferCode;
 
-fdescribe('SpecialOfferComponent', () => {
-  let component: SpecialOfferComponent;
-  let fixture: ComponentFixture<SpecialOfferComponent>;
+        allDataModel!.offersCreateViewModel = offersCreateViewModel;
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [SpecialOfferComponent],
-      imports: [MatChipsModule, NoopAnimationsModule]
-    }).compileComponents();
+        let specialOffersSearchVM = new SpecialOffersSearchVM(offersCreateViewModel.specialOfferCode!, offersCreateViewModel.externalId!, offersCreateViewModel.partner, offersCreateViewModel.country, offersCreateViewModel.channel);
 
-    fixture = TestBed.createComponent(SpecialOfferComponent);
-    component = fixture.componentInstance;
-    component.formGroup = new FormGroup({
-      dummy: new FormControl('')
-    });
+        allDataModel!.specialOffersSearchVM = specialOffersSearchVM;
 
-    component.chips = {
-      offerChips: [
-        {
-          fuels: ['diesel'],
-          models: ['Focus'],
-          locations: ['Spain']
-        }
-      ]
-    };
+        return allDataModel!;
+    }
 
-    component.onActionInOffer = new EventEmitter();
-    fixture.detectChanges();
-  });
+    static SplitTenant(tenant: string | undefined, index: number): string {
+        return (tenant?.split("-"))![index];
+    }
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
+    static MapOffers(receivedOffers: OfferModel[]): OffersCreateFields[] {
+        let mappedOffersList: OffersCreateFields[] = [];
 
-  it('should emit remove model event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    component.removeModel('value1', 1);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 1, type: 'model', action: 'remove', value: 'value1'
-    });
-  });
+        receivedOffers!.forEach(element => {
+            let offer = new OffersCreateFields();
+            offer.amount = element.amount?.toString();
+            offer.financeMode = element.offerConditions?.financeMode;
+            offer.fuelTypes = element.offerConditions?.fuelTypes?.toString();
+            offer.location = element.offerConditions?.location?.toString();
+            offer.make = element.offerConditions?.make;
+            offer.maxPrice = element.maxPrice?.toString();
+            offer.minPrice = element.minPrice?.toString();
+            offer.model = element.offerConditions?.model?.toString();
+            offer.offersTextFields = SpecialOffersWizardHelper.MapTexts(element.offerTexts);
+            offer.type = element.type;
 
-  it('should emit add model event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    const chipEvent = { value: 'Audi', input: null } as unknown as MatChipInputEvent;
-    component.addModel(chipEvent, 0);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 0, type: 'model', action: 'add', chipEvent
-    });
-  });
+            mappedOffersList.push(offer);
+        });
 
-  it('should emit remove fuel event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    component.removeFuel('Diesel', 2);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 2, type: 'fuel', action: 'remove', value: 'Diesel'
-    });
-  });
+        return mappedOffersList;
+    }
 
-  it('should emit add text event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    component.addText(1);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 1, type: 'text', action: 'add'
-    });
-  });
+    static MapTexts(receivedOfferTexts: OfferTextsModel[]): OffersTextsCreateFields[] {
+        let mappedTextsList: OffersTextsCreateFields[] = [];
 
-  it('should emit remove offer event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    component.removeOffer(3);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 3, type: 'offer', action: 'remove'
-    });
-  });
+        receivedOfferTexts.forEach(element => {
+            let text = new OffersTextsCreateFields();
+            text.culture = element.culture;
+            text.disclaimer = element.disclaimer;
+            text.label = element.label;
 
-  it('should emit add location event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    const chipEvent = { value: 'Madrid', input: null } as unknown as MatChipInputEvent;
-    component.addLocation(chipEvent, 4);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 4, type: 'location', action: 'add', chipEvent
-    });
-  });
+            mappedTextsList.push(text);
+        });
 
-  it('should emit add fuel event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    const chipEvent = { value: 'Hybrid', input: null } as unknown as MatChipInputEvent;
-    component.addFuel(chipEvent, 5);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 5, type: 'fuel', action: 'add', chipEvent
-    });
-  });
-
-  it('should emit remove location event', () => {
-    spyOn(component.onActionInOffer, 'emit');
-    component.removeLocation('Valencia', 6);
-    expect(component.onActionInOffer.emit).toHaveBeenCalledWith({
-      index: 6, type: 'location', action: 'remove', value: 'Valencia'
-    });
-  });
-});
-
-
-Y sigue igual. Me da estos errores:
-
-[SpecialOfferComponent](http://localhost:9876/context.html?spec=SpecialOfferComponent) > [should emit add fuel event](http://localhost:9876/context.html?spec=SpecialOfferComponent%20should%20emit%20add%20fuel%20event)
-Expected spy emit to have been called with:
-  [ Object({ index: 5, type: 'fuel', action: 'add', chipEvent: Object({ value: 'Hybrid', input: null }) }) ]
-but it was never called.
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/special-offers-wizard/special-offer/special-offer.component.spec.ts:96:44)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-[SpecialOfferComponent](http://localhost:9876/context.html?spec=SpecialOfferComponent) > [should emit remove location event](http://localhost:9876/context.html?spec=SpecialOfferComponent%20should%20emit%20remove%20location%20event)
-Expected spy emit to have been called with:
-  [ Object({ index: 6, type: 'location', action: 'remove', value: 'Valencia' }) ]
-but it was never called.
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/special-offers-wizard/special-offer/special-offer.component.spec.ts:104:44)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-[SpecialOfferComponent](http://localhost:9876/context.html?spec=SpecialOfferComponent) > [should emit remove model event](http://localhost:9876/context.html?spec=SpecialOfferComponent%20should%20emit%20remove%20model%20event)
-Expected spy emit to have been called with:
-  [ Object({ index: 1, type: 'model', action: 'remove', value: 'value1' }) ]
-but it was never called.
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/special-offers-wizard/special-offer/special-offer.component.spec.ts:45:44)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-[SpecialOfferComponent](http://localhost:9876/context.html?spec=SpecialOfferComponent) > [should emit remove offer event](http://localhost:9876/context.html?spec=SpecialOfferComponent%20should%20emit%20remove%20offer%20event)
-Expected spy emit to have been called with:
-  [ Object({ index: 3, type: 'offer', action: 'remove' }) ]
-but it was never called.
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/special-offers-wizard/special-offer/special-offer.component.spec.ts:78:44)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-[SpecialOfferComponent](http://localhost:9876/context.html?spec=SpecialOfferComponent) > [should emit add location event](http://localhost:9876/context.html?spec=SpecialOfferComponent%20should%20emit%20add%20location%20event)
-Expected spy emit to have been called with:
-  [ Object({ index: 4, type: 'location', action: 'add', chipEvent: Object({ value: 'Madrid', input: null }) }) ]
-but it was never called.
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/special-offers-wizard/special-offer/special-offer.component.spec.ts:87:44)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-[SpecialOfferComponent](http://localhost:9876/context.html?spec=SpecialOfferComponent) > [should emit add model event](http://localhost:9876/context.html?spec=SpecialOfferComponent%20should%20emit%20add%20model%20event)
-Expected spy emit to have been called with:
-  [ Object({ index: 0, type: 'model', action: 'add', chipEvent: Object({ value: 'Audi', input: null }) }) ]
-but it was never called.
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/special-offers-wizard/special-offer/special-offer.component.spec.ts:54:44)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-[SpecialOfferComponent](http://localhost:9876/context.html?spec=SpecialOfferComponent) > [should emit remove fuel event](http://localhost:9876/context.html?spec=SpecialOfferComponent%20should%20emit%20remove%20fuel%20event)
-Expected spy emit to have been called with:
-  [ Object({ index: 2, type: 'fuel', action: 'remove', value: 'Diesel' }) ]
-but it was never called.
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/special-offers-wizard/special-offer/special-offer.component.spec.ts:62:44)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-[SpecialOfferComponent](http://localhost:9876/context.html?spec=SpecialOfferComponent) > [should emit add text event](http://localhost:9876/context.html?spec=SpecialOfferComponent%20should%20emit%20add%20text%20event)
-Expected spy emit to have been called with:
-  [ Object({ index: 1, type: 'text', action: 'add' }) ]
-but it was never called.
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/special-offers-wizard/special-offer/special-offer.component.spec.ts:70:44)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+        return mappedTextsList;
+    }
+}
