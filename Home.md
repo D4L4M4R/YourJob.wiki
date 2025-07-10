@@ -1,11 +1,14 @@
-it('should add a location to the offer chip', () => {
+it('should add a fuel to the offer chip', () => {
   const mockEvent = {
     chipInput: { inputElement: document.createElement('input') },
-    value: 'Sevilla'
+    value: 'gasolina'
   };
 
-  component.chips.offerChips = [{ locations: [], fuels: [], models: [] }];
-  (component as any).addLocation(mockEvent, 0);
+  // Asegura que haya una entrada en offerChips para el índice 0
+  component.chips.offerChips = [{ fuels: [], locations: [], models: [] }];
 
-  expect(component.chips.offerChips[0].locations).toContain('Sevilla');
+  // Llamada directa al método privado
+  (component as any).addFuel(mockEvent, 0);
+
+  expect(component.chips.offerChips[0].fuels).toContain('gasolina');
 });
