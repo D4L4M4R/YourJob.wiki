@@ -1,64 +1,109 @@
-import { AdvantageCodeModel, AllDataModel, OfferModel, OffersCreateFields, OffersCreateViewModel, OffersTextsCreateFields, OfferTextsModel, SpecialOffersSearchVM } from "./special-offers-wizard";
+special-offers-wizard.helper.spec.ts
 
-export default class SpecialOffersWizardHelper {
-    static fillAllData(result: AdvantageCodeModel, allDataModel: AllDataModel): AllDataModel {
-        let offersCreateViewModel = new OffersCreateViewModel();
-        offersCreateViewModel.partner = SpecialOffersWizardHelper.SplitTenant(result.tenant, 0);
-        offersCreateViewModel.country = SpecialOffersWizardHelper.SplitTenant(result.tenant, 1);
-        offersCreateViewModel.channel = SpecialOffersWizardHelper.SplitTenant(result.tenant, 2);
-        offersCreateViewModel.startDate = result.startDate;
-        offersCreateViewModel.endDate = result.endDate;
-        offersCreateViewModel.specialOffersFields = SpecialOffersWizardHelper.MapOffers(result.offers!);
-        offersCreateViewModel.externalId = result.externalId;
-        offersCreateViewModel.specialOfferCode = result.specialOfferCode;
+import SpecialOffersWizardHelper from './special-offers-wizard.helper';
+import {
+  AdvantageCodeModel,
+  AllDataModel,
+  OfferModel,
+  OfferConditionsModel,
+  OfferTextsModel,
+  OffersTextsCreateFields
+} from './special-offers-wizard';
 
-        allDataModel!.offersCreateViewModel = offersCreateViewModel;
+describe('SpecialOffersWizardHelper', () => {
 
-        let specialOffersSearchVM = new SpecialOffersSearchVM(offersCreateViewModel.specialOfferCode!, offersCreateViewModel.externalId!, offersCreateViewModel.partner, offersCreateViewModel.country, offersCreateViewModel.channel);
+  it('should correctly split tenant string', () => {
+    const tenant = 'ALD-ES-carmarketB2C';
+    expect(SpecialOffersWizardHelper.SplitTenant(tenant, 0)).toBe('ALD');
+    expect(SpecialOffersWizardHelper.SplitTenant(tenant, 1)).toBe('ES');
+    expect(SpecialOffersWizardHelper.SplitTenant(tenant, 2)).toBe('carmarketB2C');
+  });
 
-        allDataModel!.specialOffersSearchVM = specialOffersSearchVM;
+  it('should map texts correctly', () => {
+    const texts: OfferTextsModel[] = [
+      { culture: 'es-ES', label: 'Label1', disclaimer: 'Disclaimer1' },
+      { culture: 'en-GB', label: 'Label2', disclaimer: 'Disclaimer2' }
+    ];
 
-        return allDataModel!;
-    }
+    const result = SpecialOffersWizardHelper.MapTexts(texts);
 
-    static SplitTenant(tenant: string | undefined, index: number): string {
-        return (tenant?.split("-"))![index];
-    }
+    expect(result.length).toBe(2);
+    expect(result[0]).toEqual(jasmine.objectContaining({
+      culture: 'es-ES',
+      label: 'Label1',
+      disclaimer: 'Disclaimer1'
+    }));
+  });
 
-    static MapOffers(receivedOffers: OfferModel[]): OffersCreateFields[] {
-        let mappedOffersList: OffersCreateFields[] = [];
+  it('should map offers correctly', () => {
+    const offer: OfferModel = {
+      amount: 1000,
+      maxPrice: 20000,
+      minPrice: 10000,
+      type: 'discount',
+      offerConditions: {
+        financeMode: 'Lease',
+        fuelTypes: ['Diesel'],
+        location: ['Madrid'],
+        make: 'Audi',
+        model: ['A3']
+      },
+      offerTexts: [{
+        culture: 'es-ES',
+        label: 'Oferta',
+        disclaimer: 'Condiciones'
+      }]
+    };
 
-        receivedOffers!.forEach(element => {
-            let offer = new OffersCreateFields();
-            offer.amount = element.amount?.toString();
-            offer.financeMode = element.offerConditions?.financeMode;
-            offer.fuelTypes = element.offerConditions?.fuelTypes?.toString();
-            offer.location = element.offerConditions?.location?.toString();
-            offer.make = element.offerConditions?.make;
-            offer.maxPrice = element.maxPrice?.toString();
-            offer.minPrice = element.minPrice?.toString();
-            offer.model = element.offerConditions?.model?.toString();
-            offer.offersTextFields = SpecialOffersWizardHelper.MapTexts(element.offerTexts);
-            offer.type = element.type;
+    const result = SpecialOffersWizardHelper.MapOffers([offer]);
 
-            mappedOffersList.push(offer);
-        });
+    expect(result.length).toBe(1);
+    const mapped = result[0];
 
-        return mappedOffersList;
-    }
+    expect(mapped.amount).toBe('1000');
+    expect(mapped.financeMode).toBe('Lease');
+    expect(mapped.fuelTypes).toBe('Diesel');
+    expect(mapped.location).toBe('Madrid');
+    expect(mapped.make).toBe('Audi');
+    expect(mapped.model).toBe('A3');
+    expect(mapped.offersTextFields.length).toBe(1);
+  });
 
-    static MapTexts(receivedOfferTexts: OfferTextsModel[]): OffersTextsCreateFields[] {
-        let mappedTextsList: OffersTextsCreateFields[] = [];
+  it('should fill allDataModel correctly', () => {
+    const result = new AdvantageCodeModel();
+    result.tenant = 'ALD-ES-carmarketB2C';
+    result.startDate = '2025-01-01';
+    result.endDate = '2025-12-31';
+    result.externalId = 'ext123';
+    result.specialOfferCode = 'offer123';
+    result.offers = [{
+      amount: 500,
+      maxPrice: 30000,
+      minPrice: 15000,
+      type: 'discount',
+      offerConditions: {
+        financeMode: 'Loan',
+        fuelTypes: ['Gasoline'],
+        location: ['Barcelona'],
+        make: 'Seat',
+        model: ['Ibiza']
+      },
+      offerTexts: [{
+        culture: 'es-ES',
+        label: 'Oferta especial',
+        disclaimer: 'Condiciones especiales'
+      }]
+    }];
 
-        receivedOfferTexts.forEach(element => {
-            let text = new OffersTextsCreateFields();
-            text.culture = element.culture;
-            text.disclaimer = element.disclaimer;
-            text.label = element.label;
+    const allData = new AllDataModel();
+    const resultModel = SpecialOffersWizardHelper.fillAllData(result, allData);
 
-            mappedTextsList.push(text);
-        });
+    expect(resultModel.offersCreateViewModel?.partner).toBe('ALD');
+    expect(resultModel.offersCreateViewModel?.country).toBe('ES');
+    expect(resultModel.offersCreateViewModel?.channel).toBe('carmarketB2C');
+    expect(resultModel.offersCreateViewModel?.specialOffersFields.length).toBe(1);
+    expect(resultModel.specialOffersSearchVM.code).toBe('offer123');
+    expect(resultModel.specialOffersSearchVM.externalId).toBe('ext123');
+  });
 
-        return mappedTextsList;
-    }
-}
+});
