@@ -1,135 +1,97 @@
-De este servicio solo los métodos:
+import { TestBed } from '@angular/core/testing';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { SpecialOffersWizardService } from './special-offers-wizard.service';
+import { environment } from 'src/environments/environment';
+import {
+  SpecialOffersSearchVM,
+  AllDataModel,
+  CreateOrReplaceCampaignModel,
+} from './special-offers-wizard';
 
-import { HttpClient, HttpHeaders } from "@angular/common/http";
-import { Injectable } from "@angular/core";
-import { catchError, Observable, Subject, switchMap } from "rxjs";
-import { OmegaServiceBase } from "src/app/core/omegaServiceBase.service";
-import { environment } from "src/environments/environment";
-import { AdvantageCodeModel, AllDataModel, CreateOrReplaceCampaignModel, OffersCreateEmptyOffersVM, OffersCreateFields, OffersCreateViewModel, OffersTextsCreateFields, SpecialOffersSearchVM } from "./special-offers-wizard";
+describe('SpecialOffersWizardService', () => {
+  let service: SpecialOffersWizardService;
+  let httpMock: HttpTestingController;
 
-@Injectable({
-  providedIn: 'root'
-})
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule],
+      providers: [SpecialOffersWizardService]
+    });
 
-export class SpecialOffersWizardService extends OmegaServiceBase {
+    service = TestBed.inject(SpecialOffersWizardService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
 
-  constructor(private http: HttpClient) {
-    super();
-  }
+  afterEach(() => {
+    httpMock.verify(); // asegura que no haya llamadas sin verificar
+  });
 
-  private stepSubject = new Subject<string>();
-  stepAction$ = this.stepSubject.asObservable();
-  stepCriteriaChanged(step: string): void {
-    this.stepSubject.next(step);
-  }
+  it('should be created', () => {
+    expect(service).toBeTruthy();
+  });
 
-  step$ = this.stepAction$
-    .pipe
-    (
-      switchMap(step => {
-        return step
-      })
+  it('should call CallToSearch with proper headers and URL', () => {
+    const model: SpecialOffersSearchVM = new SpecialOffersSearchVM('123', 'ext456', 'PART', 'ES', 'chan');
+    service.CallToSearch(model).subscribe(res => {
+      expect(res).toBeTruthy();
+    });
+
+    const req = httpMock.expectOne(
+      `${environment.uriSpecialOffers}AdvantageCodes/123?externalId=ext456`
     );
+    expect(req.request.method).toBe('GET');
+    expect(req.request.headers.get('x-saleschannel')).toBe('chan');
+    expect(req.request.headers.get('x-partner')).toBe('PART');
+    expect(req.request.headers.get('x-country')).toBe('ES');
 
-  private searchSubject = new Subject<SpecialOffersSearchVM>();
-  searchAction$ = this.searchSubject.asObservable();
-  searchCriteriaChanged(specialOffersSearchVM: SpecialOffersSearchVM): void {
-    this.searchSubject.next(specialOffersSearchVM);
-  }
+    req.flush({}); // simulamos respuesta vacía pero válida
+  });
 
-  search$ = this.searchAction$
-    .pipe
-    (
-      switchMap(specialOffersSearchVM => {
+  it('should emit value with saveUpdateCriteriaChanged (no HTTP call)', (done) => {
+    const model = new CreateOrReplaceCampaignModel();
+    model.externalId = 'ext789';
+    model.partner = 'PART';
+    model.country = 'ES';
+    model.channel = 'chan';
 
-        return this.CallToSearch(specialOffersSearchVM);
-      })
-    );
+    service.saveUpdate$.subscribe(data => {
+      expect(data).toEqual(model);
+      done();
+    });
 
-  public CallToSearch(specialOffersSearchVM: SpecialOffersSearchVM): Observable<AdvantageCodeModel> {
-    let UrlPath = environment.uriSpecialOffers + "AdvantageCodes/" + specialOffersSearchVM.code + "?externalId=" + specialOffersSearchVM.externalId;
+    service.saveUpdateCriteriaChanged(model);
+  });
 
-    const headers = new HttpHeaders(
-      {
-        'x-saleschannel': specialOffersSearchVM.channel!,
-        'x-partner': specialOffersSearchVM.partner!,
-        'x-country': specialOffersSearchVM.locale!
-      });
+  it('should reset fields in emptyAllDataModel()', () => {
+    const data = new AllDataModel();
+    service.emptyAllDataModel(data);
 
-    return this.http.get<AdvantageCodeModel>(UrlPath, { headers: headers })
-      .pipe(
+    expect(data.advantageCodeModel).toBeDefined();
+    expect(data.offersCreateViewModel).toBeDefined();
+    expect(data.offersCreateEmptyOffersVM).toBeDefined();
+    expect(data.specialOffersSearchVM.partner).toBe('ALD');
+  });
 
-        catchError(err => this.handleHttpErrorDeclarative(err)));
-  }
+  it('should reset fields in resetAllDataModel()', () => {
+    const data = new AllDataModel();
+    service.resetAllDataModel(data);
 
-  private saveUpdateSubject = new Subject<CreateOrReplaceCampaignModel>();
-  saveUpdateAction$ = this.saveUpdateSubject.asObservable();
-  saveUpdateCriteriaChanged(createOrReplaceCampaignModel: CreateOrReplaceCampaignModel): void {
-    this.saveUpdateSubject.next(createOrReplaceCampaignModel);
-  }
+    expect(data.advantageCodeModel).toBeDefined();
+    expect(data.offersCreateViewModel).toBeDefined();
+    expect(data.offersCreateEmptyOffersVM).toBeDefined();
+  });
 
-  saveUpdate$ = this.saveUpdateAction$
-    .pipe
-    (
-      switchMap(createOrReplaceCampaignModel => {
+  it('should return an empty offer', () => {
+    const offer = service.emptyOffer();
+    expect(offer.amount).toBe('');
+    expect(offer.fuelTypes).toBe('');
+    expect(offer.location).toBe('');
+  });
 
-        let UrlPath = environment.uriSpecialOffers + "campaigns/eid/" + createOrReplaceCampaignModel.externalId;
-        let jsonValue = JSON.stringify(createOrReplaceCampaignModel);
-        const headers = new HttpHeaders(
-          {
-            'x-saleschannel': createOrReplaceCampaignModel.channel!,
-            'x-partner': createOrReplaceCampaignModel.partner!,
-            'x-country': createOrReplaceCampaignModel.country!,
-            'Content-Type': 'application/json'
-          });
-
-        return this.http.put<AdvantageCodeModel>(UrlPath, jsonValue, { headers })
-          .pipe(
-            catchError(err => this.handleSpecialOffersHttpErrorDeclarative(err)))
-      })
-    );
-
-  emptyAllDataModel(data:AllDataModel | undefined) {
-    if(data)
-    {   
-      data.specialOffersSearchVM = new SpecialOffersSearchVM("", "", "ALD", "", "carmarketB2C");
-      data.advantageCodeModel = new AdvantageCodeModel();
-      data.offersCreateEmptyOffersVM = new OffersCreateEmptyOffersVM();
-      data.offersCreateViewModel = new OffersCreateViewModel();
-    }
-  }
-
-
-  resetAllDataModel(data: AllDataModel | undefined) {
-    if(data)
-    {
-      data.advantageCodeModel = new AdvantageCodeModel();
-      data.offersCreateEmptyOffersVM = new OffersCreateEmptyOffersVM();
-      data.offersCreateViewModel = new OffersCreateViewModel();
-    }
-  }
-
-  emptyOffer(): OffersCreateFields {
-    let offersCreateFields = new OffersCreateFields();
-    offersCreateFields.amount = '';
-    offersCreateFields.financeMode = '';
-    offersCreateFields.fuelTypes = '';
-    offersCreateFields.location = '';
-    offersCreateFields.make = '';
-    offersCreateFields.maxPrice = '';
-    offersCreateFields.minPrice = '';
-    offersCreateFields.model = '';
-    offersCreateFields.type = '';
-
-    return offersCreateFields;
-  }
-
-  emptyText(): OffersTextsCreateFields {
-    let offersTextsCreateFields = new OffersTextsCreateFields();
-    offersTextsCreateFields.culture = '';
-    offersTextsCreateFields.disclaimer = '';
-    offersTextsCreateFields.label = '';
-
-    return offersTextsCreateFields;
-  }
-}
+  it('should return an empty text', () => {
+    const text = service.emptyText();
+    expect(text.culture).toBe('');
+    expect(text.label).toBe('');
+    expect(text.disclaimer).toBe('');
+  });
+});
