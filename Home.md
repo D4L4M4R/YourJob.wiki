@@ -1,37 +1,10 @@
-  describe('deleteResource', () => {
-    beforeEach(() => {
-      spyOn(window, 'confirm').and.returnValue(true); // simular confirmación positiva
-      spyOn(component, 'openDialog'); // evitar mostrar diálogo real
-      mockService.deleteResource = jasmine.createSpy().and.returnValue(of({}));
-    });
+En el beforeach, en
+      spyOn(component, 'openDialog');
+Me dice esto:
+Argument of type '"openDialog"' is not assignable to parameter of type 'never'.ts(2345)
 
-    it('should NOT call deleteResource if id is empty', () => {
-      const spyGetResources = spyOn(component, 'getResources');
-      component.deleteResource('');
-      expect(mockService.deleteResource).not.toHaveBeenCalled();
-      expect(spyGetResources).toHaveBeenCalled(); // solo recarga
-    });
-
-    it('should NOT call deleteResource if id is undefined', () => {
-      const spyGetResources = spyOn(component, 'getResources');
-      component.deleteResource(undefined as any);
-      expect(mockService.deleteResource).not.toHaveBeenCalled();
-      expect(spyGetResources).toHaveBeenCalled(); // solo recarga
-    });
-
-    it('should call deleteResource and refresh list on confirmation', () => {
-      const spyGetResources = spyOn(component, 'getResources');
-      component.deleteResource('abc123');
-      expect(mockService.deleteResource).toHaveBeenCalledWith('abc123');
-      expect(spyGetResources).toHaveBeenCalled();
-      expect(component.openDialog).toHaveBeenCalledWith('Resource abc123 deleted correctly');
-    });
-
-    it('should NOT call deleteResource if user cancels confirm', () => {
-      (window.confirm as jasmine.Spy).and.returnValue(false);
-      const spyGetResources = spyOn(component, 'getResources');
-      component.deleteResource('abc123');
-      expect(mockService.deleteResource).not.toHaveBeenCalled();
-      expect(spyGetResources).not.toHaveBeenCalled();
-    });
-  });
+y en el test 'should call deleteResource and refresh list on confirmation' 
+en la línea:
+expect(component.openDialog).toHaveBeenCalledWith('Resource abc123 deleted correctly');
+me dice esto:
+Property 'openDialog' is protected and only accessible within class 'ComponentBase' and its subclasses.ts(2445)
