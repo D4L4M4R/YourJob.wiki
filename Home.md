@@ -1,74 +1,82 @@
-Ahora este:
-
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { EntityTrackerError } from 'src/app/core/entityTrackerError';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ResourceDetailComponent } from './resource-detail.component';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MatDialog } from '@angular/material/dialog';
-import { Subscription } from 'rxjs';
-import { ComponentBase } from "src/app/core/componentBase";
-import { I18nModel, Resource, ResourceResolved } from '../resource';
+import { MatDialogModule } from '@angular/material/dialog';
+import { of } from 'rxjs';
 import { ResourcesService } from '../resources.service';
+import { I18nModel, Resource, ResourceResolved } from '../resource';
 
-@Component({
-  selector: 'pm-resource-detail',
-  templateUrl: './resource-detail.component.html'
-})
-export class ResourceDetailComponent extends ComponentBase implements OnInit, OnDestroy {
+describe('ResourceDetailComponent', () => {
+  let component: ResourceDetailComponent;
+  let fixture: ComponentFixture<ResourceDetailComponent>;
+  let mockActivatedRoute: any;
+  let mockRouter: any;
+  let mockService: any;
 
-  resource : Resource | undefined;
-  resourceLanguages: I18nModel[] = [];
-  sub: Subscription | undefined;
-  sub2: Subscription | undefined;
-  constructor(private route: ActivatedRoute,private router: Router, dialog: MatDialog,private service:ResourcesService) { super(dialog);}
-  
-  ngOnDestroy(): void {
-    if (this.sub)
-      this.sub.unsubscribe();
-    if (this.sub2)
-      this.sub2.unsubscribe();
-  }
+  const dummyResource: Resource = {
+    id: '1',
+    i18nitems: [
+      { extendedDescription: 'Ext1', description: 'Desc1', locale: 'en' }
+    ]
+  };
 
-  ngOnInit(): void {       
-    this.sub = this.route.data.subscribe(
-        data => 
-        {
-            const resourceResolved: ResourceResolved = data['resourceDataResolver'];
-            if(resourceResolved.error)
-            {
-                this.openDialog(resourceResolved.error);
-                this.onBack();
-            }
-            if(resourceResolved.resource)
-            {
-                this.resource = resourceResolved.resource;
-            }
-        }
-    );
-}
-  getResource(id:string) {
-    this.sub2 = this.service.getResourceDetail(id).subscribe(
-      {
-        next : resource => 
-        {
-            this.resource = <Resource>resource;
-            console.log(this.resource);
-            if(this.resource.i18nitems)
-            {
-              this.resource.i18nitems.forEach(x=> {
-                this.resourceLanguages?.push(new I18nModel(x.extendedDescription, x.description, x.locale));
-              });  
-            } 
-        },
-        error : (error : EntityTrackerError) => this.onSaveError(error)
-      }
-    );
-  } 
+  beforeEach(async () => {
+    mockActivatedRoute = {
+      data: of({
+        resourceDataResolver: {
+          resource: dummyResource
+        } as ResourceResolved
+      })
+    };
 
-  onBack(): void {
-    this.router.navigate(['resources'], 
-    {
-        queryParamsHandling : "preserve"
+    mockRouter = jasmine.createSpyObj(['navigate']);
+    mockService = jasmine.createSpyObj(['getResourceDetail']);
+
+    await TestBed.configureTestingModule({
+      declarations: [ResourceDetailComponent],
+      imports: [MatDialogModule],
+      providers: [
+        { provide: ActivatedRoute, useValue: mockActivatedRoute },
+        { provide: Router, useValue: mockRouter },
+        { provide: ResourcesService, useValue: mockService }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ResourceDetailComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges(); // ngOnInit
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('should load resource from route data on init', () => {
+    expect(component.resource).toEqual(dummyResource);
+    expect(component.resourceLanguages.length).toBe(1);
+    expect(component.resourceLanguages[0].description).toBe('Desc1');
+  });
+
+  it('should show dialog and navigate on error in resolver', () => {
+    const errorResolved: ResourceResolved = { error: 'Error message' } as any;
+    mockActivatedRoute.data = of({ resourceDataResolver: errorResolved });
+
+    const dialogSpy = spyOn(component as any, 'openDialog');
+    fixture = TestBed.createComponent(ResourceDetailComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    expect(dialogSpy).toHaveBeenCalledWith('Error message');
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['resources'], {
+      queryParamsHandling: 'preserve'
     });
-}
+  });
 
-}
+  it('should get resource and map i18nitems in getResource', () => {
+    mockService.getResourceDetail.and.returnValue(of(dummyResource));
+    component.getResource('1');
+    expect(component.resource).toEqual(dummyResource);
+    expect(component.resourceLanguages.length).toBe(1);
+    expect(component.resourceLanguages[0].locale).toBe('en');
+  });
+});
