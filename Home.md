@@ -1,54 +1,20 @@
-  it('should return new Resource when getResourceDetail is called with id 0', () => {
-    service.getResourceDetail('0').subscribe(data => {
-      expect(data).toEqual(new Resource('', []));
-    });
-    // No HTTP request expected in este caso porque devuelve directamente un `of()`
-  });
-
-  it('should return resource detail when getResourceDetail is called with valid id', () => {
-    const mockResource: Resource = { id: 'abc123', i18nitems: [] };
-
-    service.getResourceDetail('abc123').subscribe(data => {
-      expect(data).toEqual(mockResource);
-    });
-
-    const req = httpTestingController.expectOne(`${environment.uriLanding}Resources/abc123`);
-    expect(req.request.method).toBe('GET');
-    req.flush(mockResource);
-  });
-
-  it('should save resource when saveResource is called', () => {
-    const resource: Resource = { id: '', i18nitems: [] };
-
-    service.saveResource(resource).subscribe(data => {
-      expect(data).toEqual(resource);
-    });
-
-    const req = httpTestingController.expectOne(`${environment.uriLanding}Resources`);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual(resource);
-    req.flush(resource);
-  });
-
-  it('should update resource when updateResource is called', () => {
-    const resource: Resource = { id: 'abc123', i18nitems: [] };
-
-    service.updateResource(resource).subscribe(data => {
-      expect(data).toEqual(resource);
-    });
-
-    const req = httpTestingController.expectOne(`${environment.uriLanding}Resources/abc123`);
-    expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toEqual(resource);
-    req.flush(resource);
-  });
+Este test:
 
   it('should delete resource when deleteResource is called', () => {
     service.deleteResource('abc123').subscribe(data => {
-      expect(data).toBeUndefined(); // porque devuelve void
+      expect(data).toBeUndefined(); // returns void
     });
 
     const req = httpTestingController.expectOne(`${environment.uriLanding}Resources/abc123`);
     expect(req.request.method).toBe('DELETE');
     req.flush(null);
   });
+
+Me devuelve este error:
+
+[Resources Service](http://localhost:9876/context.html?spec=Resources%20Service) > [should delete resource when deleteResource is called](http://localhost:9876/context.html?spec=Resources%20Service%20should%20delete%20resource%20when%20deleteResource%20is%20called)
+Expected null to be undefined.
+    at <Jasmine>
+    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/resources/resources.service.spec.ts:109:20)
+    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
+    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
