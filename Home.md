@@ -1,81 +1,101 @@
-import { HttpClient } from '@angular/common/http';
-import { Injectable } from '@angular/core';
-import { Observable, catchError, map, of } from 'rxjs';
-import { EntityTrackerError } from 'src/app/core/entityTrackerError';
-import { CarMarketplaceModel } from 'src/app/model/carMarketplaceModel';
-import { Marketplace } from '../owners/owner';
+import { TestBed } from '@angular/core/testing';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { CarMarketplaceService } from './car-marketplace.service';
 import { PartnersService } from 'src/app/partners/partners.service';
 import { environment } from 'src/environments/environment';
-import { OmegaServiceBase } from 'src/app/core/omegaServiceBase.service';
+import { Marketplace } from '../owners/owner';
+import { CarMarketplaceModel } from 'src/app/model/carMarketplaceModel';
+import { of } from 'rxjs';
 
-@Injectable({
-  providedIn: 'root'
-})
-export class CarMarketplaceService extends OmegaServiceBase {
+describe('CarMarketplaceService', () => {
+  let service: CarMarketplaceService;
+  let httpMock: HttpTestingController;
+  let mockPartnersService: jasmine.SpyObj<PartnersService>;
 
-  constructor(private http: HttpClient, private partnersService: PartnersService) { super(); }
+  beforeEach(() => {
+    mockPartnersService = jasmine.createSpyObj('PartnersService', ['getPartnersCombo']);
 
-  GetCarmarketplacesList(): Observable<Marketplace[] | EntityTrackerError> {
-    let url = `${environment.omegaConsoleAPIUrl}CarMarketplace`;
-    return this.http.get<CarMarketplaceModel[]>(url).pipe(
-      map(response => response.map(
-        carMarketplacesApi => new Marketplace('',carMarketplacesApi.name, carMarketplacesApi.Id.toString()+"$"+carMarketplacesApi.marketplaceType)
-      )),
-      catchError(err => this.handleHttpError(err))
-    )
-  }
+    TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule],
+      providers: [
+        CarMarketplaceService,
+        { provide: PartnersService, useValue: mockPartnersService }
+      ]
+    });
 
-  //TODO refactor
-  GetCarmarketplacesFullList(): Observable<CarMarketplaceModel[] | EntityTrackerError> {
-    let url = `${environment.omegaConsoleAPIUrl}CarMarketplace`;
-    return this.http.get<CarMarketplaceModel[]>(url).pipe(
-      catchError(err => this.handleHttpError(err))
-    )
-  }
+    service = TestBed.inject(CarMarketplaceService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
 
-  MapCombo(type:string) : Observable< Marketplace[] | EntityTrackerError>  
-  {
-    let list: Marketplace[] = [];
-    let value: Marketplace;
-   
-    switch (type) {
+  afterEach(() => {
+    httpMock.verify();
+  });
 
-      case "Mock":
-        value = new Marketplace("", "MOCK", "MOCK");
-        list.push(value);
-        return of(list);        
+  it('should be created', () => {
+    expect(service).toBeTruthy();
+  });
 
-      case "IDF":
-        value = new Marketplace("", "IDF", "IDF");
-        list.push(value);
-        return of(list);
+  it('should get car marketplaces list and map to Marketplace[]', () => {
+    const mockResponse: CarMarketplaceModel[] = [
+      { Id: 1, name: 'Amazon ES', marketplaceType: 'Amz' },
+      { Id: 2, name: 'Amazon DE', marketplaceType: 'Amz' }
+    ];
 
-      case "Amz":
-        value = new Marketplace("","A1RKKUPIHCS9HS - AmzES", "A1RKKUPIHCS9HS");
-        list.push(value);
+    service.GetCarmarketplacesList().subscribe(result => {
+      expect(Array.isArray(result)).toBeTrue();
+      expect((result as Marketplace[]).length).toBe(2);
+      expect((result as Marketplace[])[0].value).toContain('$Amz');
+    });
 
-        value = new Marketplace("", "APJ6JRA9NG5V4  - AmzIT","APJ6JRA9NG5V4");
-        list.push(value);
+    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}CarMarketplace`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mockResponse);
+  });
 
-        value = new Marketplace("", "A13V1IB3VIYZZH - AmzFR","A13V1IB3VIYZZH");
-        list.push(value);
+  it('should return full car marketplaces list', () => {
+    const mockResponse: CarMarketplaceModel[] = [
+      { Id: 1, name: 'Amazon ES', marketplaceType: 'Amz' }
+    ];
 
-        value = new Marketplace("", "A1PA6795UKMFR9 - AmzDE","A1PA6795UKMFR9");
-        list.push(value);
+    service.GetCarmarketplacesFullList().subscribe(result => {
+      expect(Array.isArray(result)).toBeTrue();
+      expect((result as CarMarketplaceModel[])[0].name).toBe('Amazon ES');
+    });
 
-        value = new Marketplace("", "A1F83G8C2ARO7P - AmzUK", "A1F83G8C2ARO7P");
-        list.push(value);
+    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}CarMarketplace`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mockResponse);
+  });
 
-        value = new Marketplace("", "A1805IZSGTT6HS - AmzNL", "A1805IZSGTT6HS");
-        list.push(value);
-        return of(list);
+  it('should return static mock marketplaces for Mock, IDF and Amz types', () => {
+    service.MapCombo('Mock').subscribe(list => {
+      expect((list as Marketplace[]).length).toBe(1);
+      expect((list as Marketplace[])[0].value).toBe('MOCK');
+    });
 
-      case "Partner":
-        return this.partnersService.getPartnersCombo();
+    service.MapCombo('IDF').subscribe(list => {
+      expect((list as Marketplace[])[0].value).toBe('IDF');
+    });
 
-      default:
-        alert("No Marketplaces found. Please contact support");
-        return of(list)        
-    }
-  }
-}
+    service.MapCombo('Amz').subscribe(list => {
+      expect((list as Marketplace[]).length).toBeGreaterThan(1);
+    });
+  });
+
+  it('should delegate to partnersService for Partner type', () => {
+    const expected: Marketplace[] = [new Marketplace('', 'Partner1', 'P1')];
+    mockPartnersService.getPartnersCombo.and.returnValue(of(expected));
+
+    service.MapCombo('Partner').subscribe(result => {
+      expect(result).toEqual(expected);
+    });
+  });
+
+  it('should return empty list for unknown type', () => {
+    spyOn(window, 'alert');
+    service.MapCombo('Unknown').subscribe(list => {
+      expect(list.length).toBe(0);
+      expect(window.alert).toHaveBeenCalledWith('No Marketplaces found. Please contact support');
+    });
+  });
+});
