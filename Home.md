@@ -1,55 +1,74 @@
-it('should return error when getResourceDetail fails', () => {
-  service.getResourceDetail('123').subscribe({
-    next: () => fail('should have failed'),
-    error: (err) => {
-      expect(err).toBeTruthy();
-    }
-  });
+Ahora este:
 
-  const req = httpTestingController.expectOne(`${environment.uriLanding}Resources/123`);
-  req.flush('Error', { status: 500, statusText: 'Internal Server Error' });
-});
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
+import { ActivatedRoute, Router } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
+import { Subscription } from 'rxjs';
+import { ComponentBase } from "src/app/core/componentBase";
+import { I18nModel, Resource, ResourceResolved } from '../resource';
+import { ResourcesService } from '../resources.service';
 
+@Component({
+  selector: 'pm-resource-detail',
+  templateUrl: './resource-detail.component.html'
+})
+export class ResourceDetailComponent extends ComponentBase implements OnInit, OnDestroy {
 
-it('should return error when saveResource fails', () => {
-  const resource: Resource = new Resource('abc', []);
+  resource : Resource | undefined;
+  resourceLanguages: I18nModel[] = [];
+  sub: Subscription | undefined;
+  sub2: Subscription | undefined;
+  constructor(private route: ActivatedRoute,private router: Router, dialog: MatDialog,private service:ResourcesService) { super(dialog);}
+  
+  ngOnDestroy(): void {
+    if (this.sub)
+      this.sub.unsubscribe();
+    if (this.sub2)
+      this.sub2.unsubscribe();
+  }
 
-  service.saveResource(resource).subscribe({
-    next: () => fail('should have failed'),
-    error: (err) => {
-      expect(err).toBeTruthy();
-    }
-  });
+  ngOnInit(): void {       
+    this.sub = this.route.data.subscribe(
+        data => 
+        {
+            const resourceResolved: ResourceResolved = data['resourceDataResolver'];
+            if(resourceResolved.error)
+            {
+                this.openDialog(resourceResolved.error);
+                this.onBack();
+            }
+            if(resourceResolved.resource)
+            {
+                this.resource = resourceResolved.resource;
+            }
+        }
+    );
+}
+  getResource(id:string) {
+    this.sub2 = this.service.getResourceDetail(id).subscribe(
+      {
+        next : resource => 
+        {
+            this.resource = <Resource>resource;
+            console.log(this.resource);
+            if(this.resource.i18nitems)
+            {
+              this.resource.i18nitems.forEach(x=> {
+                this.resourceLanguages?.push(new I18nModel(x.extendedDescription, x.description, x.locale));
+              });  
+            } 
+        },
+        error : (error : EntityTrackerError) => this.onSaveError(error)
+      }
+    );
+  } 
 
-  const req = httpTestingController.expectOne(`${environment.uriLanding}Resources`);
-  expect(req.request.method).toBe('POST');
-  req.flush('Error', { status: 500, statusText: 'Internal Server Error' });
-});
+  onBack(): void {
+    this.router.navigate(['resources'], 
+    {
+        queryParamsHandling : "preserve"
+    });
+}
 
-it('should return error when updateResource fails', () => {
-  const resource: Resource = new Resource('abc', []);
-
-  service.updateResource(resource).subscribe({
-    next: () => fail('should have failed'),
-    error: (err) => {
-      expect(err).toBeTruthy();
-    }
-  });
-
-  const req = httpTestingController.expectOne(`${environment.uriLanding}Resources/abc`);
-  expect(req.request.method).toBe('PUT');
-  req.flush('Error', { status: 500, statusText: 'Internal Server Error' });
-});
-
-it('should return error when deleteResource fails', () => {
-  service.deleteResource('abc123').subscribe({
-    next: () => fail('should have failed'),
-    error: (err) => {
-      expect(err).toBeTruthy();
-    }
-  });
-
-  const req = httpTestingController.expectOne(`${environment.uriLanding}Resources/abc123`);
-  expect(req.request.method).toBe('DELETE');
-  req.flush('Error', { status: 500, statusText: 'Internal Server Error' });
-});
+}
