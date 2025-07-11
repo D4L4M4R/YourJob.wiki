@@ -1,181 +1,137 @@
-Me puedes generar los tests para este componente?
-
-import { Component, OnInit, Output, EventEmitter, Input, OnDestroy } from '@angular/core';
-import { EntityTrackerError } from 'src/app/core/entityTrackerError';
-import { MatDialog } from '@angular/material/dialog';
-import { SimpleDialogComponent } from '../simple-dialog/simple-dialog.component';
-import { Subscription } from 'rxjs';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { CarMarketplaceComponent } from './carMarketplace.component';
 import { CarMarketplaceService } from './carMarketplace.service';
-import { Marketplace } from '../owners/owner';
 import { PartnersService } from 'src/app/partners/partners.service';
 import { OwnersService } from '../owners/owners.service';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { of, throwError } from 'rxjs';
+import { Marketplace } from '../owners/owner';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
 
-@Component({
-  selector: 'pm-carMarketplace',
-  templateUrl: './carMarketplace.component.html'
-})
-export class CarMarketplaceComponent implements OnInit, OnDestroy {
-  @Input() showMarketplaces: boolean = true;
-  @Input() useMarketplaceId: boolean = false;
-  @Output() onDataPopulated = new EventEmitter();
+describe('CarMarketplaceComponent', () => {
+  let component: CarMarketplaceComponent;
+  let fixture: ComponentFixture<CarMarketplaceComponent>;
+  let mockService: jasmine.SpyObj<CarMarketplaceService>;
+  let mockDialog: jasmine.SpyObj<MatDialog>;
+  let mockPartners: jasmine.SpyObj<PartnersService>;
+  let mockOwnersService: jasmine.SpyObj<OwnersService>;
 
-  carmarketplaceId: string = '';
-  carMarketplaces: Marketplace[] = [];
+  const MARKETPLACES: Marketplace[] = [
+    new Marketplace('ES', 'SPAIN MK', 'ES'),
+    new Marketplace('ES', 'FRANCE MK', 'FR'),
+    new Marketplace('ES', 'GERMANY MK', 'DE')
+  ];
 
-  marketplaceId: string = '';
-  marketplaces: Marketplace[] = [];
+  beforeEach(async () => {
+    mockService = jasmine.createSpyObj('CarMarketplaceService', ['GetCarmarketplacesList', 'MapCombo']);
+    mockDialog = jasmine.createSpyObj('MatDialog', ['open']);
+    mockPartners = jasmine.createSpyObj('PartnersService', []);
+    mockOwnersService = jasmine.createSpyObj('OwnersService', ['onMarketplaceChanged']);
 
-  sub!: Subscription;
-  subMarketplaces!: Subscription;
-  loading:boolean = false;
+    await TestBed.configureTestingModule({
+      declarations: [CarMarketplaceComponent],
+      imports: [MatDialogModule],
+      providers: [
+        { provide: CarMarketplaceService, useValue: mockService },
+        { provide: MatDialog, useValue: mockDialog },
+        { provide: PartnersService, useValue: mockPartners },
+        { provide: OwnersService, useValue: mockOwnersService },
+      ],
+      schemas: [NO_ERRORS_SCHEMA]
+    }).compileComponents();
 
-  constructor(public dialog: MatDialog, 
-    private carMarketplaceService: CarMarketplaceService, 
-    private partnersService: PartnersService, 
-    private ownerService : OwnersService) { }
+    fixture = TestBed.createComponent(CarMarketplaceComponent);
+    component = fixture.componentInstance;
+  });
 
-  ngOnInit(): void {
-    this.getCarmarketplacesList();
-  }
+  it('should create component', () => {
+    expect(component).toBeTruthy();
+  });
 
-  onLoadError(error: EntityTrackerError): void {
-    console.log(error);
-    this.loading = false;
-    this.openDialog('0', '0', error.friendlyMessage!);
-  }
+  it('should call getCarmarketplacesList on init', () => {
+    spyOn(component, 'getCarmarketplacesList');
+    component.ngOnInit();
+    expect(component.getCarmarketplacesList).toHaveBeenCalled();
+  });
 
-  openDialog(enterAnimationDuration: string, exitAnimationDuration: string, message: string): void {
-    this.dialog.open(SimpleDialogComponent, {
-      data: message
-    });
-  }
+  it('should populate carMarketplaces on getCarmarketplacesList success', () => {
+    mockService.GetCarmarketplacesList.and.returnValue(of(MARKETPLACES));
 
-  assignMarketplace($event: string) {
-    this.marketplaceId = $event;
-    this.parentNewCriteriaEvent();
-  }
+    component.getCarmarketplacesList();
 
-  onChange($event: Event) {
-    if (this.showMarketplaces) {
-      this.getMarketplaces();
-    }
-    this.parentNewCriteriaEvent();
-  }
-
-  getCarmarketplacesList() {
-    this.loading = true;
+    expect(mockService.GetCarmarketplacesList).toHaveBeenCalled();
     setTimeout(() => {
-      this.sub = this.carMarketplaceService.GetCarmarketplacesList().subscribe(
-        {
-          next: (data: Marketplace[] | EntityTrackerError) => 
-          { 
-            this.carMarketplaces = <Marketplace[]>data; 
-            //Send event to the marketplace component to set the marketplace in the combo
-          this.ownerService.onMarketplaceChanged('',[]);
-            this.loading = false;
-          },
-          error: (error: EntityTrackerError) => this.onLoadError(error)
-        });
+      expect(component.carMarketplaces).toEqual(MARKETPLACES);
+      expect(mockOwnersService.onMarketplaceChanged).toHaveBeenCalledWith('', []);
     }, 1000);
-  }
+  });
 
-  getMarketplaces() {
-    let type = this.carmarketplaceId.split("$")[1];
+  it('should handle error in getCarmarketplacesList', () => {
+    const error: EntityTrackerError = { friendlyMessage: 'Error!', message: '', name: '' };
+    mockService.GetCarmarketplacesList.and.returnValue(throwError(() => error));
 
-    this.subMarketplaces = this.carMarketplaceService.MapCombo(type).subscribe({
-      next: (response) => {
-        this.marketplaces = <Marketplace[]>response;
-         //Send event to the country component to set the country in the combo
-         this.ownerService.onMarketplaceChanged('',this.marketplaces);
-      },
-      error: (error: EntityTrackerError) => this.onLoadError(error)
-    })
+    component.getCarmarketplacesList();
 
-  }
+    setTimeout(() => {
+      expect(component.loading).toBeFalse();
+      expect(mockDialog.open).toHaveBeenCalled();
+    }, 1000);
+  });
 
-  parentNewCriteriaEvent() {
-    this.onDataPopulated.next({ carmarketplaceId: this.carmarketplaceId, marketplaceId: this.marketplaceId });
-  }
+  it('should call MapCombo and update marketplaces on getMarketplaces', () => {
+    component.carmarketplaceId = '1$Amz';
+    mockService.MapCombo.and.returnValue(of(MARKETPLACES));
 
-  ngOnDestroy(): void {
-    if (this.sub!=undefined)
-      this.sub.unsubscribe();
-    if(this.subMarketplaces)    
-      this.subMarketplaces.unsubscribe();    
-  }
-}
+    component.getMarketplaces();
 
+    expect(mockService.MapCombo).toHaveBeenCalledWith('Amz');
+    expect(component.marketplaces).toEqual(MARKETPLACES);
+    expect(mockOwnersService.onMarketplaceChanged).toHaveBeenCalledWith('', MARKETPLACES);
+  });
 
-Estos son los tipos a los que hace referencia:
+  it('should emit onDataPopulated when assignMarketplace is called', () => {
+    spyOn(component.onDataPopulated, 'next');
+    component.assignMarketplace('ES');
 
-export class Owner {
-    constructor(name: string, code: string) {
-        this.name = name;
-        this.code = code;
-    }
-    name: string = '';
-    code: string = '';
-}
-export class Country {
-    name: string = '';
-    code: string = '';
-    owner: string = '';
-    constructor(owner: string, name: string, code: string) {
-        this.owner = owner;
-        this.name = name;
-        this.code = code;
-    }
-}
-export class Marketplace {
-    value(value: any) {
-        throw new Error('Method not implemented.');
-    }
-    constructor(owner: string, name: string, code: string) {
-        this.owner = owner;
-        this.name = name;
-        this.code = code;
-    }
-    name: string = '';
-    code: string = '';
-    owner: string = '';
-}
-export class OwnerQueryProcessed
-{
-    constructor(moreThan1Owner:boolean,
-        moreThan1Country:boolean,
-        isAdmin:boolean)
-        {            
-            this.moreThan1Owner = moreThan1Owner;
-            this.moreThan1Country = moreThan1Country;
-            this.isAdmin = isAdmin;
-        }        
-        moreThan1Owner: boolean = false;
-        moreThan1Country: boolean = false;
-        isAdmin: boolean = false;
-        public get executeQuery(): boolean {
-            return (!this.moreThan1Country && !this.moreThan1Owner) || this.isAdmin;
-        }
-    
-}
+    expect(component.marketplaceId).toBe('ES');
+    expect(component.onDataPopulated.next).toHaveBeenCalledWith({
+      carmarketplaceId: '',
+      marketplaceId: 'ES'
+    });
+  });
 
-Y ya tengo estos datos preparados para los tests:
+  it('should call getMarketplaces and emit event on change when showMarketplaces is true', () => {
+    component.showMarketplaces = true;
+    spyOn(component, 'getMarketplaces');
+    spyOn(component, 'parentNewCriteriaEvent');
 
-    let OWNERS: Owner[] = []
-    let COUNTRIES: Country[] = [];
-    let MARKETPLACES: Marketplace[] = []
+    component.onChange(new Event('change'));
 
-        OWNERS = [
-            new Owner('SPAIN', 'ES'),
-            new Owner('FRANCE', 'FR'),
-            new Owner('GERMANY', 'DE')
-        ]
-        MARKETPLACES = [
-            new Marketplace('ES', 'SPAIN MK', 'ES'),
-            new Marketplace('ES', 'FRANCE MK', 'FR'),
-            new Marketplace('ES', 'GERMANY MK', 'DE')
-        ]
-        COUNTRIES = [
-            new Country('SPAIN C', 'ES', 'ES'),
-            new Country('FRANCE C', 'ES', 'FR'),
-            new Country('GERMANY C', 'ES', 'DE')
-        ]
+    expect(component.getMarketplaces).toHaveBeenCalled();
+    expect(component.parentNewCriteriaEvent).toHaveBeenCalled();
+  });
+
+  it('should only emit event on change when showMarketplaces is false', () => {
+    component.showMarketplaces = false;
+    spyOn(component, 'getMarketplaces');
+    spyOn(component, 'parentNewCriteriaEvent');
+
+    component.onChange(new Event('change'));
+
+    expect(component.getMarketplaces).not.toHaveBeenCalled();
+    expect(component.parentNewCriteriaEvent).toHaveBeenCalled();
+  });
+
+  it('should unsubscribe from subscriptions in ngOnDestroy', () => {
+    const sub1 = jasmine.createSpyObj('Subscription', ['unsubscribe']);
+    const sub2 = jasmine.createSpyObj('Subscription', ['unsubscribe']);
+    component.sub = sub1;
+    component.subMarketplaces = sub2;
+
+    component.ngOnDestroy();
+
+    expect(sub1.unsubscribe).toHaveBeenCalled();
+    expect(sub2.unsubscribe).toHaveBeenCalled();
+  });
+});
