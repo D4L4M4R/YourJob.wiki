@@ -1,23 +1,38 @@
-Ahora este:
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { LanguageResourceComponent } from './language.component';
+import { ReactiveFormsModule, FormGroup, FormControl } from '@angular/forms';
 
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
-import { FormGroup } from '@angular/forms';
+describe('LanguageResourceComponent', () => {
+  let component: LanguageResourceComponent;
+  let fixture: ComponentFixture<LanguageResourceComponent>;
 
-@Component({
-  selector: 'pm-language-resource',
-  templateUrl: './language.component.html'
-})
-export class LanguageResourceComponent implements OnInit {
-  @Input() i:number = 0;
-  @Input() formGroup!: FormGroup;
-  @Output() onLanguageDeleted = new EventEmitter();
-  constructor() { }
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [LanguageResourceComponent],
+      imports: [ReactiveFormsModule]
+    }).compileComponents();
 
-  ngOnInit(): void {
-  }
-  removeLanguage(index:number):void
-  {
-    this.onLanguageDeleted.next(index);
-  }
+    fixture = TestBed.createComponent(LanguageResourceComponent);
+    component = fixture.componentInstance;
 
-}
+    // Asigna un formGroup mínimo para evitar errores
+    component.formGroup = new FormGroup({
+      language: new FormControl('en'),
+      value: new FormControl('Hello')
+    });
+
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('should emit onLanguageDeleted with index when removeLanguage is called', () => {
+    spyOn(component.onLanguageDeleted, 'next');
+
+    component.removeLanguage(1);
+
+    expect(component.onLanguageDeleted.next).toHaveBeenCalledWith(1);
+  });
+});
