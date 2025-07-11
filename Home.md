@@ -1,135 +1,449 @@
-Lo tengo así:
-import { TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
-import { PartnersService } from 'src/app/partners/partners.service';
-import { environment } from 'src/environments/environment';
-import { Marketplace } from '../owners/owner';
-import { CarMarketplaceModel } from 'src/app/model/carMarketplaceModel';
-import { of } from 'rxjs';
+Y ahora este componente:
+
+import { Component, OnInit, Output, EventEmitter, Input, OnDestroy } from '@angular/core';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
+import { MatDialog } from '@angular/material/dialog';
+import { SimpleDialogComponent } from '../simple-dialog/simple-dialog.component';
+import { Subscription } from 'rxjs';
 import { CarMarketplaceService } from './carMarketplace.service';
+import { Marketplace } from '../owners/owner';
+import { PartnersService } from 'src/app/partners/partners.service';
+import { OwnersService } from '../owners/owners.service';
 
-fdescribe('CarMarketplaceService', () => {
-    let service: CarMarketplaceService;
-    let httpMock: HttpTestingController;
-    let mockPartnersService: jasmine.SpyObj<PartnersService>;
+@Component({
+  selector: 'pm-carMarketplace',
+  templateUrl: './carMarketplace.component.html'
+})
+export class CarMarketplaceComponent implements OnInit, OnDestroy {
+  @Input() showMarketplaces: boolean = true;
+  @Input() useMarketplaceId: boolean = false;
+  @Output() onDataPopulated = new EventEmitter();
 
-    beforeEach(() => {
-        mockPartnersService = jasmine.createSpyObj('PartnersService', ['getPartnersCombo']);
+  carmarketplaceId: string = '';
+  carMarketplaces: Marketplace[] = [];
 
-        TestBed.configureTestingModule({
-            imports: [HttpClientTestingModule],
+  marketplaceId: string = '';
+  marketplaces: Marketplace[] = [];
+
+  sub!: Subscription;
+  subMarketplaces!: Subscription;
+  loading:boolean = false;
+
+  constructor(public dialog: MatDialog, 
+    private carMarketplaceService: CarMarketplaceService, 
+    private partnersService: PartnersService, 
+    private ownerService : OwnersService) { }
+
+  ngOnInit(): void {
+    this.getCarmarketplacesList();
+  }
+
+  onLoadError(error: EntityTrackerError): void {
+    console.log(error);
+    this.loading = false;
+    this.openDialog('0', '0', error.friendlyMessage!);
+  }
+
+  openDialog(enterAnimationDuration: string, exitAnimationDuration: string, message: string): void {
+    this.dialog.open(SimpleDialogComponent, {
+      data: message
+    });
+  }
+
+  assignMarketplace($event: string) {
+    this.marketplaceId = $event;
+    this.parentNewCriteriaEvent();
+  }
+
+  onChange($event: Event) {
+    if (this.showMarketplaces) {
+      this.getMarketplaces();
+    }
+    this.parentNewCriteriaEvent();
+  }
+
+  getCarmarketplacesList() {
+    this.loading = true;
+    setTimeout(() => {
+      this.sub = this.carMarketplaceService.GetCarmarketplacesList().subscribe(
+        {
+          next: (data: Marketplace[] | EntityTrackerError) => 
+          { 
+            this.carMarketplaces = <Marketplace[]>data; 
+            //Send event to the marketplace component to set the marketplace in the combo
+          this.ownerService.onMarketplaceChanged('',[]);
+            this.loading = false;
+          },
+          error: (error: EntityTrackerError) => this.onLoadError(error)
+        });
+    }, 1000);
+  }
+
+  getMarketplaces() {
+    let type = this.carmarketplaceId.split("$")[1];
+
+    this.subMarketplaces = this.carMarketplaceService.MapCombo(type).subscribe({
+      next: (response) => {
+        this.marketplaces = <Marketplace[]>response;
+         //Send event to the country component to set the country in the combo
+         this.ownerService.onMarketplaceChanged('',this.marketplaces);
+      },
+      error: (error: EntityTrackerError) => this.onLoadError(error)
+    })
+
+  }
+
+  parentNewCriteriaEvent() {
+    this.onDataPopulated.next({ carmarketplaceId: this.carmarketplaceId, marketplaceId: this.marketplaceId });
+  }
+
+  ngOnDestroy(): void {
+    if (this.sub!=undefined)
+      this.sub.unsubscribe();
+    if(this.subMarketplaces)    
+      this.subMarketplaces.unsubscribe();    
+  }
+}
+
+
+Tengo estos tests:
+
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { By } from '@angular/platform-browser';
+import { MatDialogModule } from '@angular/material/dialog';
+import { FormsModule } from '@angular/forms';
+import { CountriesComponent } from '../owners/countries/countries.component';
+import { MarketplacesComponent } from '../owners/marketplaces/marketplaces.component';
+import { Country, Marketplace, Owner } from '../owners/owner';
+import { OwnersComponent } from '../owners/owners.component';
+import { OwnersService } from '../owners/owners.service';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+
+fdescribe('CarMarketplaceComponent', () => {
+    let ownerComponent: OwnersComponent;
+    let fixture: ComponentFixture<OwnersComponent>;
+    let mockOwnerService;
+    let OWNERS: Owner[] = []
+    let COUNTRIES: Country[] = [];
+    let MARKETPLACES: Marketplace[] = []
+
+    beforeEach(async () => {
+        OWNERS = [
+            new Owner('SPAIN', 'ES'),
+            new Owner('FRANCE', 'FR'),
+            new Owner('GERMANY', 'DE')
+        ]
+        MARKETPLACES = [
+            new Marketplace('ES', 'SPAIN MK', 'ES'),
+            new Marketplace('ES', 'FRANCE MK', 'FR'),
+            new Marketplace('ES', 'GERMANY MK', 'DE')
+        ]
+        COUNTRIES = [
+            new Country('SPAIN C', 'ES', 'ES'),
+            new Country('FRANCE C', 'ES', 'FR'),
+            new Country('GERMANY C', 'ES', 'DE')
+        ]
+        mockOwnerService = jasmine.createSpyObj(['getOwners', 'getOwnersFromCache', 'getMarketplaces', 'getCountries']);
+
+        //TODO return depending on the param?
+        mockOwnerService.getOwners.and.returnValue(of(OWNERS));
+        mockOwnerService.getOwnersFromCache.and.returnValue(of(OWNERS));
+        mockOwnerService.getMarketplaces.and.returnValue(of(MARKETPLACES));
+        mockOwnerService.getCountries.and.returnValue(of(COUNTRIES));
+
+        await TestBed.configureTestingModule({
+            declarations: [OwnersComponent, CountriesComponent, MarketplacesComponent],
+            imports: [MatDialogModule, FormsModule],
             providers: [
-                CarMarketplaceService,
-                { provide: PartnersService, useValue: mockPartnersService }
+                { provide: OwnersService, useValue: mockOwnerService },
+                provideHttpClient(withInterceptorsFromDi()),
+                provideHttpClientTesting(),
             ]
-        });
+            //schemas: [NO_ERRORS_SCHEMA]
+        })
+            .compileComponents();
 
-        service = TestBed.inject(CarMarketplaceService);
-        httpMock = TestBed.inject(HttpTestingController);
+        fixture = TestBed.createComponent(OwnersComponent);
+        ownerComponent = fixture.componentInstance;
+        fixture.detectChanges();
     });
 
-    afterEach(() => {
-        httpMock.verify();
+    it('should add each owner as a option in the select', () => {
+        const select = fixture.debugElement.query(By.css('#ddlOwner')).nativeElement;
+
+        //assert
+        expect(select.options.length).toBe(OWNERS.length + 1);
+        expect(ownerComponent.owners.length).toBe(OWNERS.length);
+
+    });
+    it('should populate countries component once the combo is changed', () => {
+
+        //arrange
+        const select = fixture.debugElement.query(By.css('#ddlOwner')).nativeElement;
+        let countryComponent = fixture.debugElement.query(By.directive(CountriesComponent));
+
+        expect(countryComponent.componentInstance).toBeDefined();
+        expect((<CountriesComponent>countryComponent.componentInstance).countries.length).toBe(0);
+
+        //act
+        select.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+
+        //assert
+        //After change owner, the component countries has countries
+        expect((<CountriesComponent>countryComponent.componentInstance).countries[0].name).toEqual(COUNTRIES[0].name);
+
+    });
+    it('should call owner component assignCountry method once the country component assignCountry', () => {
+        //arrange
+        const select = fixture.debugElement.query(By.css('#ddlOwner')).nativeElement;
+        let countryComponent = fixture.debugElement.query(By.directive(CountriesComponent));
+        expect(countryComponent).toBeDefined();
+        spyOn(ownerComponent, 'assignCountry');
+
+        //act
+        (<CountriesComponent>countryComponent.componentInstance).onCountryAssigned.emit('ES');
+        //countryComponent.triggerEventHandler('onCountryAssigned', null)
+
+        //assert
+        expect(ownerComponent.assignCountry).toHaveBeenCalledWith('ES');
+
     });
 
-    it('should be created', () => {
-        expect(service).toBeTruthy();
+    it('should call owner component assignCountry method once the country select changes', () => {
+        //arrange
+        let country: string = 'FR';
+        const selectCountry = fixture.debugElement.query(By.css('#ddlCountry')).nativeElement;
+        let countryComponent = fixture.debugElement.query(By.directive(CountriesComponent));
+        expect(countryComponent).toBeDefined();
+        spyOn(ownerComponent, 'assignCountry');
+        var event = new Event('change');
+
+        //act
+        (<CountriesComponent>countryComponent.componentInstance).countries = COUNTRIES;
+        fixture.detectChanges()
+
+        //Select France
+        let index = COUNTRIES.findIndex(x => x.code === country);
+        selectCountry.options[index + 1].selected = true;
+
+        //act
+        selectCountry.dispatchEvent(event);
+        fixture.detectChanges();
+
+        //assert
+        console.log(ownerComponent.countryId);
+        expect(ownerComponent.assignCountry).toHaveBeenCalledWith(country);
     });
 
-    it('should get car marketplaces list and map to Marketplace[]', () => {
-        const mockResponse: CarMarketplaceModel[] = [
-            {
-                Id: 1, name: 'Amazon ES', marketplaceType: 'Amz',
-                marketplaceDelegations: []
-            },
-            {
-                Id: 2, name: 'Amazon DE', marketplaceType: 'Amz',
-                marketplaceDelegations: []
-            }
-        ];
+    it('should call owner component to init the countryId field once the country select changes', () => {
+        //arrange
+        let country: string = 'FR';
+        const selectCountry = fixture.debugElement.query(By.css('#ddlCountry')).nativeElement;
+        let countryComponent = fixture.debugElement.query(By.directive(CountriesComponent));
+        expect(countryComponent).toBeDefined();
+        var event = new Event('change');
 
-        service.GetCarmarketplacesList().subscribe(result => {
-            expect(Array.isArray(result)).toBeTrue();
-            expect((result as Marketplace[]).length).toBe(2);
-            expect((result as Marketplace[])[0].value).toContain('$Amz');
-        });
+        //act
+        (<CountriesComponent>countryComponent.componentInstance).countries = COUNTRIES;
+        fixture.detectChanges()
 
-        const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}CarMarketplace`);
-        expect(req.request.method).toBe('GET');
-        req.flush(mockResponse);
+        //Select France
+        let index = COUNTRIES.findIndex(x => x.code === country);
+        // + 1 due to the select first option
+        selectCountry.options[index + 1].selected = true;
+
+        //act
+        selectCountry.dispatchEvent(event);
+        fixture.detectChanges();
+
+        //assert
+        console.log(ownerComponent.countryId);
+        expect(ownerComponent.countryId).toEqual(country);
     });
 
-    it('should return full car marketplaces list', () => {
-        const mockResponse: CarMarketplaceModel[] = [
-            {
-                Id: 1, name: 'Amazon ES', marketplaceType: 'Amz',
-                marketplaceDelegations: []
-            }
-        ];
+    it('should call owner component assignMarketplace method once the marketplace component assignMarketplace', () => {
+        //arrange
+        const select = fixture.debugElement.query(By.css('#ddlOwner')).nativeElement;
+        let marketplaceComponent = fixture.debugElement.query(By.directive(MarketplacesComponent));
+        expect(marketplaceComponent).toBeDefined();
+        spyOn(ownerComponent, 'assignMarketplace');
 
-        service.GetCarmarketplacesFullList().subscribe(result => {
-            expect(Array.isArray(result)).toBeTrue();
-            expect((result as CarMarketplaceModel[])[0].name).toBe('Amazon ES');
-        });
+        //act
+        (<MarketplacesComponent>marketplaceComponent.componentInstance).onMarketplaceAssigned.emit('ES');
 
-        const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}CarMarketplace`);
-        expect(req.request.method).toBe('GET');
-        req.flush(mockResponse);
+        //assert
+        expect(ownerComponent.assignMarketplace).toHaveBeenCalledWith('ES');
+
     });
 
-    it('should return static mock marketplaces for Mock, IDF and Amz types', () => {
-        service.MapCombo('Mock').subscribe(list => {
-            expect((list as Marketplace[]).length).toBe(1);
-            expect((list as Marketplace[])[0].value).toBe('MOCK');
-        });
+    it('should call owner component assignMarketplace method once the marketplace select changes', () => {
+        //arrange
+        let marketplace: string = 'FR';
+        const selectMarketplace = fixture.debugElement.query(By.css('#ddlMarketplace')).nativeElement;
+        let marketplaceComponent = fixture.debugElement.query(By.directive(MarketplacesComponent));
+        expect(marketplaceComponent).toBeDefined();
+        spyOn(ownerComponent, 'assignMarketplace');
+        var event = new Event('change');
 
-        service.MapCombo('IDF').subscribe(list => {
-            expect((list as Marketplace[])[0].value).toBe('IDF');
-        });
+        //act
+        (<MarketplacesComponent>marketplaceComponent.componentInstance).marketplaces = MARKETPLACES;
+        fixture.detectChanges()
 
-        service.MapCombo('Amz').subscribe(list => {
-            expect((list as Marketplace[]).length).toBeGreaterThan(1);
-        });
+        //Select France
+        let index = MARKETPLACES.findIndex(x => x.code === marketplace);
+        selectMarketplace.options[index + 1].selected = true;
+
+        //act
+        selectMarketplace.dispatchEvent(event);
+        fixture.detectChanges();
+
+        //assert
+        console.log(ownerComponent.marketplaceId);
+        expect(ownerComponent.assignMarketplace).toHaveBeenCalledWith(marketplace);
     });
 
-    it('should delegate to partnersService for Partner type', () => {
-        const expected: Marketplace[] = [new Marketplace('', 'Partner1', 'P1')];
-        mockPartnersService.getPartnersCombo.and.returnValue(of(expected));
+    it('should call owner component to init the marketplaceId field once the marketplace select changes', () => {
+        //arrange
+        let marketplace: string = 'FR';
+        const selectMarketplace = fixture.debugElement.query(By.css('#ddlMarketplace')).nativeElement;
+        let marketplaceComponent = fixture.debugElement.query(By.directive(MarketplacesComponent));
+        expect(marketplaceComponent).toBeDefined();
+        var event = new Event('change');
 
-        service.MapCombo('Partner').subscribe(result => {
-            expect(result).toEqual(expected);
-        });
-    });
+        //act
+        (<MarketplacesComponent>marketplaceComponent.componentInstance).marketplaces = MARKETPLACES;
+        fixture.detectChanges()
 
-    it('should return empty list for unknown type', () => {
-        spyOn(window, 'alert');
-        service.MapCombo('Unknown').subscribe(list => {
-            expect(Array.isArray(list)).toBeTrue();
-            if (Array.isArray(list)) {
-                expect(list.length).toBe(0);
-                expect(window.alert).toHaveBeenCalledWith('No Marketplaces found. Please contact support');
-            }
-        });
+        //Select France
+        let index = MARKETPLACES.findIndex(x => x.code === marketplace);
+        // + 1 due to the select first option
+        selectMarketplace.options[index + 1].selected = true;
+
+        //act
+        selectMarketplace.dispatchEvent(event);
+        fixture.detectChanges();
+
+        //assert
+        console.log(ownerComponent.marketplaceId);
+        expect(ownerComponent.marketplaceId).toEqual(marketplace);
     });
 });
 
-Y me da este error:
 
-[CarMarketplaceService](http://localhost:9876/context.html?spec=CarMarketplaceService) > [should return static mock marketplaces for Mock, IDF and Amz types](http://localhost:9876/context.html?spec=CarMarketplaceService%20should%20return%20static%20mock%20marketplaces%20for%20Mock%2C%20IDF%20and%20Amz%20types)
-Expected Function to be 'MOCK'.
-    at <Jasmine>
-    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/shared/carMarketplace/carMarketplace.service.spec.ts:82:54)
-    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
-    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
-Expected Function to be 'IDF'.
-    at <Jasmine>
-    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/shared/carMarketplace/carMarketplace.service.spec.ts:86:54)
-    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
-    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
-[CarMarketplaceService](http://localhost:9876/context.html?spec=CarMarketplaceService) > [should get car marketplaces list and map to Marketplace[]](http://localhost:9876/context.html?spec=CarMarketplaceService%20should%20get%20car%20marketplaces%20list%20and%20map%20to%20Marketplace%5B%5D)
-Expected Function to contain '$Amz'.
-    at <Jasmine>
-    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/shared/carMarketplace/carMarketplace.service.spec.ts:53:56)
-    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
-    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
+Pero algo no está bien y no sé qué es porque me da estos errores:
 
+[CarMarketplaceComponent](http://localhost:9876/context.html?spec=CarMarketplaceComponent) > [should call owner component assignCountry method once the country select changes](http://localhost:9876/context.html?spec=CarMarketplaceComponent%20should%20call%20owner%20component%20assignCountry%20method%20once%20the%20country%20select%20changes)
+NullInjectorError: R3InjectorError(DynamicTestModule)[ActivatedRoute -> ActivatedRoute]: 
+  NullInjectorError: No provider for ActivatedRoute!
+error properties: Object({ ngTempTokenPath: null, ngTokenPath: [ 'ActivatedRoute', 'ActivatedRoute' ] })
+    at NullInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:1663:27)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at ChainedInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5454:36)
+    at lookupTokenUsingModuleInjector (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5807:39)
+    at getOrCreateInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5855:12)
+    at ɵɵdirectiveInject (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:11933:19)
+    at NodeInjectorFactory.factory (ng:///OwnersComponent/ɵfac.js:6:7)
+    at getNodeInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:6067:44)
+    at createRootComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:16916:35)
+[CarMarketplaceComponent](http://localhost:9876/context.html?spec=CarMarketplaceComponent) > [should call owner component assignMarketplace method once the marketplace component assignMarketplace](http://localhost:9876/context.html?spec=CarMarketplaceComponent%20should%20call%20owner%20component%20assignMarketplace%20method%20once%20the%20marketplace%20component%20assignMarketplace)
+NullInjectorError: R3InjectorError(DynamicTestModule)[ActivatedRoute -> ActivatedRoute]: 
+  NullInjectorError: No provider for ActivatedRoute!
+error properties: Object({ ngTempTokenPath: null, ngTokenPath: [ 'ActivatedRoute', 'ActivatedRoute' ] })
+    at NullInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:1663:27)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at ChainedInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5454:36)
+    at lookupTokenUsingModuleInjector (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5807:39)
+    at getOrCreateInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5855:12)
+    at ɵɵdirectiveInject (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:11933:19)
+    at NodeInjectorFactory.factory (ng:///OwnersComponent/ɵfac.js:6:7)
+    at getNodeInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:6067:44)
+    at createRootComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:16916:35)
+[CarMarketplaceComponent](http://localhost:9876/context.html?spec=CarMarketplaceComponent) > [should add each owner as a option in the select](http://localhost:9876/context.html?spec=CarMarketplaceComponent%20should%20add%20each%20owner%20as%20a%20option%20in%20the%20select)
+NullInjectorError: R3InjectorError(DynamicTestModule)[ActivatedRoute -> ActivatedRoute]: 
+  NullInjectorError: No provider for ActivatedRoute!
+error properties: Object({ ngTempTokenPath: null, ngTokenPath: [ 'ActivatedRoute', 'ActivatedRoute' ] })
+    at NullInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:1663:27)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at ChainedInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5454:36)
+    at lookupTokenUsingModuleInjector (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5807:39)
+    at getOrCreateInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5855:12)
+    at ɵɵdirectiveInject (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:11933:19)
+    at NodeInjectorFactory.factory (ng:///OwnersComponent/ɵfac.js:6:7)
+    at getNodeInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:6067:44)
+    at createRootComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:16916:35)
+[CarMarketplaceComponent](http://localhost:9876/context.html?spec=CarMarketplaceComponent) > [should populate countries component once the combo is changed](http://localhost:9876/context.html?spec=CarMarketplaceComponent%20should%20populate%20countries%20component%20once%20the%20combo%20is%20changed)
+NullInjectorError: R3InjectorError(DynamicTestModule)[ActivatedRoute -> ActivatedRoute]: 
+  NullInjectorError: No provider for ActivatedRoute!
+error properties: Object({ ngTempTokenPath: null, ngTokenPath: [ 'ActivatedRoute', 'ActivatedRoute' ] })
+    at NullInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:1663:27)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at ChainedInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5454:36)
+    at lookupTokenUsingModuleInjector (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5807:39)
+    at getOrCreateInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5855:12)
+    at ɵɵdirectiveInject (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:11933:19)
+    at NodeInjectorFactory.factory (ng:///OwnersComponent/ɵfac.js:6:7)
+    at getNodeInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:6067:44)
+    at createRootComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:16916:35)
+[CarMarketplaceComponent](http://localhost:9876/context.html?spec=CarMarketplaceComponent) > [should call owner component to init the marketplaceId field once the marketplace select changes](http://localhost:9876/context.html?spec=CarMarketplaceComponent%20should%20call%20owner%20component%20to%20init%20the%20marketplaceId%20field%20once%20the%20marketplace%20select%20changes)
+NullInjectorError: R3InjectorError(DynamicTestModule)[ActivatedRoute -> ActivatedRoute]: 
+  NullInjectorError: No provider for ActivatedRoute!
+error properties: Object({ ngTempTokenPath: null, ngTokenPath: [ 'ActivatedRoute', 'ActivatedRoute' ] })
+    at NullInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:1663:27)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at ChainedInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5454:36)
+    at lookupTokenUsingModuleInjector (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5807:39)
+    at getOrCreateInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5855:12)
+    at ɵɵdirectiveInject (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:11933:19)
+    at NodeInjectorFactory.factory (ng:///OwnersComponent/ɵfac.js:6:7)
+    at getNodeInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:6067:44)
+    at createRootComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:16916:35)
+[CarMarketplaceComponent](http://localhost:9876/context.html?spec=CarMarketplaceComponent) > [should call owner component assignCountry method once the country component assignCountry](http://localhost:9876/context.html?spec=CarMarketplaceComponent%20should%20call%20owner%20component%20assignCountry%20method%20once%20the%20country%20component%20assignCountry)
+NullInjectorError: R3InjectorError(DynamicTestModule)[ActivatedRoute -> ActivatedRoute]: 
+  NullInjectorError: No provider for ActivatedRoute!
+error properties: Object({ ngTempTokenPath: null, ngTokenPath: [ 'ActivatedRoute', 'ActivatedRoute' ] })
+    at NullInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:1663:27)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at ChainedInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5454:36)
+    at lookupTokenUsingModuleInjector (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5807:39)
+    at getOrCreateInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5855:12)
+    at ɵɵdirectiveInject (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:11933:19)
+    at NodeInjectorFactory.factory (ng:///OwnersComponent/ɵfac.js:6:7)
+    at getNodeInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:6067:44)
+    at createRootComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:16916:35)
+[CarMarketplaceComponent](http://localhost:9876/context.html?spec=CarMarketplaceComponent) > [should call owner component assignMarketplace method once the marketplace select changes](http://localhost:9876/context.html?spec=CarMarketplaceComponent%20should%20call%20owner%20component%20assignMarketplace%20method%20once%20the%20marketplace%20select%20changes)
+NullInjectorError: R3InjectorError(DynamicTestModule)[ActivatedRoute -> ActivatedRoute]: 
+  NullInjectorError: No provider for ActivatedRoute!
+error properties: Object({ ngTempTokenPath: null, ngTokenPath: [ 'ActivatedRoute', 'ActivatedRoute' ] })
+    at NullInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:1663:27)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at ChainedInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5454:36)
+    at lookupTokenUsingModuleInjector (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5807:39)
+    at getOrCreateInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5855:12)
+    at ɵɵdirectiveInject (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:11933:19)
+    at NodeInjectorFactory.factory (ng:///OwnersComponent/ɵfac.js:6:7)
+    at getNodeInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:6067:44)
+    at createRootComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:16916:35)
+[CarMarketplaceComponent](http://localhost:9876/context.html?spec=CarMarketplaceComponent) > [should call owner component to init the countryId field once the country select changes](http://localhost:9876/context.html?spec=CarMarketplaceComponent%20should%20call%20owner%20component%20to%20init%20the%20countryId%20field%20once%20the%20country%20select%20changes)
+NullInjectorError: R3InjectorError(DynamicTestModule)[ActivatedRoute -> ActivatedRoute]: 
+  NullInjectorError: No provider for ActivatedRoute!
+error properties: Object({ ngTempTokenPath: null, ngTokenPath: [ 'ActivatedRoute', 'ActivatedRoute' ] })
+    at NullInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:1663:27)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at R3Injector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:3109:33)
+    at ChainedInjector.get (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5454:36)
+    at lookupTokenUsingModuleInjector (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5807:39)
+    at getOrCreateInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5855:12)
+    at ɵɵdirectiveInject (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:11933:19)
+    at NodeInjectorFactory.factory (ng:///OwnersComponent/ɵfac.js:6:7)
+    at getNodeInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:6067:44)
+    at createRootComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:16916:35)
