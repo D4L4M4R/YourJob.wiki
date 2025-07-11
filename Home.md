@@ -1,10 +1,23 @@
-En el beforeach, en
-      spyOn(component, 'openDialog');
-Me dice esto:
-Argument of type '"openDialog"' is not assignable to parameter of type 'never'.ts(2345)
+Ahora este:
 
-y en el test 'should call deleteResource and refresh list on confirmation' 
-en la línea:
-expect(component.openDialog).toHaveBeenCalledWith('Resource abc123 deleted correctly');
-me dice esto:
-Property 'openDialog' is protected and only accessible within class 'ComponentBase' and its subclasses.ts(2445)
+import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { FormGroup } from '@angular/forms';
+
+@Component({
+  selector: 'pm-language-resource',
+  templateUrl: './language.component.html'
+})
+export class LanguageResourceComponent implements OnInit {
+  @Input() i:number = 0;
+  @Input() formGroup!: FormGroup;
+  @Output() onLanguageDeleted = new EventEmitter();
+  constructor() { }
+
+  ngOnInit(): void {
+  }
+  removeLanguage(index:number):void
+  {
+    this.onLanguageDeleted.next(index);
+  }
+
+}
