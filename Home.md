@@ -1,20 +1,35 @@
-import { Pipe, PipeTransform } from '@angular/core';
+import { EntityTypeNamePipe } from './entity-type-name.pipe';
 import { EnumServiceBusEntityType } from '../enums/enumEntityType';
 
-@Pipe({
-  name: 'entityTypeName'
-})
-export class EntityTypeNamePipe implements PipeTransform {
+describe('EntityTypeNamePipe', () => {
+  let pipe: EntityTypeNamePipe;
 
-  transform(val: any | undefined) {
-    try{
-      if(val && !isNaN(val)){
-        return EnumServiceBusEntityType[val];
-      }
-      return val;
-    }catch{
-      return val;
-    }
-  }
+  beforeEach(() => {
+    pipe = new EntityTypeNamePipe();
+  });
 
-}
+  it('should return the enum name for a valid numeric value', () => {
+    const input = 1;
+    const expected = EnumServiceBusEntityType[1];
+    expect(pipe.transform(input)).toBe(expected);
+  });
+
+  it('should return the value if input is undefined', () => {
+    expect(pipe.transform(undefined)).toBeUndefined();
+  });
+
+  it('should return the value if input is not a number', () => {
+    const input = 'NotANumber';
+    expect(pipe.transform(input)).toBe(input);
+  });
+
+  it('should return the input if value is a number but not in enum', () => {
+    const input = 9999;
+    expect(pipe.transform(input)).toBeUndefined();
+  });
+
+  it('should handle exceptions gracefully and return input', () => {
+    spyOnProperty(EnumServiceBusEntityType, '999').and.throwError('Access error');
+    expect(pipe.transform(999)).toBe(999);
+  });
+});
