@@ -1,80 +1,90 @@
-Ahora este:
+import { TestBed } from '@angular/core/testing';
+import { HttpClientTestingModule, HttpTestingController, TestRequest } from '@angular/common/http/testing';
+import { StockReportService } from './stock-report.service';
+import { environment } from 'src/environments/environment';
+import { StockReportCriteria } from './stockReport';
 
-import { HttpClient } from "@angular/common/http";
-import { catchError, map, switchMap, Subject, of } from "rxjs";
-import { Injectable } from "@angular/core";
-import { environment } from "src/environments/environment";
-import { OmegaServiceBase } from "src/app/core/omegaServiceBase.service";
-import { PaginatedStockReport, StockReport, StockReportCriteria } from "./stockReport";
+describe('StockReportService', () => {
+  let service: StockReportService;
+  let httpMock: HttpTestingController;
 
-@Injectable({
-  providedIn: 'root'
-})
-export class StockReportService extends OmegaServiceBase {
-  constructor(private http: HttpClient) {
-    super();
-  }
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule],
+      providers: [StockReportService]
+    });
 
-  private srCriteriaSubject = new Subject<StockReportCriteria>();
-  srCriteriaChangeAction$ = this.srCriteriaSubject.asObservable();
+    service = TestBed.inject(StockReportService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
 
-  criteriaChanged(stockReportCriteria: StockReportCriteria) {
-    this.srCriteriaSubject.next(stockReportCriteria);
-  }
+  afterEach(() => {
+    httpMock.verify();
+  });
 
-  stockReportSearch$ = this.srCriteriaChangeAction$
-    .pipe
-    (
-      switchMap(stockReportCriteria => {
-        if(stockReportCriteria.ownerId ===undefined || stockReportCriteria.ownerId ==='')
-        {
-          let data = new PaginatedStockReport();
-          data.paginatedInfo = {
-            totalCount: 0,
-            offset: 0,
-            pageSize: 10,
-            totalPages: 0,
-            nextPageLink:"",
-            direction:1,
-            fields:"",
-            previousPageLink:"",
-            search:"",
-            sort:""
-          }; 
-          data.results = [];
-          return of(data);
-        }
-        let path = environment.omegaConsoleAPIUrl + "ReportData/?countrysource=" + stockReportCriteria.ownerId + "&page=" + stockReportCriteria.page + "&pageSize=" + stockReportCriteria.pageSize;
-        return this.http.get<StockReport[]>(path, { observe: 'response' })
-          .pipe(
-            map((response) => (
-              {
-                paginatedInfo: response.headers.get('X-Pagination') !== null && response.headers.get('X-Pagination') !== '' ? JSON.parse(response.headers.get('X-Pagination')!) : { pageSize: 10, totalCount: 0, totalPages: 0 },
-                results: response.body?.map(stockReportModel => ({
-                  ...stockReportModel,
-                } as StockReport
-                ))
-              }) as PaginatedStockReport),
-            catchError(err => this.handleHttpErrorDeclarative(err)))
-      })
-    );
+  it('should emit criteriaChanged and return empty PaginatedStockReport if ownerId is empty', (done) => {
+    const criteria: StockReportCriteria = {
+      ownerId: '',
+      page: 1,
+      pageSize: 10
+    };
 
-  private reportRequestedSubject = new Subject<string>();
-  reportRequestedAction$ = this.reportRequestedSubject.asObservable();
-  reportRequested(ownerId: string): void {
-    this.reportRequestedSubject.next(ownerId);
-  }
+    service.stockReportSearch$.subscribe(data => {
+      expect(data.results.length).toBe(0);
+      expect(data.paginatedInfo.totalCount).toBe(0);
+      done();
+    });
 
-  report$ = this.reportRequestedAction$
-    .pipe
-    (      
-      switchMap(ownerId => {
+    service.criteriaChanged(criteria);
+  });
 
-        let url = environment.omegaConsoleAPIUrl + "Stock/"+ownerId+"/Report";
-        return this.http.get(url, { responseType: 'text' })
-          .pipe(
-            catchError(err => this.handleHttpErrorDeclarative(err))
-          )
-      })
-    );
-}
+  it('should fetch stock report data when valid ownerId is provided', (done) => {
+    const mockData = [{ id: '1', stock: 100 }];
+    const mockPagination = {
+      pageSize: 10,
+      totalCount: 1,
+      totalPages: 1
+    };
+
+    const criteria: StockReportCriteria = {
+      ownerId: 'ES',
+      page: 1,
+      pageSize: 10
+    };
+
+    service.stockReportSearch$.subscribe(data => {
+      expect(data.results.length).toBe(1);
+      expect(data.results[0].id).toBe('1');
+      expect(data.paginatedInfo.totalCount).toBe(1);
+      done();
+    });
+
+    service.criteriaChanged(criteria);
+
+    const req: TestRequest = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}ReportData/?countrysource=ES&page=1&pageSize=10`);
+    expect(req.request.method).toBe('GET');
+
+    req.flush(mockData, {
+      headers: {
+        'X-Pagination': JSON.stringify(mockPagination)
+      }
+    });
+  });
+
+  it('should fetch text report on reportRequested', (done) => {
+    const mockText = 'CSV or report content';
+
+    service.report$.subscribe(data => {
+      expect(data).toBe(mockText);
+      done();
+    });
+
+    service.reportRequested('FR');
+
+    const req: TestRequest = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}Stock/FR/Report`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.responseType).toBe('text');
+
+    req.flush(mockText);
+  });
+});
