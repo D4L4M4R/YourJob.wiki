@@ -1,42 +1,4 @@
-import { TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController, TestRequest } from '@angular/common/http/testing';
-import { StockReportService } from './stock-report.service';
-import { environment } from 'src/environments/environment';
-import { StockReportCriteria } from './stockReport';
-
-describe('StockReportService', () => {
-  let service: StockReportService;
-  let httpMock: HttpTestingController;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [HttpClientTestingModule],
-      providers: [StockReportService]
-    });
-
-    service = TestBed.inject(StockReportService);
-    httpMock = TestBed.inject(HttpTestingController);
-  });
-
-  afterEach(() => {
-    httpMock.verify();
-  });
-
-  it('should emit criteriaChanged and return empty PaginatedStockReport if ownerId is empty', (done) => {
-    const criteria: StockReportCriteria = {
-      ownerId: '',
-      page: 1,
-      pageSize: 10
-    };
-
-    service.stockReportSearch$.subscribe(data => {
-      expect(data.results.length).toBe(0);
-      expect(data.paginatedInfo.totalCount).toBe(0);
-      done();
-    });
-
-    service.criteriaChanged(criteria);
-  });
+Este test:
 
   it('should fetch stock report data when valid ownerId is provided', (done) => {
     const mockData = [{ id: '1', stock: 100 }];
@@ -54,8 +16,8 @@ describe('StockReportService', () => {
 
     service.stockReportSearch$.subscribe(data => {
       expect(data.results.length).toBe(1);
-      expect(data.results[0].id).toBe('1');
-      expect(data.paginatedInfo.totalCount).toBe(1);
+      expect(data.results[0].Id).toBe('1');
+      expect(data.paginatedInfo?.totalCount).toBe(1);
       done();
     });
 
@@ -71,20 +33,12 @@ describe('StockReportService', () => {
     });
   });
 
-  it('should fetch text report on reportRequested', (done) => {
-    const mockText = 'CSV or report content';
 
-    service.report$.subscribe(data => {
-      expect(data).toBe(mockText);
-      done();
-    });
+Me devuelve este error:
 
-    service.reportRequested('FR');
-
-    const req: TestRequest = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}Stock/FR/Report`);
-    expect(req.request.method).toBe('GET');
-    expect(req.request.responseType).toBe('text');
-
-    req.flush(mockText);
-  });
-});
+[StockReportService](http://localhost:9876/context.html?spec=StockReportService) > [should fetch stock report data when valid ownerId is provided](http://localhost:9876/context.html?spec=StockReportService%20should%20fetch%20stock%20report%20data%20when%20valid%20ownerId%20is%20provided)
+Expected undefined to be '1'.
+    at <Jasmine>
+    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/reports/stock/stockReport.service.spec.ts:57:34)
+    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
+    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
