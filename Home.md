@@ -6,9 +6,10 @@ it('should return error from deletePartner on failure', () => {
     }
   });
 
-  const req = httpTestingController.expectOne(`${baseUrl}/123`);
-  expect(req.request.method).toBe('DELETE');
-
-  // ⬅️ Esta línea es la que te faltaba:
-  req.flush('error', { status: 500, statusText: 'Server Error' });
+  // wait 4 retries
+  for (let i = 0; i < 4; i++) {
+    const req = httpTestingController.expectOne(`${baseUrl}/123`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush('error', { status: 500, statusText: 'Server Error' });
+  }
 });
