@@ -1,26 +1,111 @@
-[PartnersComponent](http://localhost:9876/context.html?spec=PartnersComponent) > [should call updatePartner if id !== "0" on submit](http://localhost:9876/context.html?spec=PartnersComponent%20should%20call%20updatePartner%20if%20id%20!%3D%3D%20%220%22%20on%20submit)
-Error: NG01002: Must supply a value for form control at index: 0
-error properties: Object({ code: 1002 })
-    at cb (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/forms/fesm2022/forms.mjs:1690:19)
-    at forEach (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/forms/fesm2022/forms.mjs:6964:13)
-    at Array.forEach (<anonymous>)
-    at FormArray._forEachChild (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/forms/fesm2022/forms.mjs:6963:23)
-    at assertAllValuesPresent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/forms/fesm2022/forms.mjs:1688:13)
-    at FormArray.setValue (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/forms/fesm2022/forms.mjs:6786:9)
-    at forEach (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/forms/fesm2022/forms.mjs:2744:33)
-    at Array.forEach (<anonymous>)
-    at FormGroup.setValue (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/forms/fesm2022/forms.mjs:2742:28)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/partners/partners/partners.component.spec.ts:103:28)
-[PartnersComponent](http://localhost:9876/context.html?spec=PartnersComponent) > [should call savePartner if id === "0" on submit](http://localhost:9876/context.html?spec=PartnersComponent%20should%20call%20savePartner%20if%20id%20%3D%3D%3D%20%220%22%20on%20submit)
-Error: NG01002: Must supply a value for form control at index: 0
-error properties: Object({ code: 1002 })
-    at cb (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/forms/fesm2022/forms.mjs:1690:19)
-    at forEach (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/forms/fesm2022/forms.mjs:6964:13)
-    at Array.forEach (<anonymous>)
-    at FormArray._forEachChild (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/forms/fesm2022/forms.mjs:6963:23)
-    at assertAllValuesPresent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/forms/fesm2022/forms.mjs:1688:13)
-    at FormArray.setValue (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/forms/fesm2022/forms.mjs:6786:9)
-    at forEach (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/forms/fesm2022/forms.mjs:2744:33)
-    at Array.forEach (<anonymous>)
-    at FormGroup.setValue (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/forms/fesm2022/forms.mjs:2742:28)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/partners/partners/partners.component.spec.ts:80:28)
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PartnersComponent } from './partners.component';
+import { PartnersService } from '../partners.service';
+import { ActivatedRoute, Router } from '@angular/router';
+import { of } from 'rxjs';
+import { ReactiveFormsModule, FormsModule } from '@angular/forms';
+import { MatDialogModule } from '@angular/material/dialog';
+import { RouterTestingModule } from '@angular/router/testing';
+import { Partner } from '../partner';
+
+describe('PartnersComponent', () => {
+  let component: PartnersComponent;
+  let fixture: ComponentFixture<PartnersComponent>;
+  let mockService: jasmine.SpyObj<PartnersService>;
+  let router: Router;
+
+  beforeEach(async () => {
+    mockService = jasmine.createSpyObj('PartnersService', ['getPartner', 'savePartner', 'updatePartner']);
+
+    await TestBed.configureTestingModule({
+      declarations: [PartnersComponent],
+      imports: [
+        ReactiveFormsModule,
+        FormsModule,
+        MatDialogModule,
+        RouterTestingModule
+      ],
+      providers: [
+        { provide: PartnersService, useValue: mockService },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of({ get: () => '0' }) // simulate route param 'code' === '0'
+          }
+        }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(PartnersComponent);
+    component = fixture.componentInstance;
+    router = TestBed.inject(Router);
+
+    // mock partner with id '0' for creation
+    mockService.getPartner.and.returnValue(of(new Partner('0', '', '', '', '', '', false, {}, '', false)));
+
+    fixture.detectChanges(); // triggers ngOnInit
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('should call savePartner if id === "0" on submit', () => {
+    const partnerResult = new Partner('1', 'CODE', 'Name', 'es', 'ES', '', false, {}, 'tenant', false);
+    mockService.savePartner.and.returnValue(of(partnerResult));
+    spyOn(component as any, 'onSaveComplete');
+
+    // Simular formulario válido
+    component.partnerSettings.clear();
+    component.partnerSettings.push(component.buildSetting('setting1', 'value1'));
+
+    component.partnersForm.setValue({
+      id: '0',
+      Code: 'CODE',
+      name: 'Name',
+      locale: 'es',
+      CountrySource: 'ES',
+      countryURL: '',
+      isSync: false,
+      settings: [{ name: 'setting1', value: 'value1' }],
+      tenant: 'tenant',
+      waitForValidation: false
+    });
+
+    component.partner = new Partner('0', '', '', '', '', '', false, {}, '', false);
+
+    component.onSubmit();
+
+    expect(mockService.savePartner).toHaveBeenCalled();
+    expect((component as any).onSaveComplete).toHaveBeenCalledWith(partnerResult);
+  });
+
+  it('should call updatePartner if id !== "0" on submit', () => {
+    const partnerResult = new Partner('1', 'CODE', 'Name', 'es', 'ES', '', false, {}, 'tenant', false);
+    mockService.updatePartner.and.returnValue(of(partnerResult));
+    spyOn(component as any, 'onSaveComplete');
+
+    component.partnerSettings.clear();
+    component.partnerSettings.push(component.buildSetting('setting1', 'value1'));
+
+    component.partnersForm.setValue({
+      id: '1',
+      Code: 'CODE',
+      name: 'Name',
+      locale: 'es',
+      CountrySource: 'ES',
+      countryURL: '',
+      isSync: false,
+      settings: [{ name: 'setting1', value: 'value1' }],
+      tenant: 'tenant',
+      waitForValidation: false
+    });
+
+    component.partner = new Partner('1', 'CODE', 'Name', 'es', 'ES', '', false, {}, 'tenant', false);
+
+    component.onSubmit();
+
+    expect(mockService.updatePartner).toHaveBeenCalled();
+    expect((component as any).onSaveComplete).toHaveBeenCalledWith(partnerResult);
+  });
+});
