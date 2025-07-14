@@ -1,40 +1,15 @@
-En:
+He revisado el detalle del reembolso 7164555672 y veo que en 9 de los 10 ASIN el importe que se me propone está por debajo del precio que yo pagué, lo cual supone una pérdida para mí.
 
-mockService.getPartner.and.returnValue(of({}));
+Ya envié en su momento las facturas de compra correspondientes al envío, por lo que me gustaría saber:
 
-Tengo este error:
+¿Es necesario que las vuelva a adjuntar en la solicitud de reevaluación?
 
-Argument of type 'Observable<{}>' is not assignable to parameter of type 'Observable<Partner | EntityTrackerError>'.
-  Type '{}' is not assignable to type 'Partner | EntityTrackerError'.ts(2345)
+¿Deben mostrarse los importes en dichas facturas para que sean tenidos en cuenta?
 
-Y en:
+¿O simplemente tengo que proponer un importe estimado por cada ASIN, aunque sea subjetivo?
 
-  it('should load partner and settings', () => {
-    const partnerMock = {
-      code: 'ABC123',
-      name: 'Partner Example',
-      settings: {
-        setting1: 'value1',
-        setting2: 'value2'
-      }
-    };
+Quiero asegurarme de que presento la solicitud correctamente, ya que el reembolso actual no me permite recuperar ni siquiera el coste de adquisición de los productos.
 
-    spyOn<any>(component, 'onSaveError');
-    spyOn(console, 'log');
+Gracias de antemano por su ayuda.
 
-    mockService.getPartner.and.returnValue(of(partnerMock));
-
-    component.getPartner('ABC123');
-
-    expect(mockService.getPartner).toHaveBeenCalledWith('ABC123');
-    expect(component.partner).toEqual(partnerMock);
-    expect(component.partnerSettings.length).toBe(2);
-    expect(component.partnerSettings).toContain({ name: 'setting1', value: 'value1' });
-    expect(component.partnerSettings).toContain({ name: 'setting2', value: 'value2' });
-  });
-
-en partnerMock tengo este error:
-
-Argument of type 'Observable<{ code: string; name: string; settings: { setting1: string; setting2: string; }; }>' is not assignable to parameter of type 'Observable<Partner | EntityTrackerError>'.
-  Type '{ code: string; name: string; settings: { setting1: string; setting2: string; }; }' is not assignable to type 'Partner | EntityTrackerError'.
-    Type '{ code: string; name: string; settings: { setting1: string; setting2: string; }; }' is missing the following properties from type 'Partner': id, Code, locale, CountrySource, and 4 more.ts(2345)
+Un saludo
