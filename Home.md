@@ -1,150 +1,179 @@
-Ahora este:
-
-import { Injectable } from '@angular/core';
-import { Observable, catchError, of, retry, throwError, map, Subject } from 'rxjs';
-import { Partner } from './partner';
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { EntityTrackerError } from '../core/entityTrackerError';
-import { Marketplace } from '../shared/owners/owner';
-import { environment } from './../../environments/environment';
-import { OmegaServiceBase } from '../core/omegaServiceBase.service';
-import { MatDialog } from '@angular/material/dialog';
-
-@Injectable({
-  providedIn: 'root'
-})
-
-
-export class PartnersService extends OmegaServiceBase {
-
-  url = environment.uriPartner+'partners';
-
-  constructor(private http:HttpClient) { super(); }
-
-  getPartners(): Observable<Partner[] | EntityTrackerError> {    
-    console.log(`getPartners ${this.url}`);
-      return this.http.get<Partner[]>(this.url)
-      .pipe(
-        catchError(err => this.handleHttpError(err))
-      );
-  }
-
-  getPartnersCombo(): Observable<Marketplace[] | EntityTrackerError> {     
-    return this.http.get<Partner[]>(this.url)  
-    .pipe(
-      map(response => response.map(
-        partner => new Marketplace("",partner.name, partner.Code)
-      )),      
-      catchError(err => this.handleHttpError(err))
-    );
-}
-
-  getPartner(code:string): Observable<Partner | EntityTrackerError> {    
-    if(code==='0')
-    {
-      return of(new Partner('0',undefined,undefined,undefined,undefined,undefined,false,{},undefined,false));
-    }
-    return this.http.get<Partner>(`${this.url}/${code}`)
-    .pipe(      
-      catchError(err => this.handleHttpError(err))
-    );
-}
-  savePartner(value: Partner):Observable<Partner | EntityTrackerError> {
-   
-    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
-    return this.http.post<Partner>(this.url,value,  { headers})
-    .pipe(
-      catchError(err => this.handleHttpError(err))
-    )
-  }
-  updatePartner(value: Partner): Observable<Partner | EntityTrackerError> {
-    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
-    const url = `${this.url}`;
-    return this.http.put<Partner>(url, value, { headers })
-    .pipe(
-      catchError(err => this.handleHttpError(err))
-    )
-  }
-  deletePartner(partnerCode: string): Observable<void | EntityTrackerError> {
-    return this.http.delete<void>(`${this.url}/${partnerCode}`)
-    .pipe(
-      retry(3), // retry a failed request up to 3 times
-      catchError(err => this.handleHttpError(err))
-    );
-  }
-}
-
-
-Ya tengo esto:
-
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
-import { MatDialogModule } from '@angular/material/dialog';
-import { FormsModule } from '@angular/forms';
+import { TestBed } from '@angular/core/testing';
 import { PartnersService } from './partners.service';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Partner } from './partner';
 import { EntityTrackerError } from '../core/entityTrackerError';
 import { environment } from 'src/environments/environment';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { Marketplace } from '../shared/owners/owner';
 
-describe('Partner Service', () => {
+describe('PartnersService', () => {
   let service: PartnersService;
-  let fixture: ComponentFixture<PartnersService>;
   let httpTestingController: HttpTestingController;
 
-  let PARTNERS = [
-    {
-        id: '',
-        Code: '',
-        name: '', 
-        locale: '', 
-        CountrySource: '',
-        countryURL: '',
-        isSync : false,
-        settings : [],
-        tenant: '', 
-        waitForValidation: false,
-      }
-  ];
+  const baseUrl = `${environment.uriPartner}partners`;
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-    imports: [MatDialogModule, FormsModule],
-    providers: [PartnersService, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
-})
-    .compileComponents();
-    //TestBed.get -> TestBed.inject
+  const mockPartner: Partner = {
+    id: '1',
+    Code: 'CODE1',
+    name: 'Partner 1',
+    locale: 'es-ES',
+    CountrySource: 'ES',
+    countryURL: 'url',
+    isSync: false,
+    settings: { key1: 'value1' },
+    tenant: 'tenant1',
+    waitForValidation: false
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        PartnersService,
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting()
+      ]
+    });
+
+    service = TestBed.inject(PartnersService);
     httpTestingController = TestBed.inject(HttpTestingController);
-    service=TestBed.inject(PartnersService);
   });
-  afterEach(async() => {
+
+  afterEach(() => {
     httpTestingController.verify();
   });
 
-  it('should return partners when getpartners service is used', () => {
-    service.getPartners()
-    .subscribe((data) => { 
-        console.log('step 3: Expect service call');
-        expect((<Partner[]>data).length).toBe(PARTNERS.length); 
+  it('should return partners from getPartners', () => {
+    service.getPartners().subscribe(data => {
+      expect(data).toEqual([mockPartner]);
     });
-    let req:TestRequest = httpTestingController.expectOne(`${environment.uriPartner}partners`);    
-    expect(req.request.method).toEqual('GET');
-    req.flush(PARTNERS);
+
+    const req = httpTestingController.expectOne(baseUrl);
+    expect(req.request.method).toBe('GET');
+    req.flush([mockPartner]);
   });
-  it('should return EntityTrackerError if api call fails', () => {
-    service.getPartners()
-    .subscribe(
-      {
-        next: () => { 
-          console.log('Is not called');
-          fail('here, why?');
-        },
-        error: (error) => {
-          expect((<EntityTrackerError>error).errorNumber=100);
-        }
-      });
-    let req:TestRequest = httpTestingController.expectOne(`${environment.uriPartner}partners`);    
-    expect(req.request.method).toEqual('GET');
-    req.flush("some error", { status: 500, statusText: "Error" });
+
+  it('should return error from getPartners on failure', () => {
+    service.getPartners().subscribe({
+      next: () => fail('Expected error'),
+      error: (error) => {
+        expect(error).toBeTruthy();
+      }
+    });
+
+    const req = httpTestingController.expectOne(baseUrl);
+    req.flush('error', { status: 500, statusText: 'Server Error' });
+  });
+
+  it('should return combo partners from getPartnersCombo', () => {
+    service.getPartnersCombo().subscribe(data => {
+      const marketplaces = data as Marketplace[];
+      expect(marketplaces.length).toBe(1);
+      expect(marketplaces[0].text).toBe(mockPartner.name);
+      expect(marketplaces[0].value).toBe(mockPartner.Code);
+    });
+
+    const req = httpTestingController.expectOne(baseUrl);
+    expect(req.request.method).toBe('GET');
+    req.flush([mockPartner]);
+  });
+
+  it('should return error from getPartnersCombo on failure', () => {
+    service.getPartnersCombo().subscribe({
+      next: () => fail('Expected error'),
+      error: (error) => expect(error).toBeTruthy()
+    });
+
+    const req = httpTestingController.expectOne(baseUrl);
+    req.flush('error', { status: 500, statusText: 'Server Error' });
+  });
+
+  it('should return empty partner from getPartner when code is "0"', () => {
+    service.getPartner('0').subscribe(data => {
+      const partner = data as Partner;
+      expect(partner.id).toBe('0');
+    });
+  });
+
+  it('should return partner from getPartner', () => {
+    service.getPartner('123').subscribe(data => {
+      expect(data).toEqual(mockPartner);
+    });
+
+    const req = httpTestingController.expectOne(`${baseUrl}/123`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mockPartner);
+  });
+
+  it('should return error from getPartner on failure', () => {
+    service.getPartner('123').subscribe({
+      next: () => fail('Expected error'),
+      error: (error) => expect(error).toBeTruthy()
+    });
+
+    const req = httpTestingController.expectOne(`${baseUrl}/123`);
+    req.flush('error', { status: 500, statusText: 'Server Error' });
+  });
+
+  it('should save partner with savePartner', () => {
+    service.savePartner(mockPartner).subscribe(data => {
+      expect(data).toEqual(mockPartner);
+    });
+
+    const req = httpTestingController.expectOne(baseUrl);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(mockPartner);
+    req.flush(mockPartner);
+  });
+
+  it('should return error from savePartner on failure', () => {
+    service.savePartner(mockPartner).subscribe({
+      next: () => fail('Expected error'),
+      error: (error) => expect(error).toBeTruthy()
+    });
+
+    const req = httpTestingController.expectOne(baseUrl);
+    req.flush('error', { status: 500, statusText: 'Server Error' });
+  });
+
+  it('should update partner with updatePartner', () => {
+    service.updatePartner(mockPartner).subscribe(data => {
+      expect(data).toEqual(mockPartner);
+    });
+
+    const req = httpTestingController.expectOne(baseUrl);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual(mockPartner);
+    req.flush(mockPartner);
+  });
+
+  it('should return error from updatePartner on failure', () => {
+    service.updatePartner(mockPartner).subscribe({
+      next: () => fail('Expected error'),
+      error: (error) => expect(error).toBeTruthy()
+    });
+
+    const req = httpTestingController.expectOne(baseUrl);
+    req.flush('error', { status: 500, statusText: 'Server Error' });
+  });
+
+  it('should delete partner with deletePartner', () => {
+    service.deletePartner('123').subscribe(data => {
+      expect(data).toBeUndefined();
+    });
+
+    const req = httpTestingController.expectOne(`${baseUrl}/123`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+  });
+
+  it('should return error from deletePartner on failure', () => {
+    service.deletePartner('123').subscribe({
+      next: () => fail('Expected error'),
+      error: (error) => expect(error).toBeTruthy()
+    });
+
+    const req = httpTestingController.expectOne(`${baseUrl}/123`);
+    req.flush('error', { status: 500, statusText: 'Server Error' });
   });
 });
