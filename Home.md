@@ -1,15 +1,74 @@
-He revisado el detalle del reembolso 7164555672 y veo que en 9 de los 10 ASIN el importe que se me propone está por debajo del precio que yo pagué, lo cual supone una pérdida para mí.
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { RouterTestingModule } from "@angular/router/testing";
+import { PartnersDetailComponent } from './partners-detail.component';
+import { MatDialogModule } from '@angular/material/dialog';
+import { FormsModule } from '@angular/forms';
+import { PartnersService } from '../partners.service';
+import { of, throwError } from 'rxjs';
+import { Partner } from '../partner';
 
-Ya envié en su momento las facturas de compra correspondientes al envío, por lo que me gustaría saber:
+describe('PartnersDetailComponent', () => {
+  let component: PartnersDetailComponent;
+  let fixture: ComponentFixture<PartnersDetailComponent>;
+  let mockService: jasmine.SpyObj<PartnersService>;
 
-¿Es necesario que las vuelva a adjuntar en la solicitud de reevaluación?
+  beforeEach(async () => {
+    // Crear el spy del servicio con método getPartner
+    mockService = jasmine.createSpyObj<PartnersService>('PartnersService', ['getPartner']);
 
-¿Deben mostrarse los importes en dichas facturas para que sean tenidos en cuenta?
+    await TestBed.configureTestingModule({
+      imports: [MatDialogModule, FormsModule, RouterTestingModule],
+      declarations: [PartnersDetailComponent],
+      providers: [
+        { provide: PartnersService, useValue: mockService }
+      ]
+    }).compileComponents();
 
-¿O simplemente tengo que proponer un importe estimado por cada ASIN, aunque sea subjetivo?
+    fixture = TestBed.createComponent(PartnersDetailComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
 
-Quiero asegurarme de que presento la solicitud correctamente, ya que el reembolso actual no me permite recuperar ni siquiera el coste de adquisición de los productos.
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
 
-Gracias de antemano por su ayuda.
+  it('should load partner and settings', () => {
+    const partnerMock = new Partner(
+      'ABC123',
+      'ABC123',
+      'es-ES',
+      'ES',
+      'Partner Example',
+      'notes',
+      false,
+      { setting1: 'value1', setting2: 'value2' },
+      undefined,
+      false
+    );
 
-Un saludo
+    spyOn<any>(component, 'onSaveError'); // evitar mostrar errores si fallara
+    spyOn(console, 'log'); // evitar logs en consola del test
+
+    mockService.getPartner.and.returnValue(of(partnerMock));
+
+    component.getPartner('ABC123');
+
+    expect(mockService.getPartner).toHaveBeenCalledWith('ABC123');
+    expect(component.partner).toEqual(partnerMock);
+    expect(component.partnerSettings.length).toBe(2);
+    expect(component.partnerSettings).toContain({ name: 'setting1', value: 'value1' });
+    expect(component.partnerSettings).toContain({ name: 'setting2', value: 'value2' });
+  });
+
+  it('should call onSaveError if getPartner fails', () => {
+    const errorMock = { friendlyMessage: 'Some error' } as any;
+    const onSaveErrorSpy = spyOn<any>(component, 'onSaveError');
+
+    mockService.getPartner.and.returnValue(throwError(() => errorMock));
+
+    component.getPartner('FAIL');
+
+    expect(onSaveErrorSpy).toHaveBeenCalledWith(errorMock);
+  });
+});
