@@ -1,24 +1,36 @@
-Ahora este:
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { SettingsComponent } from './settings.component';
+import { ReactiveFormsModule, FormGroup, FormControl } from '@angular/forms';
 
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
-import { FormGroup } from '@angular/forms';
-import { PartnersService } from '../../partners.service';
+describe('SettingsComponent', () => {
+  let component: SettingsComponent;
+  let fixture: ComponentFixture<SettingsComponent>;
 
-@Component({
-  selector: 'pm-settings',
-  templateUrl: './settings.component.html'
-})
-export class SettingsComponent implements OnInit {
-  @Input() i:number = 0;
-  @Input() formGroup!: FormGroup;
-  @Output() onSettingDeleted = new EventEmitter();
-  constructor() { }
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [SettingsComponent],
+      imports: [ReactiveFormsModule]
+    }).compileComponents();
 
-  ngOnInit(): void {
-  }
-  removeSetting(index:number):void
-  {
-    this.onSettingDeleted.next(index);
-  }
+    fixture = TestBed.createComponent(SettingsComponent);
+    component = fixture.componentInstance;
 
-}
+    // Inicializa inputs requeridos
+    component.i = 0;
+    component.formGroup = new FormGroup({
+      dummyField: new FormControl('')
+    });
+
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('should emit the correct index when removeSetting is called', () => {
+    spyOn(component.onSettingDeleted, 'next');
+    component.removeSetting(2);
+    expect(component.onSettingDeleted.next).toHaveBeenCalledWith(2);
+  });
+});
