@@ -1,75 +1,75 @@
-El servicio es así:
+Tengo esto:
 
-import { Injectable } from '@angular/core';
-import { Observable, catchError, of, retry, throwError, map, Subject } from 'rxjs';
-import { Partner } from './partner';
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { EntityTrackerError } from '../core/entityTrackerError';
-import { Marketplace } from '../shared/owners/owner';
-import { environment } from './../../environments/environment';
-import { OmegaServiceBase } from '../core/omegaServiceBase.service';
-import { MatDialog } from '@angular/material/dialog';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { RouterTestingModule } from "@angular/router/testing";
+import { PartnersDetailComponent } from './partners-detail.component';
+import { MatDialogModule } from '@angular/material/dialog';
+import { FormsModule } from '@angular/forms';
+import { PartnersService } from '../partners.service';
+import { of } from 'rxjs';
 
-@Injectable({
-  providedIn: 'root'
-})
+describe('PartnersDetailComponent', () => {
+  let component: PartnersDetailComponent;
+  let fixture: ComponentFixture<PartnersDetailComponent>;
+  let mockService: jasmine.SpyObj<PartnersService>;
+
+  beforeEach(async () => {
+    mockService = jasmine.createSpyObj(['getPartner']);
+    await TestBed.configureTestingModule({
+      imports: [MatDialogModule, FormsModule, RouterTestingModule],
+      declarations: [PartnersDetailComponent],
+      providers: [
+        { provide: PartnersService, useValue: mockService }
+      ]
+    })
+      .compileComponents();
+
+    fixture = TestBed.createComponent(PartnersDetailComponent);
+    component = fixture.componentInstance;
+    mockService.getPartner.and.returnValue(of({}));
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('should load partner and settings', () => {
+    const partnerMock = {
+      code: 'ABC123',
+      name: 'Partner Example',
+      settings: {
+        setting1: 'value1',
+        setting2: 'value2'
+      }
+    };
+
+    spyOn<any>(component, 'onSaveError');
+    spyOn(console, 'log');
+
+    mockService.getPartner.and.returnValue(of(partnerMock));
+
+    component.getPartner('ABC123');
+
+    expect(mockService.getPartner).toHaveBeenCalledWith('ABC123');
+    expect(component.partner).toEqual(partnerMock);
+    expect(component.partnerSettings.length).toBe(2);
+    expect(component.partnerSettings).toContain({ name: 'setting1', value: 'value1' });
+    expect(component.partnerSettings).toContain({ name: 'setting2', value: 'value2' });
+  });
 
 
-export class PartnersService extends OmegaServiceBase {
+  it('should call onSaveError if getPartner fails', () => {
+    const errorMock = { friendlyMessage: 'Some error' };
+    const onSaveErrorSpy = spyOn<any>(component, 'onSaveError');
 
-  url = environment.uriPartner+'partners';
+    mockService.getPartner.and.returnValue(of().pipe(() => { throw errorMock }));
 
-  constructor(private http:HttpClient) { super(); }
+    component.getPartner('FAIL');
 
-  getPartners(): Observable<Partner[] | EntityTrackerError> {    
-    console.log(`getPartners ${this.url}`);
-      return this.http.get<Partner[]>(this.url)
-      .pipe(
-        catchError(err => this.handleHttpError(err))
-      );
-  }
+    expect(onSaveErrorSpy).toHaveBeenCalledWith(errorMock);
+  });
 
-  getPartnersCombo(): Observable<Marketplace[] | EntityTrackerError> {     
-    return this.http.get<Partner[]>(this.url)  
-    .pipe(
-      map(response => response.map(
-        partner => new Marketplace("",partner.name, partner.Code)
-      )),      
-      catchError(err => this.handleHttpError(err))
-    );
-}
+});
 
-  getPartner(code:string): Observable<Partner | EntityTrackerError> {    
-    if(code==='0')
-    {
-      return of(new Partner('0',undefined,undefined,undefined,undefined,undefined,false,{},undefined,false));
-    }
-    return this.http.get<Partner>(`${this.url}/${code}`)
-    .pipe(      
-      catchError(err => this.handleHttpError(err))
-    );
-}
-  savePartner(value: Partner):Observable<Partner | EntityTrackerError> {
-   
-    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
-    return this.http.post<Partner>(this.url,value,  { headers})
-    .pipe(
-      catchError(err => this.handleHttpError(err))
-    )
-  }
-  updatePartner(value: Partner): Observable<Partner | EntityTrackerError> {
-    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
-    const url = `${this.url}`;
-    return this.http.put<Partner>(url, value, { headers })
-    .pipe(
-      catchError(err => this.handleHttpError(err))
-    )
-  }
-  deletePartner(partnerCode: string): Observable<void | EntityTrackerError> {
-    return this.http.delete<void>(`${this.url}/${partnerCode}`)
-    .pipe(
-      retry(3), // retry a failed request up to 3 times
-      catchError(err => this.handleHttpError(err))
-    );
-  }
-}
+Me lo arreglas?
