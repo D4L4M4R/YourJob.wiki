@@ -1,129 +1,90 @@
-Ahora este:
-
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription } from 'rxjs';
-import { CountryDelegation } from './countryDelegation';
-import { CountryDelegationService } from './countryDelegation.service';
-import { EntityTrackerError } from 'src/app/core/entityTrackerError';
-import { SimpleDialogComponent } from 'src/app/shared/simple-dialog/simple-dialog.component';
-import { MatDialog } from '@angular/material/dialog';
-
-
-@Component({
-  templateUrl: './countryDelegation-detail.component.html',
-})
-export class CountryDelegationDetailComponent implements OnInit, OnDestroy {
-  pageTitle = ' Detail';
-  errorMessage = '';
-  countryDelegation: CountryDelegation | undefined;
-  ownerCode : string = "ALL";
-  countryDelegationId:string | undefined;
-  sub: Subscription | undefined;
-  sub2: Subscription | undefined;
-
-  constructor(private route: ActivatedRoute,
-    private dialog: MatDialog,
-    private router: Router,
-    private countryDelegationService: CountryDelegationService) {
-  }
-  ngOnDestroy(): void {
-    if (this.sub !== undefined)
-      this.sub.unsubscribe();
-    if (this.sub2 !== undefined)
-      this.sub2.unsubscribe();
-  }
-
-  ngOnInit(): void {
-    this.countryDelegationId = String(this.route.snapshot.paramMap.get('id'));
-    this.sub = this.route.parent!.data.subscribe(data => {
-      this.ownerCode = data['ownerDataResolver'].owner?.countryCode;
-      if (this.countryDelegationId) {
-        this.getProduct(this.countryDelegationId);
-      }
-    });     
-  }
-
-  getProduct(id: string): void {
-    this.sub2 = this.countryDelegationService.getOneCountryDelegation(this.ownerCode, id).subscribe({
-      next: countryDelegation => this.countryDelegation = <CountryDelegation>countryDelegation,
-      error: err => { this.openDialog((<EntityTrackerError>err)?.friendlyMessage??'Some error')}
-    });
-  }
-  private openDialog(message: string): void {
-    this.dialog.open(SimpleDialogComponent, {
-        data: message
-    });
-  }
-  onBack(): void {
-    this.router.navigate(['/owners/',this.ownerCode,'countryDelegations']);
-  }
-  onNavigateToEmails(): void {
-    this.router.navigate(['/owners/',this.ownerCode,'countryDelegationsEmail',this.countryDelegationId],
-    {
-      queryParams: { cdName: this.countryDelegation?.marketplaceDelegationName }
-    });
-  }
-}
-
-Tengo esto:
-
-
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DatePipe } from '@angular/common';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute } from '@angular/router';
-import { MsalService, MSAL_INSTANCE, MSAL_GUARD_CONFIG, MSAL_INTERCEPTOR_CONFIG } from '@azure/msal-angular';
-import { of } from 'rxjs';
-import { MSALGuardConfigFactory, MSALInstanceFactory, MSALInterceptorConfigFactory } from 'src/app/app.module';
 import { CountryDelegationDetailComponent } from './countryDelegation-detail.component';
+import { CountryDelegationService } from './countryDelegation.service';
+import { ActivatedRoute, Router } from '@angular/router';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { of, throwError } from 'rxjs';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
 
 describe('CountryDelegationDetailComponent', () => {
   let component: CountryDelegationDetailComponent;
   let fixture: ComponentFixture<CountryDelegationDetailComponent>;
+  let mockService: jasmine.SpyObj<CountryDelegationService>;
+  let mockRouter: jasmine.SpyObj<Router>;
+  let mockDialog: jasmine.SpyObj<MatDialog>;
 
   beforeEach(async () => {
+    mockService = jasmine.createSpyObj('CountryDelegationService', ['getOneCountryDelegation']);
+    mockRouter = jasmine.createSpyObj('Router', ['navigate']);
+    mockDialog = jasmine.createSpyObj('MatDialog', ['open']);
+
     await TestBed.configureTestingModule({
-      declarations: [ CountryDelegationDetailComponent ],
-      providers: [ 
-        DatePipe,     
+      declarations: [CountryDelegationDetailComponent],
+      imports: [MatDialogModule],
+      providers: [
+        { provide: CountryDelegationService, useValue: mockService },
+        { provide: Router, useValue: mockRouter },
         {
           provide: ActivatedRoute,
           useValue: {
-            snapshot:{
-              paramMap: { get: () => 'id' }
-            },            
+            snapshot: {
+              paramMap: {
+                get: (key: string) => '123'
+              }
+            },
             parent: {
-                  data: of({ resolvedData: { campaignDetail: {}, error: null } })
+              data: of({ ownerDataResolver: { owner: { countryCode: 'ES' } } })
             }
           }
         },
-        MsalService,
-        {
-            provide: MSAL_INSTANCE,
-            useFactory: MSALInstanceFactory,
-        },
-        {
-            provide: MSAL_GUARD_CONFIG,
-            useFactory: MSALGuardConfigFactory,
-        },
-        {
-            provide: MSAL_INTERCEPTOR_CONFIG,
-            useFactory: MSALInterceptorConfigFactory,
-        },
-        provideHttpClient(withInterceptorsFromDi()),
-        provideHttpClientTesting(),       
+        { provide: MatDialog, useValue: mockDialog }
       ]
-    })
-    .compileComponents();
+    }).compileComponents();
 
     fixture = TestBed.createComponent(CountryDelegationDetailComponent);
     component = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
-  });  
+  });
+
+  it('should load country delegation on init', () => {
+    const mockData = { id: 123, marketplaceDelegationName: 'Amazon' };
+    mockService.getOneCountryDelegation.and.returnValue(of(mockData));
+
+    fixture.detectChanges(); // triggers ngOnInit
+
+    expect(component.ownerCode).toBe('ES');
+    expect(mockService.getOneCountryDelegation).toHaveBeenCalledWith('ES', '123');
+    expect(component.countryDelegation).toEqual(mockData);
+  });
+
+  it('should show error dialog on getOneCountryDelegation failure', () => {
+    const error = { friendlyMessage: 'Error loading data' } as EntityTrackerError;
+    mockService.getOneCountryDelegation.and.returnValue(throwError(() => error));
+
+    fixture.detectChanges(); // triggers ngOnInit
+
+    expect(mockDialog.open).toHaveBeenCalled();
+  });
+
+  it('should navigate back on onBack()', () => {
+    component.ownerCode = 'ES';
+    component.onBack();
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['/owners/', 'ES', 'countryDelegations']);
+  });
+
+  it('should navigate to emails on onNavigateToEmails()', () => {
+    component.ownerCode = 'ES';
+    component.countryDelegationId = '123';
+    component.countryDelegation = { marketplaceDelegationName: 'AMZ' } as any;
+
+    component.onNavigateToEmails();
+
+    expect(mockRouter.navigate).toHaveBeenCalledWith(
+      ['/owners/', 'ES', 'countryDelegationsEmail', '123'],
+      { queryParams: { cdName: 'AMZ' } }
+    );
+  });
 });
