@@ -1,49 +1,28 @@
-it('should not submit if form is invalid', () => {
-  component.templateForm = new FormGroup({}); // Vacío = inválido
+En el test:
 
-  component.allDataModel = {
-    countryDelegationEmailModel: {
-      id: 1,
-      ownerCountrySource: 'ES'
-    },
-    templateConfig: {}
-  } as any;
+  it('should not submit if form is invalid', () => {
+    component.templateForm = new FormGroup({});
 
-  // Mock defensivo para evitar error si se llama por error
-  const createSpy = spyOn(component['service'], 'createEmailTemplate').and.returnValue(of({}));
+    component.allDataModel = {
+      countryDelegationEmailModel: {
+        id: 1,
+        ownerCountrySource: 'ES'
+      },
+      templateConfig: {}
+    } as any;
 
-  // Ejecutar
-  component.onSubmit();
+    const createSpy = spyOn(component['service'], 'createEmailTemplate').and.returnValue(of({}));
 
-  // Asegurar que no se ha llamado
-  expect(createSpy).not.toHaveBeenCalled();
-});
+    component.onSubmit();
 
+    expect(createSpy).not.toHaveBeenCalled();
+  });
 
-it('should update allDataModel and navigate on create complete', () => {
-  const mockTemplate = { Id: 99 } as EmailTemplate;
+En 
 
-  component.allDataModel = {
-    countryDelegationEmailModel: {
-      id: 1,
-      ownerCountrySource: 'ES'
-    },
-    templateConfig: {} // puede estar definido o no
-  } as any;
+const createSpy = spyOn(component['service'], 'createEmailTemplate').and.returnValue(of({}));
 
-  const openDialogSpy = spyOn(component as any, 'openDialog');
-  const navigateSpy = spyOn(component['router'], 'navigate');
+Me dice esto:
 
-  component.onCreateComplete(mockTemplate);
-
-  expect(component.allDataModel.templateConfig).toBe(mockTemplate);
-  expect(openDialogSpy).toHaveBeenCalledWith('Email template saved correctly');
-  expect(navigateSpy).toHaveBeenCalledWith([
-    'owners',
-    'ES',
-    'countryDelegationEmailWizard',
-    1,
-    99,
-    'manage'
-  ]);
-});
+Argument of type 'Observable<{}>' is not assignable to parameter of type 'Observable<EmailTemplate | EntityTrackerError>'.
+  Type '{}' is not assignable to type 'EmailTemplate | EntityTrackerError'.ts(2345)
