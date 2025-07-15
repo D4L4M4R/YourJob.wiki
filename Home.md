@@ -1,112 +1,23 @@
-it('should initialize the reactive form with given template fields', () => {
-  const mockTemplate = {
-    templateId: 1,
-    subject: 'Subject',
-    toMail: 'to@example.com',
-    ccMail: '',
-    ccoMail: '',
-    blobStorage: '',
-    enable: true,
-    toName: 'Name',
-    ownerCountrySource: 'ES',
-    countryCountrySource: 'ES',
-    code: 'CODE',
-    emailTemplateVariables: [],
-  };
+[EditCountryDelegationEmailWizardComponent](http://localhost:9876/context.html?spec=EditCountryDelegationEmailWizardComponent) > [should assign country if only one is available](http://localhost:9876/context.html?spec=EditCountryDelegationEmailWizardComponent%20should%20assign%20country%20if%20only%20one%20is%20available)
+Error: <spyOn> : onCountryChanged() method does not exist
+Usage: spyOn(<object>, <methodName>)
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/owners/countryDelegationEmails/wizard/1-editCountryDelegationEmail-wizard/edit-countryDelegationEmail-wizard.component.spec.ts:174:5)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
+    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
+    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:216:38)
+    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:234:32)
+[EditCountryDelegationEmailWizardComponent](http://localhost:9876/context.html?spec=EditCountryDelegationEmailWizardComponent) > [should map template form to EmailTemplate](http://localhost:9876/context.html?spec=EditCountryDelegationEmailWizardComponent%20should%20map%20template%20form%20to%20EmailTemplate)
+Expected '1' to be 1.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/owners/countryDelegationEmails/wizard/1-editCountryDelegationEmail-wizard/edit-countryDelegationEmail-wizard.component.spec.ts:166:31)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
 
-  component['initReactive'](mockTemplate as any);
-  expect(component.templateForm.value.templateId).toBe(1);
-  expect(component.templateForm.value.toMail).toBe('to@example.com');
-});
 
-it('should navigate back on onClickBack()', () => {
-  const routerSpy = spyOn(component['router'], 'navigate');
-  component.allDataModel = {
-    searchCountryDelegationEmail: {
-      owner: 'ES',
-      id: 123
-    }
-  } as any;
+Para el primer test no se puede hacer algo así?
 
-  component.onClickBack();
-  expect(routerSpy).toHaveBeenCalledWith(['owners', 'ES', 'countryDelegationsEmail', 123]);
-});
-
-it('should assign countryId onAssignCountry()', () => {
-  component.onAssignCountry('DE');
-  expect(component.countryId).toBe('DE');
-});
-
-it('should assign countryId onNewCriteria()', () => {
-  component.onNewCriteria({ countryId: 'FR' });
-  expect(component.countryId).toBe('FR');
-});
-
-it('should call createEmailTemplate when template has no Id', () => {
-  const serviceSpy = jasmine.createSpyObj(['createEmailTemplate']);
-  serviceSpy.createEmailTemplate.and.returnValue(of({ Id: 99 }));
-  (component as any).service = serviceSpy;
-  spyOn(component as any, 'onCreateComplete');
-
-  component.templateForm = component['fb'].group({
-    templateId: [1],
-    subject: ['Hello'],
-    toMail: ['test@example.com'],
-    ccMail: [''],
-    ccoMail: [''],
-    blobStorage: [''],
-    enable: [true],
-    toName: ['Tester'],
-    code: ['CODE'],
-    emailTemplateVariables: component['fb'].array([])
-  });
-
-  component.allDataModel = {
-    countryDelegationEmailModel: { id: 99 },
-    templateConfig: { Id: 0 }
-  } as any;
-
-  component.onSubmit();
-
-  expect(serviceSpy.createEmailTemplate).toHaveBeenCalled();
-});
-
-it('should map template form to EmailTemplate', () => {
-  component.templateForm = component['fb'].group({
-    templateId: ['1'],
-    subject: ['Test Subject'],
-    toMail: ['to@mail.com'],
-    ccMail: ['cc@mail.com'],
-    ccoMail: ['cco@mail.com'],
-    blobStorage: ['blob'],
-    enable: [true],
-    toName: ['Name'],
-    code: ['CODE'],
-    emailTemplateVariables: component['fb'].array([])
-  });
-
-  component.templatesList = [{ id: '1', name: 'Template Name' }] as any;
-  component.ownerCode = 'ES';
-  component.countryId = 'DE';
-  component.allDataModel = {
-    templateConfig: { Id: 55, variableList: [], variables: '' },
-    countryDelegationEmailModel: { id: 10 }
-  } as any;
-
-  const result = component.mapTemplate(component.templateForm);
-
-  expect(result.templateId).toBe('1');
-  expect(result.templateName).toBe('Template Name');
-  expect(result.ownerCountrySource).toBe('ES');
-  expect(result.countryCountrySource).toBe('DE');
-});
-
-it('should assign country if only one is available', () => {
-  const ownersService = TestBed.inject(OwnersService);
-  spyOn(ownersService, 'onCountryChanged');
-  component.ownerCode = 'ES';
-  (ownersService as any).countries$ = of([{ code: 'ES' }]);
-
-  component.getCountries();
-  expect(component.countryId).toBe('ES');
-});
+let ownersServiceMock: jasmine.SpyObj<OwnersService>;
+ownersServiceMock = jasmine.createSpyObj(['onCountryChanged']);
