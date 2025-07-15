@@ -1,150 +1,40 @@
-De aquí:
+it('should set correct step values for step 2', () => {
+  component.SetStep(2);
+  expect(component.step1).toBe('finish');
+  expect(component.step2).toBe('active');
+  expect(component.step3).toBe('finish');
+});
 
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription } from 'rxjs';
-import { ConfirmDialogComponent } from 'src/app/shared/confirm-dialog/confirm-dialog.component';
-import { AllDataModel } from '../countryDelegationEmail';
-import { CountryDelegationEmailService } from '../countryDelegationEmail.service';
+it('should set correct step values for step 3', () => {
+  component.SetStep(3);
+  expect(component.step1).toBe('finish');
+  expect(component.step2).toBe('finish');
+  expect(component.step3).toBe('active');
+});
 
-@Component({
-  selector: 'pm-country-delegation-email-wizard',
-  templateUrl: './countryDelegationEmail-wizard.component.html',
-})
-export class CountryDelegationEmailWizardComponent implements OnInit, OnDestroy {
+it('should set steps to disabled for unknown step', () => {
+  component.SetStep(99);
+  expect(component.step1).toBe('disabled');
+  expect(component.step2).toBe('disabled');
+  expect(component.step3).toBe('disabled');
+});
 
-  step1: string = "disabled";
-  step2: string = "disabled";
-  step3: string = "disabled";
-  sub: Subscription | undefined;
-  stepsSub: Subscription | undefined;
-  allDataModel: AllDataModel | undefined;
+it('should navigate if user confirms dialog on start', () => {
+  const dialogRefSpyObj = jasmine.createSpyObj({ afterClosed: of(true), close: null });
+  const dialogSpy = spyOn(TestBed.inject(MatDialog), 'open').and.returnValue(dialogRefSpyObj);
 
-  constructor(private route: ActivatedRoute,
-    public dialog: MatDialog,
-    private router: Router,
-    private countryDelegationEmailWizardService: CountryDelegationEmailService) { }
+  const routerSpy = spyOn(TestBed.inject(Router), 'navigate');
 
-  ngOnInit(): void {
-    this.sub = this.route.data.subscribe(data => {
-      this.allDataModel = data['resolvedData'].allDataModel;
-    });
-
-    this.SetStep(1);
-
-    this.stepsSub = this.countryDelegationEmailWizardService.step$.subscribe(
-      {
-        next: (step) => {
-          this.SetStep(+step);
-        },
-        error: (error) => console.log(error)
-      });
-
-  }
-
-  onClickStart() {
-    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
-      width: '250px',
-      data: { title: 'Confirm', message: "If you continue, all form data will be reset" }
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (result === true) {
-        this.router.navigate(['/countryDelegationEmailWizard/',this.allDataModel!.templateConfig!.ownerCountrySource,this.allDataModel!.templateConfig!.countryDelegationEmailId,this.allDataModel!.templateConfig!.Id])
-      }
-    });
-  }
-
-  SetStep(page: number) {
-
-    switch (page) {
-      case 1:
-        this.step1 = "active";
-        this.step2 = "finish";
-        this.step3 = "finish";
-        break;
-      case 2:
-        this.step1 = "finish";
-        this.step2 = "active";
-        this.step3 = "finish";
-        break;
-      case 3:
-        this.step1 = "finish";
-        this.step2 = "finish";
-        this.step3 = "active";
-        break;
-      default:
-        this.step1 = "disabled";
-        this.step2 = "disabled";
-        this.step3 = "disabled";
-        break;
+  component.allDataModel = {
+    templateConfig: {
+      ownerCountrySource: 'ES',
+      countryDelegationEmailId: 1,
+      Id: 2
     }
-  }
+  } as any;
 
-  ngOnDestroy(): void {
-    if (this.sub)
-      this.sub.unsubscribe();
-    if (this.stepsSub)
-      this.stepsSub.unsubscribe();
-  }
-}
+  component.onClickStart();
 
-Necesito tests para onClickStart y SetStep en los casos 2,3 y default
-
-Tengo esto:
-
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DatePipe } from '@angular/common';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute } from '@angular/router';
-import { MsalService, MSAL_INSTANCE, MSAL_GUARD_CONFIG, MSAL_INTERCEPTOR_CONFIG } from '@azure/msal-angular';
-import { of } from 'rxjs';
-import { MSALGuardConfigFactory, MSALInstanceFactory, MSALInterceptorConfigFactory } from 'src/app/app.module';
-import { CountryDelegationEmailWizardComponent } from './countryDelegationEmail-wizard.component';
-
-describe('CountryDelegationEmailWizardComponent', () => {
-  let component: CountryDelegationEmailWizardComponent;
-  let fixture: ComponentFixture<CountryDelegationEmailWizardComponent>;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [ CountryDelegationEmailWizardComponent ],
-      providers: [ 
-        DatePipe,     
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            paramMap: of({ get: () => 'mockMarketplaceId' }),
-                  data: of({ resolvedData: { campaignDetail: {}, error: null } })
-          }
-        },
-        MsalService,
-        {
-            provide: MSAL_INSTANCE,
-            useFactory: MSALInstanceFactory,
-        },
-        {
-            provide: MSAL_GUARD_CONFIG,
-            useFactory: MSALGuardConfigFactory,
-        },
-        {
-            provide: MSAL_INTERCEPTOR_CONFIG,
-            useFactory: MSALInterceptorConfigFactory,
-        },
-        provideHttpClient(withInterceptorsFromDi()),
-        provideHttpClientTesting(),       
-      ]
-    })
-    .compileComponents();
-
-    fixture = TestBed.createComponent(CountryDelegationEmailWizardComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });  
+  expect(dialogSpy).toHaveBeenCalled();
+  expect(routerSpy).toHaveBeenCalledWith(['/countryDelegationEmailWizard/', 'ES', 1, 2]);
 });
