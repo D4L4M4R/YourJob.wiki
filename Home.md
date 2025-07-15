@@ -1,51 +1,23 @@
+it('should navigate to manage page if templateConfig.Id is defined on onClickBack()', () => {
+  component.onClickBack();
 
+  expect(routerSpy.navigate).toHaveBeenCalledWith([
+    'owners',
+    'ES',
+    'countryDelegationEmailWizard',
+    '123',
+    'TEMPLATE_ID',
+    'manage'
+  ]);
+});
 
-let routerSpy: jasmine.SpyObj<Router>;
+it('should navigate to countryDelegations page on onClickFinish()', () => {
+  component.onClickFinish();
 
-beforeEach(async () => {
-  routerSpy = jasmine.createSpyObj('Router', ['navigate']);
-
-  await TestBed.configureTestingModule({
-    declarations: [ ResultCountryDelegationEmailWizardComponent ],
-    schemas: [NO_ERRORS_SCHEMA],
-    imports: [MatDialogModule],
-    providers: [ 
-      DatePipe,     
-      {
-        provide: ActivatedRoute,
-        useValue: {
-          paramMap: of({ get: () => 'mockMarketplaceId' }),
-          parent: {
-            data: of({
-              resolvedData: {
-                allDataModel: {
-                  templateConfig: {
-                    Id: 'TEMPLATE_ID',
-                    ownerCountrySource: 'ES'
-                  },
-                  searchCountryDelegationEmail: {
-                    id: '123',
-                    owner: 'ES'
-                  }
-                }
-              }
-            })
-          }
-        }
-      },
-      { provide: Router, useValue: routerSpy },
-      { provide: MatDialogRef, useValue: {} },
-      { provide: MAT_DIALOG_DATA, useValue: {} },
-      MsalService,
-      { provide: MSAL_INSTANCE, useFactory: MSALInstanceFactory },
-      { provide: MSAL_GUARD_CONFIG, useFactory: MSALGuardConfigFactory },
-      { provide: MSAL_INTERCEPTOR_CONFIG, useFactory: MSALInterceptorConfigFactory },
-      provideHttpClient(withInterceptorsFromDi()),
-      provideHttpClientTesting()
-    ]
-  }).compileComponents();
-
-  fixture = TestBed.createComponent(ResultCountryDelegationEmailWizardComponent);
-  component = fixture.componentInstance;
-  fixture.detectChanges();
+  expect(routerSpy.navigate).toHaveBeenCalledWith([
+    'owners',
+    'ES',
+    'countryDelegations',
+    '123'
+  ]);
 });
