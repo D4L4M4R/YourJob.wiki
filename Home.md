@@ -1,33 +1,21 @@
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+it('should navigate to create template on onTemplateCreate', () => {
+  component.ownerCode = 'ES';
+  component.countryDelegationId = '123';
 
-beforeEach(async () => {
-  const mockRoute = {
-    parent: { data: of({}) },
-    snapshot: {
-      paramMap: {
-        get: (key: string) => {
-          if (key === 'id') return '123';
-          if (key === 'code') return 'ES';
-          return '';
-        }
-      }
-    },
-    queryParams: of({ cdName: 'Test' })
-  };
+  const routerSpy = spyOn(component['router'], 'navigate');
 
-  const mockService = jasmine.createSpyObj('CountryDelegationEmailService', ['getEmailTypes']);
-  mockService.getEmailTypes.and.returnValue(of([]));
+  component.onTemplateCreate();
 
-  await TestBed.configureTestingModule({
-    declarations: [CountryDelegationEmailComponent],
-    imports: [HttpClientTestingModule], // <== Esto soluciona el error
-    providers: [
-      { provide: ActivatedRoute, useValue: mockRoute },
-      { provide: CountryDelegationEmailService, useValue: mockService },
-      OwnersService // <== Se necesita porque lo usa el componente internamente
-    ]
-  }).compileComponents();
+  expect(routerSpy).toHaveBeenCalledWith(['owners', 'ES', 'countryDelegationEmailWizard', '123', 0]);
+});
 
-  fixture = TestBed.createComponent(CountryDelegationEmailComponent);
-  component = fixture.componentInstance;
+it('should navigate to edit template on onTemplateEdit', () => {
+  component.ownerCode = 'ES';
+  component.countryDelegationId = '123';
+
+  const routerSpy = spyOn(component['router'], 'navigate');
+
+  component.onTemplateEdit(99);
+
+  expect(routerSpy).toHaveBeenCalledWith(['owners', 'ES', 'countryDelegationEmailWizard', '123', 99]);
 });
