@@ -1,3 +1,5 @@
+En:
+
   it('should set initial values in ngOnInit', () => {
     component.route = {
       parent: { data: of({}) },
@@ -23,82 +25,15 @@
     expect(component.orderBy).toBe('Id');
   });
 
-  it('should navigate onTemplateEdit', () => {
-    const routerSpy = spyOn(component['router'], 'navigate');
-    component.ownerCode = 'ES';
-    component.countryDelegationId = '123';
+Me dice esto:
 
-    component.onTemplateEdit(5);
+Property 'route' is private and only accessible within class 'CountryDelegationEmailComponent'.ts(2341)
 
-    expect(routerSpy).toHaveBeenCalledWith(['owners', 'ES', 'countryDelegationEmailWizard', '123', 5]);
-  });
+y esto:
 
-  it('should delete template and reload onTemplateDelete', () => {
-    const service = component['service'];
-    const dialogSpy = spyOn(component as any, 'openDialog');
-    spyOn(window, 'confirm').and.returnValue(true);
+Property 'service' is private and only accessible within class 'CountryDelegationEmailComponent'.ts(2341)
 
-    component.ownerCode = 'ES';
-    component.countryDelegationId = '123';
-    component.model = {
-      emailTemplateConfig: {
-        results: [{ Id: 5 }]
-      }
-    } as any;
-
-    spyOn(component as any, 'loadInfo');
-    service.deleteTemplate = jasmine.createSpy().and.returnValue(of({}));
-
-    component.onTemplateDelete(5);
-
-    expect(service.deleteTemplate).toHaveBeenCalledWith('5');
-    expect(dialogSpy).toHaveBeenCalledWith('Template 5 deleted correctly');
-    expect(component['loadInfo']).toHaveBeenCalled();
-  });
-
-  it('should handle onSaveComplete correctly', () => {
-    const dialogSpy = spyOn(component as any, 'openDialog');
-    const data = { id: 1 } as CountryDelegationEmail;
-
-    component.onSaveComplete(data);
-
-    expect(component.model).toEqual(data);
-    expect(dialogSpy).toHaveBeenCalledWith('Country delegation email saved correctly');
-  });
-
-  it('should update countryId and call loadInfo in onNewCriteria', () => {
-    spyOn(component as any, 'loadInfo');
-    component.onNewCriteria({ countryId: 'FR' });
-
-    expect(component.countryId).toBe('FR');
-    expect(component['loadInfo']).toHaveBeenCalled();
-  });
-
-  it('should unsubscribe from all in ngOnDestroy', () => {
-    component.sub = { unsubscribe: jasmine.createSpy() } as any;
-    component.sub2 = { unsubscribe: jasmine.createSpy() } as any;
-    component.sub3 = { unsubscribe: jasmine.createSpy() } as any;
-    component.sub4 = { unsubscribe: jasmine.createSpy() } as any;
-    component.sub5 = { unsubscribe: jasmine.createSpy() } as any;
-    component.sub6 = { unsubscribe: jasmine.createSpy() } as any;
-    component.deleteSub = { unsubscribe: jasmine.createSpy() } as any;
-    component.subCountries = { unsubscribe: jasmine.createSpy() } as any;
-    component.templatesSub = { unsubscribe: jasmine.createSpy() } as any;
-    component.emailTypesSub = { unsubscribe: jasmine.createSpy() } as any;
-
-    component.ngOnDestroy();
-
-    expect(component.sub!.unsubscribe).toHaveBeenCalled();
-    expect(component.sub2!.unsubscribe).toHaveBeenCalled();
-    expect(component.sub3!.unsubscribe).toHaveBeenCalled();
-    expect(component.sub4!.unsubscribe).toHaveBeenCalled();
-    expect(component.sub5!.unsubscribe).toHaveBeenCalled();
-    expect(component.sub6!.unsubscribe).toHaveBeenCalled();
-    expect(component.deleteSub!.unsubscribe).toHaveBeenCalled();
-    expect(component.subCountries!.unsubscribe).toHaveBeenCalled();
-    expect(component.templatesSub!.unsubscribe).toHaveBeenCalled();
-    expect(component.emailTypesSub!.unsubscribe).toHaveBeenCalled();
-  });
+En:
 
   it('should call onOwnerChange and onCountryChanged in getCountries', () => {
     const ownersServiceMock = {
@@ -115,3 +50,18 @@
     expect(ownersServiceMock.onCountryChanged).toHaveBeenCalled();
     expect(ownersServiceMock.onOwnerChange).toHaveBeenCalledWith('ES');
   });
+
+EN la línea:
+component['ownersService'] = ownersServiceMock;
+
+Me dice:
+
+Type '{ countries$: Observable<{ code: string; name: string; }[]>; onOwnerChange: Spy<Func>; onCountryChanged: Spy<Func>; }' is missing the following properties from type 'OwnersService': http, authService, ownerComponentQueryParameterSubject, ownerComponentQueryParameterAction$, and 21 more.ts(2740)
+
+y en la línea:
+
+component.getCountries();
+
+me dice:
+
+Property 'getCountries' is private and only accessible within class 'CountryDelegationEmailComponent'.ts(2341)
