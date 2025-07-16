@@ -1,25 +1,19 @@
-it('should set initial values in ngOnInit', () => {
-  // @ts-ignore
-  component['route'] = {
-    parent: { data: of({}) },
-    snapshot: {
-      paramMap: {
-        get: (key: string) => {
-          if (key === 'id') return '123';
-          if (key === 'code') return 'ES';
-        }
-      }
-    },
-    queryParams: of({ cdName: 'Test' })
+it('should call onOwnerChange and onCountryChanged in getCountries', () => {
+  const mockOwnersService = {
+    countries$: of([{ code: 'ES', name: 'Spain' }]),
+    onOwnerChange: jasmine.createSpy('onOwnerChange'),
+    onCountryChanged: jasmine.createSpy('onCountryChanged')
   };
 
-  spyOn(component as any, 'loadInfo');
-  spyOn(component['service'], 'getEmailTypes').and.returnValue(of([]));
+  // Inyectar el mock a la propiedad privada
+  // @ts-ignore
+  component['ownersService'] = mockOwnersService;
+  component.ownerCode = 'ES';
 
-  component.ngOnInit();
+  // Llamar al método privado mediante cast
+  (component as any).getCountries();
 
-  expect(component.countryDelegationId).toBe('123');
-  expect(component.ownerCode).toBe('ES');
-  expect(component.countryDelegationName).toBe('Test');
-  expect(component.orderBy).toBe('Id');
+  expect(component.countryId).toBe('ES');
+  expect(mockOwnersService.onCountryChanged).toHaveBeenCalledWith('ES', [{ code: 'ES', name: 'Spain' }]);
+  expect(mockOwnersService.onOwnerChange).toHaveBeenCalledWith('ES');
 });
