@@ -1,40 +1,140 @@
-it('should set correct step values for step 2', () => {
-  component.SetStep(2);
-  expect(component.step1).toBe('finish');
-  expect(component.step2).toBe('active');
-  expect(component.step3).toBe('finish');
-});
+import { HttpClient, HttpHeaders } from "@angular/common/http";
+import { Injectable } from "@angular/core";
+import { catchError, Observable, Subject, switchMap } from "rxjs";
+import { EntityTrackerError } from "src/app/core/entityTrackerError";
+import { OmegaServiceBase } from "src/app/core/omegaServiceBase.service";
+import { environment } from "src/environments/environment";
+import { AllDataModel, CountryDelegationEmail, EmailTemplate, EmailType, SearchCountryDelegationEmail, Template, TemplateVariable } from "./countryDelegationEmail";
 
-it('should set correct step values for step 3', () => {
-  component.SetStep(3);
-  expect(component.step1).toBe('finish');
-  expect(component.step2).toBe('finish');
-  expect(component.step3).toBe('active');
-});
+@Injectable({
+  providedIn: 'root'
+})
 
-it('should set steps to disabled for unknown step', () => {
-  component.SetStep(99);
-  expect(component.step1).toBe('disabled');
-  expect(component.step2).toBe('disabled');
-  expect(component.step3).toBe('disabled');
-});
+export class CountryDelegationEmailService extends OmegaServiceBase {
 
-it('should navigate if user confirms dialog on start', () => {
-  const dialogRefSpyObj = jasmine.createSpyObj({ afterClosed: of(true), close: null });
-  const dialogSpy = spyOn(TestBed.inject(MatDialog), 'open').and.returnValue(dialogRefSpyObj);
+  constructor(private http: HttpClient) {
+    super();
+  }
 
-  const routerSpy = spyOn(TestBed.inject(Router), 'navigate');
+  private stepSubject = new Subject<string>();
+  stepAction$ = this.stepSubject.asObservable();
+  stepCriteriaChanged(step: string): void {
+    this.stepSubject.next(step);
+  }
 
-  component.allDataModel = {
-    templateConfig: {
-      ownerCountrySource: 'ES',
-      countryDelegationEmailId: 1,
-      Id: 2
+  step$ = this.stepAction$
+    .pipe
+    (
+      switchMap(step => {
+        return step
+      })
+    );
+
+
+  public CallToSearch(id:number, templateId: number|null=null, orderby: string='', emailType: string='', locale: string='', country: string='', page:number|undefined=undefined, pageSize: number|undefined=undefined): Observable<CountryDelegationEmail> {
+    if(!page){
+      page=0
     }
-  } as any;
+    if(!pageSize){
+      pageSize=10;
+    }
+    let UrlPath = environment.omegaConsoleAPIUrl + "CountryDelegations/" + id + "/CountryDelegationsEmail/" + id+"?templateId=" + templateId+"&orderBy="+orderby+"&emailType="+emailType+"&locale="+locale+"&country="+country+"&page="+(page+1)+"&pageSize="+pageSize;
 
-  component.onClickStart();
+    return this.http.get<CountryDelegationEmail>(UrlPath)
+      .pipe(
 
-  expect(dialogSpy).toHaveBeenCalled();
-  expect(routerSpy).toHaveBeenCalledWith(['/countryDelegationEmailWizard/', 'ES', 1, 2]);
-});
+        catchError(err => this.handleHttpErrorDeclarative(err)));
+  }
+
+  createEmailTemplate(emailTemplate: EmailTemplate):Observable<EmailTemplate | EntityTrackerError> {
+    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
+    let UrlPath = environment.omegaConsoleAPIUrl + "emailTemplate";
+    return this.http.post<EmailTemplate>(UrlPath, emailTemplate,  { headers})
+    .pipe(
+      catchError(err => this.handleHttpError(err))
+    )
+  }
+  updateEmailTemplate(emailTemplate: EmailTemplate):Observable<EmailTemplate | EntityTrackerError> {
+    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
+    let UrlPath = environment.omegaConsoleAPIUrl + "emailTemplate/" + emailTemplate.Id;
+    return this.http.put<EmailTemplate>(UrlPath, emailTemplate,  { headers})
+    .pipe(
+      catchError(err => this.handleHttpError(err))
+    )
+  }
+
+  deleteTemplate(templateId:string):Observable<void | EntityTrackerError> {
+    let UrlPath = environment.omegaConsoleAPIUrl + "emailTemplate/" + templateId;
+    return this.http.delete<void>(UrlPath)
+    .pipe(
+      catchError(err => this.handleHttpError(err))
+    )
+  }
+
+
+  createCountryDelegation(cdId:string, countryDelegationEmailModel: CountryDelegationEmail):Observable<CountryDelegationEmail | EntityTrackerError> {
+    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
+    let UrlPath = environment.omegaConsoleAPIUrl + "countryDelegations/" + cdId+'/CountryDelegationsEmail';
+    return this.http.post<CountryDelegationEmail>(UrlPath,countryDelegationEmailModel,  { headers})
+    .pipe(
+      catchError(err => this.handleHttpError(err))
+    )
+  }
+
+  updateCountryDelegation(countryDelegationEmailModel: CountryDelegationEmail):Observable<CountryDelegationEmail | EntityTrackerError> {
+    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
+    let UrlPath = environment.omegaConsoleAPIUrl + "countryDelegations/" + countryDelegationEmailModel.id+'/CountryDelegationsEmail/'+ countryDelegationEmailModel.id;
+    return this.http.put<CountryDelegationEmail>(UrlPath,countryDelegationEmailModel,  { headers})
+    .pipe(
+      catchError(err => this.handleHttpError(err))
+    )
+  }
+  
+
+  getTemplates(cdId: number): Observable<Template[] | EntityTrackerError>{
+    let url = environment.omegaConsoleAPIUrl +"Emails/"+cdId+"/Template";
+    return this.http.get<Template[]>(url)
+      .pipe(
+        catchError(err => this.handleHttpError(err))
+      );
+  }
+
+  getEmailTypes(): Observable<EmailType[] | EntityTrackerError>{
+    let url = environment.omegaConsoleAPIUrl +"EmailTypes";
+    return this.http.get<EmailType[]>(url)
+      .pipe(
+        catchError(err => this.handleHttpError(err))
+      );
+  }
+
+  getFieldVariables(): Observable<string[] | EntityTrackerError>{
+    let url = environment.omegaConsoleAPIUrl +"EmailTemplate/GetEmailTemplateVarables";
+    return this.http.get<string[]>(url)
+      .pipe(
+        catchError(err => this.handleHttpError(err))
+      );
+  }
+
+  getTemplateVariables(countryDelegationId:number, templateId: number): Observable<string[] | EntityTrackerError>{
+    let url = environment.omegaConsoleAPIUrl +"Emails/"+countryDelegationId+"/Template/"+templateId;
+    return this.http.get<string[]>(url)
+      .pipe(
+        catchError(err => this.handleHttpError(err))
+      );
+  }
+
+  resetAllDataModel(data: AllDataModel | undefined) {
+    if(data)
+    {
+      data.searchCountryDelegationEmail = new SearchCountryDelegationEmail('','','');
+      data.countryDelegationEmailModel = new CountryDelegationEmail();
+    }
+  }
+
+  emptyTemplate(): EmailTemplate{
+    return new EmailTemplate();
+  }
+  emptyTemplateVariable(): TemplateVariable{
+    return new TemplateVariable();
+  }
+}
