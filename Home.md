@@ -1,140 +1,150 @@
-import { HttpClient, HttpHeaders } from "@angular/common/http";
-import { Injectable } from "@angular/core";
-import { catchError, Observable, Subject, switchMap } from "rxjs";
-import { EntityTrackerError } from "src/app/core/entityTrackerError";
-import { OmegaServiceBase } from "src/app/core/omegaServiceBase.service";
-import { environment } from "src/environments/environment";
-import { AllDataModel, CountryDelegationEmail, EmailTemplate, EmailType, SearchCountryDelegationEmail, Template, TemplateVariable } from "./countryDelegationEmail";
+describe('CountryDelegationEmailService', () => {
+  let service: CountryDelegationEmailService;
+  let httpMock: HttpTestingController;
 
-@Injectable({
-  providedIn: 'root'
-})
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule],
+      providers: [CountryDelegationEmailService]
+    });
 
-export class CountryDelegationEmailService extends OmegaServiceBase {
+    service = TestBed.inject(CountryDelegationEmailService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
 
-  constructor(private http: HttpClient) {
-    super();
-  }
+  afterEach(() => {
+    httpMock.verify();
+  });
 
-  private stepSubject = new Subject<string>();
-  stepAction$ = this.stepSubject.asObservable();
-  stepCriteriaChanged(step: string): void {
-    this.stepSubject.next(step);
-  }
+  it('should call CallToSearch with params', () => {
+    const mockResponse = { id: 1 } as any;
+    service.CallToSearch(1).subscribe(res => {
+      expect(res).toEqual(mockResponse);
+    });
 
-  step$ = this.stepAction$
-    .pipe
-    (
-      switchMap(step => {
-        return step
-      })
+    const req = httpMock.expectOne(req =>
+      req.url.includes(`${environment.omegaConsoleAPIUrl}CountryDelegations/1/CountryDelegationsEmail/1`)
     );
 
+    expect(req.request.method).toBe('GET');
+    req.flush(mockResponse);
+  });
 
-  public CallToSearch(id:number, templateId: number|null=null, orderby: string='', emailType: string='', locale: string='', country: string='', page:number|undefined=undefined, pageSize: number|undefined=undefined): Observable<CountryDelegationEmail> {
-    if(!page){
-      page=0
-    }
-    if(!pageSize){
-      pageSize=10;
-    }
-    let UrlPath = environment.omegaConsoleAPIUrl + "CountryDelegations/" + id + "/CountryDelegationsEmail/" + id+"?templateId=" + templateId+"&orderBy="+orderby+"&emailType="+emailType+"&locale="+locale+"&country="+country+"&page="+(page+1)+"&pageSize="+pageSize;
+  it('should create email template', () => {
+    const body = { templateId: 1 } as any;
+    service.createEmailTemplate(body).subscribe(res => {
+      expect(res).toEqual(body);
+    });
 
-    return this.http.get<CountryDelegationEmail>(UrlPath)
-      .pipe(
+    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}emailTemplate`);
+    expect(req.request.method).toBe('POST');
+    req.flush(body);
+  });
 
-        catchError(err => this.handleHttpErrorDeclarative(err)));
-  }
+  it('should update email template', () => {
+    const body = { Id: 123, templateId: 1 } as any;
+    service.updateEmailTemplate(body).subscribe(res => {
+      expect(res).toEqual(body);
+    });
 
-  createEmailTemplate(emailTemplate: EmailTemplate):Observable<EmailTemplate | EntityTrackerError> {
-    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
-    let UrlPath = environment.omegaConsoleAPIUrl + "emailTemplate";
-    return this.http.post<EmailTemplate>(UrlPath, emailTemplate,  { headers})
-    .pipe(
-      catchError(err => this.handleHttpError(err))
-    )
-  }
-  updateEmailTemplate(emailTemplate: EmailTemplate):Observable<EmailTemplate | EntityTrackerError> {
-    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
-    let UrlPath = environment.omegaConsoleAPIUrl + "emailTemplate/" + emailTemplate.Id;
-    return this.http.put<EmailTemplate>(UrlPath, emailTemplate,  { headers})
-    .pipe(
-      catchError(err => this.handleHttpError(err))
-    )
-  }
+    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}emailTemplate/123`);
+    expect(req.request.method).toBe('PUT');
+    req.flush(body);
+  });
 
-  deleteTemplate(templateId:string):Observable<void | EntityTrackerError> {
-    let UrlPath = environment.omegaConsoleAPIUrl + "emailTemplate/" + templateId;
-    return this.http.delete<void>(UrlPath)
-    .pipe(
-      catchError(err => this.handleHttpError(err))
-    )
-  }
+  it('should delete a template', () => {
+    service.deleteTemplate('123').subscribe(res => {
+      expect(res).toBeUndefined();
+    });
+
+    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}emailTemplate/123`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+  });
+
+  it('should create country delegation', () => {
+    const body = { name: 'Test' } as any;
+    service.createCountryDelegation('CD1', body).subscribe(res => {
+      expect(res).toEqual(body);
+    });
+
+    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}countryDelegations/CD1/CountryDelegationsEmail`);
+    expect(req.request.method).toBe('POST');
+    req.flush(body);
+  });
+
+  it('should update country delegation', () => {
+    const body = { id: 2, name: 'Updated' } as any;
+    service.updateCountryDelegation(body).subscribe(res => {
+      expect(res).toEqual(body);
+    });
+
+    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}countryDelegations/2/CountryDelegationsEmail/2`);
+    expect(req.request.method).toBe('PUT');
+    req.flush(body);
+  });
+
+  it('should get templates', () => {
+    const mockTemplates = [{ id: 1, name: 'Template1' }];
+    service.getTemplates(10).subscribe(res => {
+      expect(res).toEqual(mockTemplates);
+    });
+
+    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}Emails/10/Template`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mockTemplates);
+  });
+
+  it('should get email types', () => {
+    const mockEmailTypes = [{ code: 'CONFIRM', description: 'Confirm' }];
+    service.getEmailTypes().subscribe(res => {
+      expect(res).toEqual(mockEmailTypes);
+    });
+
+    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}EmailTypes`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mockEmailTypes);
+  });
+
+  it('should get field variables', () => {
+    const mockVars = ['VAR1', 'VAR2'];
+    service.getFieldVariables().subscribe(res => {
+      expect(res).toEqual(mockVars);
+    });
+
+    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}EmailTemplate/GetEmailTemplateVarables`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mockVars);
+  });
+
+  it('should get template variables', () => {
+    const mockVars = ['X', 'Y'];
+    service.getTemplateVariables(5, 7).subscribe(res => {
+      expect(res).toEqual(mockVars);
+    });
+
+    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}Emails/5/Template/7`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mockVars);
+  });
+
+  it('should reset allDataModel fields', () => {
+    const model: any = {};
+    service.resetAllDataModel(model);
+    expect(model.searchCountryDelegationEmail).toBeTruthy();
+    expect(model.countryDelegationEmailModel).toBeTruthy();
+  });
+
+  it('should return new EmailTemplate', () => {
+    const result = service.emptyTemplate();
+    expect(result).toBeTruthy();
+  });
+
+  it('should return new TemplateVariable', () => {
+    const result = service.emptyTemplateVariable();
+    expect(result).toBeTruthy();
+  });
+});
 
 
-  createCountryDelegation(cdId:string, countryDelegationEmailModel: CountryDelegationEmail):Observable<CountryDelegationEmail | EntityTrackerError> {
-    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
-    let UrlPath = environment.omegaConsoleAPIUrl + "countryDelegations/" + cdId+'/CountryDelegationsEmail';
-    return this.http.post<CountryDelegationEmail>(UrlPath,countryDelegationEmailModel,  { headers})
-    .pipe(
-      catchError(err => this.handleHttpError(err))
-    )
-  }
-
-  updateCountryDelegation(countryDelegationEmailModel: CountryDelegationEmail):Observable<CountryDelegationEmail | EntityTrackerError> {
-    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
-    let UrlPath = environment.omegaConsoleAPIUrl + "countryDelegations/" + countryDelegationEmailModel.id+'/CountryDelegationsEmail/'+ countryDelegationEmailModel.id;
-    return this.http.put<CountryDelegationEmail>(UrlPath,countryDelegationEmailModel,  { headers})
-    .pipe(
-      catchError(err => this.handleHttpError(err))
-    )
-  }
-  
-
-  getTemplates(cdId: number): Observable<Template[] | EntityTrackerError>{
-    let url = environment.omegaConsoleAPIUrl +"Emails/"+cdId+"/Template";
-    return this.http.get<Template[]>(url)
-      .pipe(
-        catchError(err => this.handleHttpError(err))
-      );
-  }
-
-  getEmailTypes(): Observable<EmailType[] | EntityTrackerError>{
-    let url = environment.omegaConsoleAPIUrl +"EmailTypes";
-    return this.http.get<EmailType[]>(url)
-      .pipe(
-        catchError(err => this.handleHttpError(err))
-      );
-  }
-
-  getFieldVariables(): Observable<string[] | EntityTrackerError>{
-    let url = environment.omegaConsoleAPIUrl +"EmailTemplate/GetEmailTemplateVarables";
-    return this.http.get<string[]>(url)
-      .pipe(
-        catchError(err => this.handleHttpError(err))
-      );
-  }
-
-  getTemplateVariables(countryDelegationId:number, templateId: number): Observable<string[] | EntityTrackerError>{
-    let url = environment.omegaConsoleAPIUrl +"Emails/"+countryDelegationId+"/Template/"+templateId;
-    return this.http.get<string[]>(url)
-      .pipe(
-        catchError(err => this.handleHttpError(err))
-      );
-  }
-
-  resetAllDataModel(data: AllDataModel | undefined) {
-    if(data)
-    {
-      data.searchCountryDelegationEmail = new SearchCountryDelegationEmail('','','');
-      data.countryDelegationEmailModel = new CountryDelegationEmail();
-    }
-  }
-
-  emptyTemplate(): EmailTemplate{
-    return new EmailTemplate();
-  }
-  emptyTemplateVariable(): TemplateVariable{
-    return new TemplateVariable();
-  }
-}
+});
