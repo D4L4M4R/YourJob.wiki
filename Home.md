@@ -1,36 +1,67 @@
-[CountriesDetailComponent logic](http://localhost:9876/context.html?spec=CountriesDetailComponent%20logic) > [should unsubscribe in ngOnDestroy](http://localhost:9876/context.html?spec=CountriesDetailComponent%20logic%20should%20unsubscribe%20in%20ngOnDestroy)
-TypeError: Cannot read properties of undefined (reading 'subscribe')
-    at CountriesDetailComponent.getProduct (http://localhost:9876/_karma_webpack_/webpack:/src/app/owners/countries/countries-detail.component.ts:31:69)
-    at CountriesDetailComponent.call [as ngOnInit] (http://localhost:9876/_karma_webpack_/webpack:/src/app/owners/countries/countries-detail.component.ts:26:12)
-    at callHookInternal (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5154:14)
-    at callHook (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5181:13)
-    at callHooks (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5135:17)
-    at executeInitAndCheckHooks (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5085:9)
-    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13792:21)
-    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
-    at detectChangesInViewWhileDirty (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13688:9)
-    at detectChangesInternal (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13667:9)
-[CountriesDetailComponent logic](http://localhost:9876/context.html?spec=CountriesDetailComponent%20logic) > [should call getOneCountry and assign country on getProduct](http://localhost:9876/context.html?spec=CountriesDetailComponent%20logic%20should%20call%20getOneCountry%20and%20assign%20country%20on%20getProduct)
-TypeError: Cannot read properties of undefined (reading 'subscribe')
-    at CountriesDetailComponent.getProduct (http://localhost:9876/_karma_webpack_/webpack:/src/app/owners/countries/countries-detail.component.ts:31:69)
-    at CountriesDetailComponent.call [as ngOnInit] (http://localhost:9876/_karma_webpack_/webpack:/src/app/owners/countries/countries-detail.component.ts:26:12)
-    at callHookInternal (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5154:14)
-    at callHook (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5181:13)
-    at callHooks (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5135:17)
-    at executeInitAndCheckHooks (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5085:9)
-    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13792:21)
-    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
-    at detectChangesInViewWhileDirty (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13688:9)
-    at detectChangesInternal (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13667:9)
-[CountriesDetailComponent logic](http://localhost:9876/context.html?spec=CountriesDetailComponent%20logic) > [should navigate back on onBack](http://localhost:9876/context.html?spec=CountriesDetailComponent%20logic%20should%20navigate%20back%20on%20onBack)
-TypeError: Cannot read properties of undefined (reading 'subscribe')
-    at CountriesDetailComponent.getProduct (http://localhost:9876/_karma_webpack_/webpack:/src/app/owners/countries/countries-detail.component.ts:31:69)
-    at CountriesDetailComponent.call [as ngOnInit] (http://localhost:9876/_karma_webpack_/webpack:/src/app/owners/countries/countries-detail.component.ts:26:12)
-    at callHookInternal (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5154:14)
-    at callHook (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5181:13)
-    at callHooks (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5135:17)
-    at executeInitAndCheckHooks (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:5085:9)
-    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13792:21)
-    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
-    at detectChangesInViewWhileDirty (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13688:9)
-    at detectChangesInternal (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13667:9)
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { CountriesDetailComponent } from './countries-detail.component';
+import { ActivatedRoute, Router } from '@angular/router';
+import { CountriesService } from './countries.service';
+import { of } from 'rxjs';
+import { Country } from './country';
+
+describe('CountriesDetailComponent logic', () => {
+  let component: CountriesDetailComponent;
+  let fixture: ComponentFixture<CountriesDetailComponent>;
+  let serviceSpy: jasmine.SpyObj<CountriesService>;
+  let routerSpy: jasmine.SpyObj<Router>;
+
+  beforeEach(() => {
+    // Mock service with spy on getOneCountry
+    serviceSpy = jasmine.createSpyObj('CountriesService', ['getOneCountry']);
+    serviceSpy.getOneCountry.and.returnValue(of({ CountryCode: 'FR', Name: 'France' } as Country));
+
+    // Mock router
+    routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+
+    TestBed.configureTestingModule({
+      declarations: [CountriesDetailComponent],
+      providers: [
+        { provide: CountriesService, useValue: serviceSpy },
+        { provide: Router, useValue: routerSpy },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: {
+                get: (key: string) => {
+                  if (key === 'countryCode') return 'FR';
+                  if (key === 'code') return 'ES';
+                  return null;
+                }
+              }
+            }
+          }
+        }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CountriesDetailComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should call getOneCountry and assign country on getProduct', () => {
+    expect(serviceSpy.getOneCountry).toHaveBeenCalledWith('ES', 'FR');
+    expect(component.country).toEqual(jasmine.objectContaining({ CountryCode: 'FR', Name: 'France' }));
+  });
+
+  it('should navigate back on onBack', () => {
+    component.ownerCode = 'ES';
+    component.onBack();
+    expect(routerSpy.navigate).toHaveBeenCalledWith(['/owners/ES']);
+  });
+
+  it('should unsubscribe in ngOnDestroy', () => {
+    const unsubSpy = jasmine.createSpy();
+    component.sub = { unsubscribe: unsubSpy } as any;
+
+    component.ngOnDestroy();
+    expect(unsubSpy).toHaveBeenCalled();
+  });
+});
