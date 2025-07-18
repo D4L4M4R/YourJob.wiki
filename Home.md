@@ -1,229 +1,126 @@
-
-Ahora este:
-
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { Subscription } from 'rxjs';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { CountryComponent } from './country.component';
+import { CountriesService } from './countries.service';
 import { ActivatedRoute, Router } from '@angular/router';
-import { EntityTrackerError } from '../../core/entityTrackerError';
+import { of, throwError } from 'rxjs';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { Country } from './country';
-import { CountriesService } from './countries.service';
-import { ComponentBase } from 'src/app/core/componentBase';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
 
-@Component({
-  selector: 'pm-country',
-  templateUrl: './country.component.html'
-})
-export class CountryComponent extends ComponentBase implements OnInit, OnDestroy {
-  pageTitle : string = 'Country Management';
-  country = new Country();
-  private sub: Subscription | undefined;
-  private sub2: Subscription | undefined;
-  private sub3: Subscription | undefined;
-  private sub4: Subscription | undefined;
-  private sub5: Subscription | undefined;
-  errorMessage: any;
-  ownerCode : string = "";
-
-  constructor(private route: ActivatedRoute,
-    dialog: MatDialog,
-    private router: Router,
-    private fb: FormBuilder, 
-    private service: CountriesService) {
-      super(dialog);
-  }
-  countryForm!: FormGroup;
-
-  type = 'Other';
-  ngOnDestroy(): void {
-    if(this.sub)
-      this.sub.unsubscribe();
-    if(this.sub2)
-      this.sub2.unsubscribe();
-    if(this.sub3)
-      this.sub3.unsubscribe();
-    if(this.sub4)
-      this.sub4.unsubscribe();
-    if(this.sub5)
-      this.sub5.unsubscribe();
-  }
-  ngOnInit(): void {
-    this.initReactiveForm();  
-    this.sub = this.route.parent!.paramMap.subscribe(data => {
-      this.ownerCode = data.get('code')!;
-      this.sub2 = this.route.paramMap.subscribe(
-        params => {
-          const countryCode = params.get('countryCode');
-          if(countryCode && countryCode!=="0")
-          {
-              //Guard in place never null
-              this.getCountry(this.ownerCode!, countryCode!);
-          }
-        }
-      );
-    });
-  }
-  initReactiveForm() {
-    this.countryForm = this.fb.group(
-      {
-        active: false,
-        countryCode: ['', [Validators.required,Validators.maxLength(5)]],
-        name: ['', [Validators.required,Validators.maxLength(15)]],
-        locale: ['', [Validators.required,Validators.maxLength(5)]],
-        useIDFFunnel: false
-      }
-    )
-  }
-  getCountry(ownerCode:string, countryCode:string) {
-    this.sub3 = this.service.getOneCountry(ownerCode, countryCode)
-    .subscribe(
-      {
-        next : (country) => this.displayCountry(<Country>country),
-        error : (error : EntityTrackerError) => this.onSaveError(error)
-      }
-    );
-  }
-  displayCountry(country: Country): void {
-    if (this.countryForm) {
-      this.countryForm.reset();
-    }
-    this.country = country;
-
-    if (this.country.CountryCode == undefined) {
-      this.pageTitle = 'Add Country';
-    } else {
-      this.pageTitle = `Edit Country: ${this.country.Name}`;
-    }
-
-    // Update the data on the form -> reset to manage the disabled
-    this.countryForm.reset({
-       countryCode: this.country.CountryCode === undefined ? { value: this.country.CountryCode, disabled: false } : { value: this.country.CountryCode, disabled: true },
-       name:this.country.Name,
-       locale:this.country.Locale,
-       active:this.country.Active,
-       useIDFFunnel:this.country.UseIDFFunnel    
-    });
-  }
-
-  mapCountry(countryForm: any): Country {
-
-    let newCountry = new Country(
-        this.ownerCode,
-        this.countryForm.value['countryCode'],
-        this.countryForm.value['name'],
-        this.countryForm.value['locale'],
-        this.countryForm.value['active']??false,
-        this.countryForm.value['useIDFFunnel']??false      
-        );
-    return <Country>newCountry;
-  }
-
-  onSubmit() {
-    if(this.countryForm.valid)
-    {
-      let newCountry = this.mapCountry(this.countryForm);
-      const p = { ...this.country, ...newCountry };
-      if(this.country == undefined || this.country.CountryCode == '')
-      {
-        this.sub4 = this.service.saveCountry(p).subscribe(
-          {
-            next : (data) => this.onSaveComplete(<Country>data),
-            error : (error : EntityTrackerError) => this.onSaveError(error)
-          }
-        );
-      }
-      else
-      {
-        //Original Code
-        p.CountryCode = this.country!.CountryCode;
-        this.sub5 = this.service.updateCountry(p).subscribe(
-          {
-            next : (data) => this.onSaveComplete(<Country>data),
-            error : (error : EntityTrackerError) => this.onSaveError(error)
-          }
-        );
-      }
-    }
-    else
-    {
-      this.openDialog('Review the required parameters');
-    }
-    
-  } 
-
-  onSaveComplete(data:Country) {
-    this.countryForm.reset();
-    this.navigateToCountries();
-    this.openDialog(`New country saved correctly`);
-  }
-
-  onBack(): void {
-    this.navigateToCountries();
-  }
-  private navigateToCountries()
-  {
-    this.router.navigate(['/owners/'+this.ownerCode,'countries']);
-  }
-}
-
-Necesito tests para getCountry, ngOnDestroy, displayCountry, mapCountry, onSubmit y onSaveComplete
-
-Tengo esto preparado:
-
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DatePipe } from '@angular/common';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute } from '@angular/router';
-import { MsalService, MSAL_INSTANCE, MSAL_GUARD_CONFIG, MSAL_INTERCEPTOR_CONFIG } from '@azure/msal-angular';
-import { of } from 'rxjs';
-import { MSALGuardConfigFactory, MSALInstanceFactory, MSALInterceptorConfigFactory } from 'src/app/app.module';
-import { CountryComponent } from './country.component';
-
-describe('CountryComponent', () => {
+describe('CountryComponent logic', () => {
   let component: CountryComponent;
   let fixture: ComponentFixture<CountryComponent>;
+  let mockService: jasmine.SpyObj<CountriesService>;
+  let mockRouter: jasmine.SpyObj<Router>;
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [ CountryComponent ],
-      providers: [ 
-        DatePipe,     
+  beforeEach(() => {
+    mockService = jasmine.createSpyObj('CountriesService', ['getOneCountry', 'saveCountry', 'updateCountry']);
+    mockRouter = jasmine.createSpyObj('Router', ['navigate']);
+
+    TestBed.configureTestingModule({
+      imports: [ReactiveFormsModule],
+      declarations: [CountryComponent],
+      providers: [
+        FormBuilder,
+        { provide: CountriesService, useValue: mockService },
+        { provide: Router, useValue: mockRouter },
         {
           provide: ActivatedRoute,
           useValue: {
-            paramMap: of({  }),
             parent: {
-              paramMap: of({ code: 'ES' })
-            }
+              paramMap: of({ get: (key: string) => (key === 'code' ? 'ES' : null) })
+            },
+            paramMap: of({ get: (key: string) => (key === 'countryCode' ? 'FR' : null) })
           }
         },
-        MsalService,
-        {
-            provide: MSAL_INSTANCE,
-            useFactory: MSALInstanceFactory,
-        },
-        {
-            provide: MSAL_GUARD_CONFIG,
-            useFactory: MSALGuardConfigFactory,
-        },
-        {
-            provide: MSAL_INTERCEPTOR_CONFIG,
-            useFactory: MSALInterceptorConfigFactory,
-        },
-        provideHttpClient(withInterceptorsFromDi()),
-        provideHttpClientTesting(),       
+        { provide: MatDialog, useValue: {} }
       ]
-    })
-    .compileComponents();
+    });
 
     fixture = TestBed.createComponent(CountryComponent);
     component = fixture.componentInstance;
+    component.countryForm = component['fb'].group({
+      countryCode: ['FR'],
+      name: ['France'],
+      locale: ['fr'],
+      active: [true],
+      useIDFFunnel: [false]
+    });
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });  
+  it('should call getCountry and display it', () => {
+    const mockCountry = new Country('ES', 'FR', 'France', 'fr', true, false);
+    mockService.getOneCountry.and.returnValue(of(mockCountry));
+    component.getCountry('ES', 'FR');
+    expect(mockService.getOneCountry).toHaveBeenCalledWith('ES', 'FR');
+  });
+
+  it('should unsubscribe from all on ngOnDestroy', () => {
+    component['sub'] = { unsubscribe: jasmine.createSpy() } as any;
+    component['sub2'] = { unsubscribe: jasmine.createSpy() } as any;
+    component['sub3'] = { unsubscribe: jasmine.createSpy() } as any;
+    component['sub4'] = { unsubscribe: jasmine.createSpy() } as any;
+    component['sub5'] = { unsubscribe: jasmine.createSpy() } as any;
+
+    component.ngOnDestroy();
+
+    expect(component['sub']!.unsubscribe).toHaveBeenCalled();
+    expect(component['sub2']!.unsubscribe).toHaveBeenCalled();
+    expect(component['sub3']!.unsubscribe).toHaveBeenCalled();
+    expect(component['sub4']!.unsubscribe).toHaveBeenCalled();
+    expect(component['sub5']!.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('should display country and set form', () => {
+    const mockCountry = new Country('ES', 'FR', 'France', 'fr', true, false);
+    component.displayCountry(mockCountry);
+    expect(component.pageTitle).toBe('Edit Country: France');
+    expect(component.countryForm.get('name')?.value).toBe('France');
+  });
+
+  it('should map country form to model', () => {
+    const result = component.mapCountry(component.countryForm);
+    expect(result.Name).toBe('France');
+    expect(result.Locale).toBe('fr');
+    expect(result.OwnerCode).toBe('ES');
+  });
+
+  it('should call saveCountry on onSubmit if new country', () => {
+    component.country = new Country();
+    spyOn(component as any, 'onSaveComplete');
+    mockService.saveCountry.and.returnValue(of(new Country('ES', 'FR', 'France', 'fr', true, false)));
+
+    component.onSubmit();
+
+    expect(mockService.saveCountry).toHaveBeenCalled();
+    expect((component as any).onSaveComplete).toHaveBeenCalled();
+  });
+
+  it('should call updateCountry on onSubmit if existing country', () => {
+    component.country = new Country('ES', 'FR', 'France', 'fr', true, false);
+    spyOn(component as any, 'onSaveComplete');
+    mockService.updateCountry.and.returnValue(of(new Country('ES', 'FR', 'France', 'fr', true, false)));
+
+    component.onSubmit();
+
+    expect(mockService.updateCountry).toHaveBeenCalled();
+    expect((component as any).onSaveComplete).toHaveBeenCalled();
+  });
+
+  it('should show dialog if form is invalid on onSubmit', () => {
+    spyOn(component as any, 'openDialog');
+    component.countryForm.get('name')?.setValue('');
+    component.onSubmit();
+    expect((component as any).openDialog).toHaveBeenCalledWith('Review the required parameters');
+  });
+
+  it('should reset form and navigate on onSaveComplete', () => {
+    spyOn(component as any, 'openDialog');
+    component.onSaveComplete(new Country('ES', 'FR', 'France', 'fr', true, false));
+    expect(component.countryForm.pristine).toBeTrue();
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['/owners/ES', 'countries']);
+    expect((component as any).openDialog).toHaveBeenCalledWith('New country saved correctly');
+  });
 });
