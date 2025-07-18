@@ -1,58 +1,96 @@
-Ahora necesito cubrir este service:
+import { TestBed } from '@angular/core/testing';
+import { CountriesService } from './countries.service';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { Country } from './country';
+import { environment } from 'src/environments/environment';
 
-import { HttpClient, HttpHeaders, HttpResponse } from "@angular/common/http";
-import { Injectable } from "@angular/core";
-import { Observable, catchError, tap, retry } from "rxjs";
-import { EntityTrackerError } from "../../core/entityTrackerError";
-import { Country } from "./country";
-import { environment } from "src/environments/environment";
-import { OmegaServiceBase } from "src/app/core/omegaServiceBase.service";
+describe('CountriesService', () => {
+  let service: CountriesService;
+  let httpMock: HttpTestingController;
+  const baseUrl = environment.omegaConsoleAPIUrl + 'Owners';
 
-@Injectable({ providedIn: 'root' })
-export class CountriesService extends OmegaServiceBase {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule],
+      providers: [CountriesService]
+    });
+    service = TestBed.inject(CountriesService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
 
-  private urlOwners = 'Owners/';
-  private urlCountries = '/Countries';
-  constructor(private http: HttpClient) { super(); }
+  afterEach(() => {
+    httpMock.verify();
+  });
 
-  //Get ALL products
-  getAllCountries(ownerCode: string): Observable<HttpResponse<Array<Country>>> {
-    return this.http.get<Country[]>(
-      `${environment.omegaConsoleAPIUrl}${this.urlOwners}${ownerCode}${this.urlCountries}`, { observe: 'response' });
-  }
+  it('should fetch all countries', () => {
+    const mockResponse: Country[] = [{ OwnerCode: 'ES', CountryCode: 'ES', Name: 'Spain' }];
+    service.getAllCountries('ES').subscribe(response => {
+      expect(response.body).toEqual(mockResponse);
+    });
 
-  // Get ONE product  
-  getOneCountry(ownerCode: string, code: string): Observable<Country | EntityTrackerError> {
-    return this.http.get<Country>(`${environment.omegaConsoleAPIUrl}${this.urlOwners}${ownerCode}${this.urlCountries}/${code}`)
-      .pipe(
-        tap(data => console.log('All: ', JSON.stringify(data))),
-        catchError(err => this.handleHttpError(err))
-      );
-  }
-  deleteCountry(ownerCode: string, code: string): Observable<void | EntityTrackerError> {
-    return this.http.delete<void>(`${environment.omegaConsoleAPIUrl}${this.urlOwners}${ownerCode}${this.urlCountries}/${code}`)
-    .pipe(
-      retry(3), // retry a failed request up to 3 times
-      catchError(err => this.handleHttpError(err))
-    );
-  }
-  saveCountry(value: Country):Observable<Country | EntityTrackerError> {
-    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
-    let countryCode = value.OwnerCode;
-    return this.http.post<Country>(`${environment.omegaConsoleAPIUrl}${this.urlOwners}${countryCode}${this.urlCountries}`,value,  { headers})
-    .pipe(
-      catchError(err => this.handleHttpError(err))
-    )
-  }
-  updateCountry(value: Country): Observable<Country | EntityTrackerError> {
-    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
-    let countryCode = value.OwnerCode;
-    let code = value.CountryCode;
-    const url = `${environment.omegaConsoleAPIUrl}${this.urlOwners}${countryCode}${this.urlCountries}/${code}`;
-    return this.http.put<Country>(url, value, { headers })
-    .pipe(
-      catchError(err => this.handleHttpError(err))
-    )
-  }
+    const req = httpMock.expectOne(`${baseUrl}/ES/Countries`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mockResponse);
+  });
 
-}
+  it('should fetch one country', () => {
+    const mockCountry: Country = { OwnerCode: 'ES', CountryCode: 'FR', Name: 'France' };
+    service.getOneCountry('ES', 'FR').subscribe(data => {
+      expect(data).toEqual(mockCountry);
+    });
+
+    const req = httpMock.expectOne(`${baseUrl}/ES/Countries/FR`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mockCountry);
+  });
+
+  it('should delete a country', () => {
+    service.deleteCountry('ES', 'FR').subscribe(response => {
+      expect(response).toBeUndefined();
+    });
+
+    const req = httpMock.expectOne(`${baseUrl}/ES/Countries/FR`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+  });
+
+  it('should save a country', () => {
+    const mockCountry: Country = {
+      OwnerCode: 'ES',
+      CountryCode: 'DE',
+      Name: 'Germany',
+      Locale: 'de',
+      Active: true,
+      UseIDFFunnel: false
+    };
+
+    service.saveCountry(mockCountry).subscribe(data => {
+      expect(data).toEqual(mockCountry);
+    });
+
+    const req = httpMock.expectOne(`${baseUrl}/ES/Countries`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(mockCountry);
+    req.flush(mockCountry);
+  });
+
+  it('should update a country', () => {
+    const updatedCountry: Country = {
+      OwnerCode: 'ES',
+      CountryCode: 'DE',
+      Name: 'Germany Updated',
+      Locale: 'de',
+      Active: true,
+      UseIDFFunnel: false
+    };
+
+    service.updateCountry(updatedCountry).subscribe(data => {
+      expect(data).toEqual(updatedCountry);
+    });
+
+    const req = httpMock.expectOne(`${baseUrl}/ES/Countries/DE`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual(updatedCountry);
+    req.flush(updatedCountry);
+  });
+});
