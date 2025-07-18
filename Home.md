@@ -1,43 +1,40 @@
-internal protected virtual void FillMarketplacePricings(List<CreateMarketplacePricesCommand> mkPricingsCommands, Campaign campaignCosmos)
+[Fact]
+public void FillMarketplacePricings_ShouldMapAndAddToCampaignMarketplaces()
 {
-    foreach (var mkPricings in mkPricingsCommands)
+    // Arrange
+    var service = CreateDefaultServiceBase().Object;
+    var campaign = new Campaign();
+
+    var mkPricing = new CreateMarketplacePricesCommand(
+        "LDA",
+        new List<string> { "leasing" },
+        new List<PricingCampaignModel> { new PricingCampaignModel { PricingId = "P1" } },
+        new List<SalePriceModel> { new SalePriceModel { PricingId = "P1", Price = 1000, Type = "cash" } },
+        new List<LoanPriceModel> { new LoanPriceModel { PricingId = "P1", MonthFee = 100 } });
+
+    var commands = new List<CreateMarketplacePricesCommand> { mkPricing };
+
+    var expectedMarketplace = new CampaignMarketplace()
     {
-        var upsertingCampaignMarketplace = new RepositoryCosmosDB.Models.CampaignMarketplace()
-        {
-            MarketplaceId = mkPricings.MarketplaceId,
-            Pricings = _mapper.Map<List<RepositoryCosmosDB.Models.Pricing>>(mkPricings.PricingsModel),
-            SalePrices = _mapper.Map<List<RepositoryCosmosDB.Models.SalePrice>>(mkPricings.SalePriceModel),
-            LoanPrices = _mapper.Map<List<RepositoryCosmosDB.Models.LoanPrice>>(mkPricings.LoanPriceModel),
-            AvailableFinanceModes = mkPricings.AvailableFinanceModes
-        };
+        MarketplaceId = "LDA",
+        Pricings = new List<RepositoryCosmosDB.Models.Pricing>(),
+        SalePrices = new List<RepositoryCosmosDB.Models.SalePrice>(),
+        LoanPrices = new List<RepositoryCosmosDB.Models.LoanPrice>(),
+        AvailableFinanceModes = new List<string> { "leasing" }
+    };
 
-        if (campaignCosmos.CampaignMarketplaces == null)
-        {
-            campaignCosmos.CampaignMarketplaces = new List<RepositoryCosmosDB.Models.CampaignMarketplace> { upsertingCampaignMarketplace };
-        }
-        else
-        {
-            var campaignMarketplaceToUpdate = campaignCosmos.CampaignMarketplaces
-                .SingleOrDefault(x => x.MarketplaceId == mkPricings.MarketplaceId);
+    _mapper.Setup(m => m.Map<List<RepositoryCosmosDB.Models.Pricing>>(mkPricing.PricingsModel))
+           .Returns(expectedMarketplace.Pricings);
+    _mapper.Setup(m => m.Map<List<RepositoryCosmosDB.Models.SalePrice>>(mkPricing.SalePriceModel))
+           .Returns(expectedMarketplace.SalePrices);
+    _mapper.Setup(m => m.Map<List<RepositoryCosmosDB.Models.LoanPrice>>(mkPricing.LoanPriceModel))
+           .Returns(expectedMarketplace.LoanPrices);
 
-            if (campaignMarketplaceToUpdate == null)
-            {
-                campaignCosmos.CampaignMarketplaces.Add(upsertingCampaignMarketplace);
-            }
-            else
-            {
-                campaignMarketplaceToUpdate.MarketplaceId = upsertingCampaignMarketplace.MarketplaceId;
-                campaignMarketplaceToUpdate.Pricings = upsertingCampaignMarketplace.Pricings;
-                campaignMarketplaceToUpdate.SalePrices = upsertingCampaignMarketplace.SalePrices;
-                campaignMarketplaceToUpdate.LoanPrices = upsertingCampaignMarketplace.LoanPrices;
-                campaignMarketplaceToUpdate.AvailableFinanceModes = upsertingCampaignMarketplace.AvailableFinanceModes;
-            }
-        }
-    }
-}
+    // Act
+    service.FillMarketplacePricings(commands, campaign);
 
-
-if (campaignCreateCommand.MkPricingsCommand?.Any() ?? false)
-{
-    FillMarketplacePricings(campaignCreateCommand.MkPricingsCommand, campaignCosmos);
+    // Assert
+    campaign.CampaignMarketplaces.Should().HaveCount(1);
+    campaign.CampaignMarketplaces[0].MarketplaceId.Should().Be("LDA");
+    campaign.CampaignMarketplaces[0].AvailableFinanceModes.Should().Contain("leasing");
 }
