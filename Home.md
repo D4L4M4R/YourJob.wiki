@@ -74,3 +74,22 @@ beforeEach(async () => {
   fixture = TestBed.createComponent(OrderSummaryComponent);
   component = fixture.componentInstance;
 });
+
+
+it('should call setPreviousUrl on navService and build tabs if executeQuery is true', () => {
+  component['ownersService'] = {
+    ownerComponentQueryParameterAction$: of({ executeQuery: true })
+  } as any;
+
+  fixture.detectChanges(); // Llama ngOnInit internamente
+
+  expect(navServiceSpy.setPreviousUrl).toHaveBeenCalledWith(location.pathname);
+  expect(component.isOrdersCancellations).toBeFalse();
+  expect(component.filterOrderId).toBe('ORD123');
+  expect(component.dates).toBe('2023-01-01');
+  expect(component.currentStatus).toBe('VALIDATED');
+  expect(component.filterCountryCampaignId).toBe('CC01');
+  expect(component.pageIndex).toBe(2);
+  expect(component.size).toBe(20);
+  expect(mockService.summaryCriteriaChanged).toHaveBeenCalled();
+});
