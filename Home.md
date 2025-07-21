@@ -1,22 +1,48 @@
-[OwnerService](http://localhost:9876/context.html?spec=OwnerService) > [should handle error on deleteOwnerInfo](http://localhost:9876/context.html?spec=OwnerService%20should%20handle%20error%20on%20deleteOwnerInfo)
-Error: Expected no open requests, found 1: DELETE http://localhost:8090/Owners/XX/CampaignInfo
-    at HttpClientTestingBackend.verify (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:298:19)
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/owners/owner.service.spec.ts:25:14)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
-    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
-    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:216:38)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:234:32)
-    at <Jasmine>
-[OwnerService](http://localhost:9876/context.html?spec=OwnerService) > [should handle error on deleteOwner](http://localhost:9876/context.html?spec=OwnerService%20should%20handle%20error%20on%20deleteOwner)
-Error: Expected no open requests, found 1: DELETE http://localhost:8090/Owners/XX
-    at HttpClientTestingBackend.verify (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:298:19)
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/owners/owner.service.spec.ts:25:14)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
-    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
-    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:216:38)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:234:32)
-    at <Jasmine>
+Ahora necesito cubrir el 80% de esto:
+
+import { Injectable } from '@angular/core';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { Observable } from 'rxjs';
+import { OwnersComponent } from './owners.component';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class OwnerGuard  {
+  constructor(private router: Router) {}
+  canDeactivate(component: OwnersComponent, 
+    currentRoute: ActivatedRouteSnapshot, 
+    currentState: RouterStateSnapshot, 
+    nextState?: RouterStateSnapshot | undefined): boolean | UrlTree | Observable<boolean | UrlTree> | Promise<boolean | UrlTree> {
+      if (component.isDirty) {
+        const ownerCode = component.owner?.countryModelName || 'New Owner';
+        return confirm(`Navigate away and lose all changes to ${ownerCode}?`);
+      }
+      return true;
+  }
+  
+  canActivate(
+    route: ActivatedRouteSnapshot,
+    state: RouterStateSnapshot): Observable<boolean | UrlTree> | Promise<boolean | UrlTree> | boolean | UrlTree {
+      //Case sensitive
+      const code = route.paramMap.get('code');
+      const isEdit = (route.url[route.url.length-1]).path.includes('edit');
+      let redirect:boolean=false;
+
+      if (code === undefined || code === '')
+      {
+        redirect = true;
+      }
+      else if(!isEdit && code === '0')
+      {
+        redirect = true;
+      }
+      if (redirect) {
+        alert(`Invalid owner code ${code}`);
+        this.router.navigate(['/owners']);
+        return false;
+      }
+      return true;
+  }
+  
+}
