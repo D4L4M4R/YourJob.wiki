@@ -1,88 +1,99 @@
-Ahora necesito cubrir el 80% de esto:
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { of, throwError } from 'rxjs';
+import { OwnerListComponent } from './owner-list.component';
+import { OwnerService } from './owner.service';
+import { OwnerModel } from '../model/ownerModel';
 
-import { Component, OnDestroy, OnInit } from "@angular/core";
-import { MatDialog } from "@angular/material/dialog";
-import { Subscription } from "rxjs";
-import { EntityTrackerError } from "../core/entityTrackerError";
-import { OwnerService } from "./owner.service";
-import { OwnerModel } from "../model/ownerModel";
-import { ComponentBase } from "../core/componentBase";
+describe('OwnerListComponent logic', () => {
+  let component: OwnerListComponent;
+  let fixture: ComponentFixture<OwnerListComponent>;
+  let ownerServiceSpy: jasmine.SpyObj<OwnerService>;
 
-@Component({
-  templateUrl: './owner-list.component.html',
-  styleUrls: ['./owner-list.component.css'],
-  styles: []
-})
-export class OwnerListComponent extends ComponentBase implements OnInit, OnDestroy {
-  pageTitle = 'Owner List';
-  sub: Subscription|undefined;
-  sub2: Subscription|undefined;
-  sub3: Subscription|undefined;
-  owners: OwnerModel[] = [];
+  beforeEach(async () => {
+    const spy = jasmine.createSpyObj('OwnerService', ['getOwners', 'deleteOwner', 'deleteOwnerInfo']);
+    await TestBed.configureTestingModule({
+      declarations: [OwnerListComponent],
+      providers: [
+        { provide: OwnerService, useValue: spy },
+        { provide: MatDialog, useValue: {} }
+      ]
+    }).compileComponents();
 
-  constructor(private ownerService: OwnerService, dialog: MatDialog) {
-    super(dialog);
-  }
-  
-  performFilter(filterBy: string): OwnerModel[] {
-    filterBy = filterBy.toLocaleLowerCase();
-    return this.owners.filter((owner: OwnerModel) =>
-      owner.countryCode.toLocaleLowerCase().includes(filterBy));
-  }
+    fixture = TestBed.createComponent(OwnerListComponent);
+    component = fixture.componentInstance;
+    ownerServiceSpy = TestBed.inject(OwnerService) as jasmine.SpyObj<OwnerService>;
+  });
 
-  ngOnInit(): void {
-    this.getOwners();
-  } 
-  ngOnDestroy(): void {
-    if (this.sub)
-      this.sub.unsubscribe();
-    if (this.sub2)
-      this.sub2.unsubscribe();
-    if (this.sub3)
-      this.sub3.unsubscribe();
-  }
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
 
-  onRatingClicked(message: string): void {
-    this.pageTitle = 'Owner List: ' + message;
-  }
-  getOwners() {
-    this.sub = this.ownerService.getOwners().subscribe(
-      {
-        next: owners => {
-          this.owners = <OwnerModel[]>owners;
-        },
-        error: (error: EntityTrackerError) => this.onSaveError(error)
-      }
-    );
-  }
-  deleteOwner(code: string) {
-    if (code === '' || code === undefined) {
-      // Don't delete, it was never saved.
-      this.getOwners();
-    } else {
-      if (confirm(`Really delete the owner: ${code}?`)) {
-        this.sub2 = this.ownerService.deleteOwner(code).subscribe(
-          {
-            next: () => { this.getOwners(); this.openDialog(`Owner ${code} deleted correctly`) },
-            error: (error: EntityTrackerError) => this.onSaveError(error)
-          }
-        );
-      }
-    }
-  }
-  deleteOwnerInfo(code: string) {
-    if (code === '' || code === undefined) {
-      // Don't delete, it was never saved.
-      this.getOwners();
-    } else {
-      if (confirm(`Really delete only info of owner: ${code}?`)) {
-        this.sub3 = this.ownerService.deleteOwnerInfo(code).subscribe(
-          {
-            next: () => { this.getOwners(); this.openDialog(`Owner ${code} info deleted correctly`) },
-            error: (error: EntityTrackerError) => this.onSaveError(error)
-          }
-        );
-      }
-    }
-  }  
-}
+  it('should call getOwners on ngOnInit', () => {
+    const owners = [{ countryCode: 'ES' }] as OwnerModel[];
+    ownerServiceSpy.getOwners.and.returnValue(of(owners));
+    component.ngOnInit();
+    expect(ownerServiceSpy.getOwners).toHaveBeenCalled();
+    expect(component.owners).toEqual(owners);
+  });
+
+  it('should unsubscribe all in ngOnDestroy', () => {
+    const mockSub = jasmine.createSpyObj('Subscription', ['unsubscribe']);
+    component.sub = mockSub;
+    component.sub2 = mockSub;
+    component.sub3 = mockSub;
+    component.ngOnDestroy();
+    expect(mockSub.unsubscribe).toHaveBeenCalledTimes(3);
+  });
+
+  it('should filter owners by countryCode', () => {
+    component.owners = [
+      { countryCode: 'ES' },
+      { countryCode: 'FR' },
+      { countryCode: 'DE' }
+    ] as OwnerModel[];
+
+    const result = component.performFilter('fr');
+    expect(result.length).toBe(1);
+    expect(result[0].countryCode).toBe('FR');
+  });
+
+  it('should update pageTitle on onRatingClicked', () => {
+    component.onRatingClicked('Awesome!');
+    expect(component.pageTitle).toContain('Awesome!');
+  });
+
+  it('should call deleteOwner and refresh list if confirmed', () => {
+    spyOn(window, 'confirm').and.returnValue(true);
+    ownerServiceSpy.deleteOwner.and.returnValue(of({}));
+    ownerServiceSpy.getOwners.and.returnValue(of([]));
+
+    component.deleteOwner('XX');
+    expect(ownerServiceSpy.deleteOwner).toHaveBeenCalledWith('XX');
+    expect(ownerServiceSpy.getOwners).toHaveBeenCalled();
+  });
+
+  it('should skip deleteOwner if code is empty', () => {
+    const getSpy = spyOn(component, 'getOwners');
+    component.deleteOwner('');
+    expect(getSpy).toHaveBeenCalled();
+    expect(ownerServiceSpy.deleteOwner).not.toHaveBeenCalled();
+  });
+
+  it('should call deleteOwnerInfo and refresh list if confirmed', () => {
+    spyOn(window, 'confirm').and.returnValue(true);
+    ownerServiceSpy.deleteOwnerInfo.and.returnValue(of({}));
+    ownerServiceSpy.getOwners.and.returnValue(of([]));
+
+    component.deleteOwnerInfo('XX');
+    expect(ownerServiceSpy.deleteOwnerInfo).toHaveBeenCalledWith('XX');
+    expect(ownerServiceSpy.getOwners).toHaveBeenCalled();
+  });
+
+  it('should skip deleteOwnerInfo if code is empty', () => {
+    const getSpy = spyOn(component, 'getOwners');
+    component.deleteOwnerInfo('');
+    expect(getSpy).toHaveBeenCalled();
+    expect(ownerServiceSpy.deleteOwnerInfo).not.toHaveBeenCalled();
+  });
+});
