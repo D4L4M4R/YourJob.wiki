@@ -93,3 +93,15 @@ it('should call setPreviousUrl on navService and build tabs if executeQuery is t
   expect(component.size).toBe(20);
   expect(mockService.summaryCriteriaChanged).toHaveBeenCalled();
 });
+
+it('should not call buildSummaryTabs if executeQuery is false', () => {
+  component['ownersService'] = {
+    ownerComponentQueryParameterAction$: of({ executeQuery: false })
+  } as any;
+
+  fixture.detectChanges(); // Llama ngOnInit
+
+  expect(navServiceSpy.setPreviousUrl).toHaveBeenCalledWith(location.pathname);
+  expect(component.isOrdersCancellations).toBeFalse();
+  expect(mockService.summaryCriteriaChanged).not.toHaveBeenCalled();
+});
