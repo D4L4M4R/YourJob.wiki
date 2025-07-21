@@ -1,126 +1,121 @@
-Ahora a cubrir el 100% de este:
-
-import { DatePipe } from '@angular/common';
-import { Component, Input, OnDestroy, OnInit, SimpleChanges } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
-import { PageEvent } from '@angular/material/paginator';
-import { Sort } from '@angular/material/sort';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, Subscription } from 'rxjs';
-import { AuthService } from 'src/app/core/auth.service';
-import { OrderStatus } from 'src/app/enums/enumOrderStatus';
-import { OwnersService } from 'src/app/shared/owners/owners.service';
-import { SimpleDialogComponent } from 'src/app/shared/simple-dialog/simple-dialog.component';
-import { OrdersCriteria, PaginatedOrder } from '../order';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { OrderListComponent } from './orderList.component';
 import { OrderService } from '../orders.service';
-import { EntityTrackerError } from 'src/app/core/entityTrackerError';
-import { NavigatorService } from 'src/app/core/navigator.service';
+import { of, throwError } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { MatDialogModule } from '@angular/material/dialog';
+import { DatePipe } from '@angular/common';
+import { OrdersCriteria, PaginatedOrder } from '../order';
 import { CampaignDetailResolved } from 'src/app/campaignsSearcher/detail/CampaignDetailViewModel';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { BreadcrumbService } from 'src/app/shared/breadcrumb/breadcrumbService';
-import { PageIdentifier } from 'src/app/enums/enumPagesIdentifiers';
 
-@Component({
-  selector: 'order-list',
-  templateUrl: 'orderList.component.html',
-  standalone: false
-})
-export class OrderListComponent implements OnInit, OnDestroy {
-  @Input() set formDirty(value:boolean | null)
-  {
-     if(value)
-        this.orders = undefined;
-  }
-  @Input() isSummary: boolean = false;
-  @Input() ordersCriteria: OrdersCriteria | undefined
-  sub: Subscription|undefined;
-  subOrders: Subscription|undefined;
-  orders: PaginatedOrder | undefined;
-  orderStatus = OrderStatus;
-  parentSub: Subscription|undefined;
-  private errorMessageSubject = new Subject<string>();
+describe('OrderListComponent', () => {
+  let component: OrderListComponent;
+  let fixture: ComponentFixture<OrderListComponent>;
+  let orderServiceSpy: jasmine.SpyObj<OrderService>;
+  let breadcrumbServiceSpy: jasmine.SpyObj<BreadcrumbService>;
 
-  constructor(public dialog: MatDialog, private orderSearcherService: OrderService,
-    private route: ActivatedRoute, private router: Router, public datePipe: DatePipe, 
-    private breadcrumbService: BreadcrumbService,
-    private authService: AuthService, private ownersService: OwnersService, private navService : NavigatorService) {
-    }
+  const mockOrders: PaginatedOrder = {
+    data: [],
+    totalCount: 5
+  };
 
-  ngOnInit() {   
-    this.subOrders = this.orderSearcherService.orders$.subscribe(
-      {
-        next: (orders) => {
-          this.orders = orders;
-        },
-        error: (error) => 
-        {
-          var errorMessage = (<EntityTrackerError>error).friendlyMessage ?? 'Some error';
-          this.openDialog(errorMessage);
-        }
-      });
-    this.parentSub = this.route!.parent!.data.subscribe(data => {
-        if(data && data['campaignDataResolver'])  
-        {
-          let dataResolver:CampaignDetailResolved = data['campaignDataResolver'];
-          let campaignDetail = dataResolver.campaignDetail;   
-          if(campaignDetail)
-          {
-            if(!this.ordersCriteria)
-            {
-              this.ordersCriteria = new OrdersCriteria(campaignDetail.countryModelName,campaignDetail.countrySource);
-              this.ordersCriteria.countryCampaignId = campaignDetail.campaignCountryId;
+  beforeEach(async () => {
+    const routeMock = {
+      parent: {
+        data: of({
+          campaignDataResolver: {
+            campaignDetail: {
+              countryModelName: 'ES',
+              countrySource: 'ES',
+              campaignCountryId: 'CAMP01'
             }
-            this.ordersCriteria.pageNumber = 0;
-            this.ordersCriteria.pageSize = 10;
-            this.performFilter();
-          }    
-        }      
-      });
-    
-  }
+          } as CampaignDetailResolved
+        })
+      }
+    };
 
-  errorMessage$ = this.errorMessageSubject.asObservable();
+    orderServiceSpy = jasmine.createSpyObj('OrderService', ['criteriaChanged'], { orders$: of(mockOrders) });
+    breadcrumbServiceSpy = jasmine.createSpyObj('BreadcrumbService', ['onNavigateTo']);
 
-  onPaginateChange(event: PageEvent) {
-    if(!this.ordersCriteria)
-    {
-      this.ordersCriteria = new OrdersCriteria("ALL");
-    } 
-    this.ordersCriteria.pageNumber = event.pageIndex;
-    this.ordersCriteria.pageSize = event.pageSize;    
-    this.performFilter();
-    
-  }
-  onSortData(sort: Sort) {
-    if(this.ordersCriteria)
-    {
-      this.ordersCriteria.orderBy = sort.active;
-      this.ordersCriteria.orderDirection = sort.direction;
-    }
-    this.performFilter()
-  }
-  private performFilter() {
-    if(this.ordersCriteria)
-    {
-      this.orderSearcherService.criteriaChanged(this.ordersCriteria);
-    } 
-  }
-  openDialog(message: string): void {
-    this.dialog.open(SimpleDialogComponent, {
-      data: message
-    });
-  }
+    await TestBed.configureTestingModule({
+      declarations: [OrderListComponent],
+      imports: [MatDialogModule, MatPaginatorModule, BrowserAnimationsModule],
+      providers: [
+        { provide: OrderService, useValue: orderServiceSpy },
+        { provide: ActivatedRoute, useValue: routeMock },
+        { provide: Router, useValue: {} },
+        { provide: DatePipe, useValue: new DatePipe('en-US') },
+        { provide: BreadcrumbService, useValue: breadcrumbServiceSpy }
+      ]
+    }).compileComponents();
 
-  ngOnDestroy(): void {
-    if (this.sub)
-      this.sub.unsubscribe();       
-    if (this.subOrders)
-      this.subOrders.unsubscribe();   
-  }
-  navigateToDetail(id:number, owner:string): void{
-      // this.router.navigate(['/orders',id,owner],
-      // {
-      //     queryParams: { ...this.ordersCriteria }
-      // })
-      this.breadcrumbService.onNavigateTo(PageIdentifier.OrderList, ['/orders', id.toString() ,owner], this.ordersCriteria);
-    }
-}
+    fixture = TestBed.createComponent(OrderListComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('should load orders from the service on init', () => {
+    expect(component.orders).toEqual(mockOrders);
+  });
+
+  it('should initialize ordersCriteria from campaignDetail on init', () => {
+    expect(component.ordersCriteria).toBeTruthy();
+    expect(component.ordersCriteria?.countryCode).toBe('ES');
+    expect(component.ordersCriteria?.countryCampaignId).toBe('CAMP01');
+    expect(orderServiceSpy.criteriaChanged).toHaveBeenCalled();
+  });
+
+  it('should call performFilter and update pagination on onPaginateChange', () => {
+    const event: PageEvent = { pageIndex: 2, pageSize: 20, length: 100 };
+    component.ordersCriteria = new OrdersCriteria('ES');
+    component.onPaginateChange(event);
+    expect(component.ordersCriteria.pageNumber).toBe(2);
+    expect(component.ordersCriteria.pageSize).toBe(20);
+    expect(orderServiceSpy.criteriaChanged).toHaveBeenCalled();
+  });
+
+  it('should update orderBy and direction on sort', () => {
+    component.ordersCriteria = new OrdersCriteria('ES');
+    component.onSortData({ active: 'orderId', direction: 'desc' });
+    expect(component.ordersCriteria.orderBy).toBe('orderId');
+    expect(component.ordersCriteria.orderDirection).toBe('desc');
+    expect(orderServiceSpy.criteriaChanged).toHaveBeenCalled();
+  });
+
+  it('should open dialog on error from orders$', () => {
+    const errorService = jasmine.createSpyObj('OrderService', [], { orders$: throwError(() => ({ friendlyMessage: 'Error!' })) });
+    TestBed.overrideProvider(OrderService, { useValue: errorService });
+    const errorFixture = TestBed.createComponent(OrderListComponent);
+    const errorComponent = errorFixture.componentInstance;
+    spyOn(errorComponent, 'openDialog');
+    errorFixture.detectChanges();
+    expect(errorComponent.openDialog).toHaveBeenCalledWith('Error!');
+  });
+
+  it('should unsubscribe on destroy', () => {
+    component.subOrders = jasmine.createSpyObj('Subscription', ['unsubscribe']);
+    component.parentSub = jasmine.createSpyObj('Subscription', ['unsubscribe']);
+    component.ngOnDestroy();
+    expect(component.subOrders.unsubscribe).toHaveBeenCalled();
+    expect(component.parentSub.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('should clear orders when formDirty is set to true', () => {
+    component.orders = { data: [], totalCount: 2 };
+    component.formDirty = true;
+    expect(component.orders).toBeUndefined();
+  });
+
+  it('should call breadcrumb navigation on navigateToDetail', () => {
+    component.ordersCriteria = new OrdersCriteria('ES');
+    component.navigateToDetail(1, 'OWNER');
+    expect(breadcrumbServiceSpy.onNavigateTo).toHaveBeenCalled();
+  });
+});
