@@ -1,121 +1,210 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { OrderListComponent } from './orderList.component';
-import { OrderService } from '../orders.service';
-import { of, throwError } from 'rxjs';
-import { ActivatedRoute, Router } from '@angular/router';
-import { MatDialogModule } from '@angular/material/dialog';
-import { DatePipe } from '@angular/common';
-import { OrdersCriteria, PaginatedOrder } from '../order';
-import { CampaignDetailResolved } from 'src/app/campaignsSearcher/detail/CampaignDetailViewModel';
-import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
-import { BreadcrumbService } from 'src/app/shared/breadcrumb/breadcrumbService';
+Object literal may only specify known properties, and 'data' does not exist in type 'PaginatedOrder'.ts(2353)
 
-describe('OrderListComponent', () => {
-  let component: OrderListComponent;
-  let fixture: ComponentFixture<OrderListComponent>;
-  let orderServiceSpy: jasmine.SpyObj<OrderService>;
-  let breadcrumbServiceSpy: jasmine.SpyObj<BreadcrumbService>;
+En 'should initialize ordersCriteria from campaignDetail on init':
 
-  const mockOrders: PaginatedOrder = {
-    data: [],
-    totalCount: 5
-  };
+Property 'countryCode' does not exist on type 'OrdersCriteria'. Did you mean 'countryId'?ts(2551)
 
-  beforeEach(async () => {
-    const routeMock = {
-      parent: {
-        data: of({
-          campaignDataResolver: {
-            campaignDetail: {
-              countryModelName: 'ES',
-              countrySource: 'ES',
-              campaignCountryId: 'CAMP01'
-            }
-          } as CampaignDetailResolved
-        })
-      }
-    };
+En 'should clear orders when formDirty is set to true':
 
-    orderServiceSpy = jasmine.createSpyObj('OrderService', ['criteriaChanged'], { orders$: of(mockOrders) });
-    breadcrumbServiceSpy = jasmine.createSpyObj('BreadcrumbService', ['onNavigateTo']);
+Object literal may only specify known properties, and 'data' does not exist in type 'PaginatedOrder'.ts(2353)
 
-    await TestBed.configureTestingModule({
-      declarations: [OrderListComponent],
-      imports: [MatDialogModule, MatPaginatorModule, BrowserAnimationsModule],
-      providers: [
-        { provide: OrderService, useValue: orderServiceSpy },
-        { provide: ActivatedRoute, useValue: routeMock },
-        { provide: Router, useValue: {} },
-        { provide: DatePipe, useValue: new DatePipe('en-US') },
-        { provide: BreadcrumbService, useValue: breadcrumbServiceSpy }
-      ]
-    }).compileComponents();
+Te paso las clases que usa el componente:
 
-    fixture = TestBed.createComponent(OrderListComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
+import { ICriteriaMarketplacebase } from "../core/ICriteriaMarketplacebase"
+import { ICriteriaCountrybase } from "../core/ICriteriaCountrybase"
+import { ICriteriaOwnerbase } from "../core/ICriteriaOwnerbase"
+import { ICustomer } from "../model/customer"
+import { CustomAttribute } from "../model/customAttribute";
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
+export interface ICriteriaBase {
+  pageNumber: number;
+  pageSize: number;
+  orderBy: string;
+  orderDirection: string;
+}
 
-  it('should load orders from the service on init', () => {
-    expect(component.orders).toEqual(mockOrders);
-  });
+export interface IOrder {
+  id: number
+  owner: string
+  omegaId: string
+  numberPlate: string
+  marketplace: string
+  mkOrderId: string
+  mkItemOrderId: string
+  customer: ICustomer
+  campaignInfo: ICampaignInfo
+  orderStatus: string
+  cancelationReason: string
+  insuranceReference: string
+  orderHeaderPurchaseDate: string
+  orderHeaderTimeAgoPurchaseDate: string
+  countryValidationDate: string
+  alert: boolean
+  timeAgoValidationDate: string
+  orderHeaderLastUpdateDate: string
+  lastUpdateOmega: string
+  previousOrderStatus: string
+  orderPricingInfo: IOrderPricingInfo
+}
 
-  it('should initialize ordersCriteria from campaignDetail on init', () => {
-    expect(component.ordersCriteria).toBeTruthy();
-    expect(component.ordersCriteria?.countryCode).toBe('ES');
-    expect(component.ordersCriteria?.countryCampaignId).toBe('CAMP01');
-    expect(orderServiceSpy.criteriaChanged).toHaveBeenCalled();
-  });
+export interface ICampaignInfo {
+  campaignCountryId: string
+  campaignParentBrandModel: string
+  campaignGroupEngineType: string
+  campaignGroupConfiguration: string
+  campaignOmegaId: string
+  campaignName: string
+}
 
-  it('should call performFilter and update pagination on onPaginateChange', () => {
-    const event: PageEvent = { pageIndex: 2, pageSize: 20, length: 100 };
-    component.ordersCriteria = new OrdersCriteria('ES');
-    component.onPaginateChange(event);
-    expect(component.ordersCriteria.pageNumber).toBe(2);
-    expect(component.ordersCriteria.pageSize).toBe(20);
-    expect(orderServiceSpy.criteriaChanged).toHaveBeenCalled();
-  });
+export interface IOrderPricingInfo {
+  price: number
+  yearKms: number
+  termInMonths: number
+  monthFee: number
+  currency: string
+}
 
-  it('should update orderBy and direction on sort', () => {
-    component.ordersCriteria = new OrdersCriteria('ES');
-    component.onSortData({ active: 'orderId', direction: 'desc' });
-    expect(component.ordersCriteria.orderBy).toBe('orderId');
-    expect(component.ordersCriteria.orderDirection).toBe('desc');
-    expect(orderServiceSpy.criteriaChanged).toHaveBeenCalled();
-  });
+export class OrdersCriteria implements ICriteriaBase, ICriteriaCountrybase, ICriteriaOwnerbase, ICriteriaMarketplacebase {
+  constructor(
+    public ownerId: string = '',
+    public countryId: string = '',
+    public marketplaceDelegationId: string = '',
+    public orderId: string = '',
+    public status: string = '',
+    public campaignId: string = '',
+    public customerVehicle: string = '',
+    public purchaseRangeStart: string = '',
+    public purchaseRangeEnd: string = '',
+    public lastUpdateRangeStart: string = '',
+    public lastUpdateRangeEnd: string = '',
+    public haveInsuranceReference: string = '',
+    public insuranceReference: string = '',
+    public havePlateNumber: string = '',
+    public plateNumber: string = '',
+    public pageNumber: number = 1,
+    public pageSize: number = 10,
+    public orderBy: string = '',
+    public orderDirection: string = '',
+    public dates: string = '',
+    public countryCampaignId: string = '',
+    public statusList: string[] = []
+  ) { }
+}
 
-  it('should open dialog on error from orders$', () => {
-    const errorService = jasmine.createSpyObj('OrderService', [], { orders$: throwError(() => ({ friendlyMessage: 'Error!' })) });
-    TestBed.overrideProvider(OrderService, { useValue: errorService });
-    const errorFixture = TestBed.createComponent(OrderListComponent);
-    const errorComponent = errorFixture.componentInstance;
-    spyOn(errorComponent, 'openDialog');
-    errorFixture.detectChanges();
-    expect(errorComponent.openDialog).toHaveBeenCalledWith('Error!');
-  });
+export class OwnersComponentCriteria {
+  constructor(
+    public ownerId = '',
+    public countryId = '',
+    public marketplaceDelegationId = '',
+    public orderId = '',
+    public status = '',
+    public filterCampaignId = '',
+    public filterCustomerVehicle = '',
+    public purchaseDateStart = '',
+    public purchaseDateEnd = '',
+    public updateDateStart = '',
+    public updateDateEnd = '',
+    public haveInsuranceReference = '',
+    public insuranceReference = '',
+    public havePlateNumber = '',
+    public plateNumber = ''
+  ) { }
+}
 
-  it('should unsubscribe on destroy', () => {
-    component.subOrders = jasmine.createSpyObj('Subscription', ['unsubscribe']);
-    component.parentSub = jasmine.createSpyObj('Subscription', ['unsubscribe']);
-    component.ngOnDestroy();
-    expect(component.subOrders.unsubscribe).toHaveBeenCalled();
-    expect(component.parentSub.unsubscribe).toHaveBeenCalled();
-  });
+export interface PaginatedOrder {
+  results: IOrder[]
+  currentPage: number
+  pageCount: number
+  pageSize: number
+  rowCount: number
+  linkTemplate: any
+  firstRowOnPage: number
+  lastRowOnPage: number
+  sort: any
+}
 
-  it('should clear orders when formDirty is set to true', () => {
-    component.orders = { data: [], totalCount: 2 };
-    component.formDirty = true;
-    expect(component.orders).toBeUndefined();
-  });
+export interface OrderResolved {
+  order?: IOrder,
+  error?: any
+}
 
-  it('should call breadcrumb navigation on navigateToDetail', () => {
-    component.ordersCriteria = new OrdersCriteria('ES');
-    component.navigateToDetail(1, 'OWNER');
-    expect(breadcrumbServiceSpy.onNavigateTo).toHaveBeenCalled();
-  });
-});
+export class OrderReturnInfo {
+  returnOutcomeDay!: string | null;
+  returnOutcome: string | undefined;
+  returnDate!: string | null;
+  businessName: string | undefined;
+  city: string | undefined;
+  fulfilmentType: string | undefined;
+  locationCode: string | undefined;
+  postCode: string | undefined;
+  address1: string | undefined;
+  address2: string | undefined;
+  returnReason: string | undefined;
+  damageConditions: string | undefined;
+  kmrunatReturnRequestDay: string | undefined;
+}
+
+export class Order {
+  id: number | undefined;
+  accountName: string | undefined;
+  mkItemOrderId: string | undefined;
+  orderStatus: string | undefined;
+  countryURI: string | undefined;
+  locale: string | undefined;
+  omegaId: string | undefined;
+  guidIdentification: string | undefined;
+  numberPlate: string | undefined;
+  iban: string | undefined;
+  insuranceReference: string | undefined;
+  startDate!: string | null;
+  countryValidationDate!: string | null;
+  estimatedDeliveryDate!: string | null;
+  kmatDelivery: string | undefined;
+  vehicleReadinessDate!: string | null;
+  defaultCountryUri: string | undefined;
+  cancelationReason: string | undefined;
+  amazonBillingAgreementId: string | undefined;
+  mkOrderId: string | undefined;
+  countryMarketplaceId: string | undefined;
+  marketplace: string | undefined;
+  customerName: string | undefined;
+  customer: ICustomer | undefined;
+  alert!: boolean | null;
+  orderHeaderPurchaseDate!: string | null;
+  orderHeaderTimeAgoPurchaseDate: string | undefined;
+  orderHeaderLastUpdateDate!: string | null;
+  timeAgoValidationDate: string | undefined;
+  lastUpdateOmega!: string | null;
+  previousOrderStatus: string | undefined;
+  contractId: string | undefined;
+  quantity!: number | null;
+  orderHeaderAlert!: boolean | null;
+  orderPartnerCustomAttributes: CustomAttribute[] = [];
+  returnInformation: OrderReturnInfo | undefined;
+  campaignInfo: ICampaignInfo | undefined;
+  marketplaceType: string | undefined;
+  orderPricingInfo: IOrderPricingInfo | undefined;
+  owner: string | undefined;
+  plateNumber: string | undefined;
+}
+
+export class AllOrderDataModel {
+  leftOrder: Order | undefined;
+  rightOrder: Order | undefined;
+  result: string | undefined;
+  error: string | undefined;
+}
+
+export class AllOrderDataModelResolved {
+  allOrderDataModel: AllOrderDataModel | undefined;
+  error?: any;
+}
+
+export class OrderExchangeDTO {
+  omegaId: string | undefined;
+  marketplaceOrderId: string | undefined;
+  reason: string | undefined;
+  status: string | undefined;
+  cancelOrder: boolean = false;
+  countrySource: string | undefined;
+}
