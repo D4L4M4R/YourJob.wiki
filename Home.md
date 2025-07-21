@@ -1,70 +1,128 @@
-it('should unsubscribe on ngOnDestroy', () => {
-  component.sub = { unsubscribe: jasmine.createSpy() } as any;
-  component.sub2 = { unsubscribe: jasmine.createSpy() } as any;
+Por qué aquí:
 
-  component.ngOnDestroy();
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
+import { OwnerListComponent } from './owner-list.component';
+import { OwnerService } from './owner.service';
+import { OwnerModel } from '../model/ownerModel';
 
-  expect(component.sub!.unsubscribe).toHaveBeenCalled();
-  expect(component.sub2!.unsubscribe).toHaveBeenCalled();
-});
+fdescribe('OwnerListComponent logic', () => {
+  let component: OwnerListComponent;
+  let fixture: ComponentFixture<OwnerListComponent>;
+  let ownerServiceSpy: jasmine.SpyObj<OwnerService>;
 
-it('should show error dialog and navigate back on resolver error', () => {
-  const mockDialog = spyOn(component as any, 'openDialog');
-  const mockNavigate = spyOn(component['router'], 'navigate');
-  
-  component['route'].data = of({
-    ownerDataResolver: {
-      error: 'Fake error'
-    }
+  beforeEach(async () => {
+    const spy = jasmine.createSpyObj('OwnerService', ['getOwners', 'deleteOwner', 'deleteOwnerInfo']);
+    await TestBed.configureTestingModule({
+      declarations: [OwnerListComponent],
+      providers: [
+        { provide: OwnerService, useValue: spy },
+        { provide: MatDialog, useValue: {} }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(OwnerListComponent);
+    component = fixture.componentInstance;
+    ownerServiceSpy = TestBed.inject(OwnerService) as jasmine.SpyObj<OwnerService>;
   });
 
-  component.ngOnInit();
-
-  expect(mockDialog).toHaveBeenCalledWith('Fake error');
-  expect(mockNavigate).toHaveBeenCalledWith(['/owners']);
-});
-
-it('should assign owner and customAttributes on success', () => {
-  component['route'].data = of({
-    ownerDataResolver: {
-      owner: {
-        customAttributesKeys: 'foo,bar,baz'
-      }
-    }
+  it('should create', () => {
+    expect(component).toBeTruthy();
   });
 
-  component.ngOnInit();
+  it('should call getOwners on ngOnInit', () => {
+    const owners = [{ countryCode: 'ES' }] as OwnerModel[];
+    ownerServiceSpy.getOwners.and.returnValue(of(owners));
+    component.ngOnInit();
+    expect(ownerServiceSpy.getOwners).toHaveBeenCalled();
+    expect(component.owners).toEqual(owners);
+  });
 
-  expect(component.owner).toBeTruthy();
-  expect(component.customAttributes).toEqual(['bar', 'baz', 'foo']); // sorted
+  it('should unsubscribe all in ngOnDestroy', () => {
+    const mockSub = jasmine.createSpyObj('Subscription', ['unsubscribe']);
+    component.sub = mockSub;
+    component.sub2 = mockSub;
+    component.sub3 = mockSub;
+    component.ngOnDestroy();
+    expect(mockSub.unsubscribe).toHaveBeenCalledTimes(3);
+  });
+
+  it('should filter owners by countryCode', () => {
+    component.owners = [
+      { countryCode: 'ES' },
+      { countryCode: 'FR' },
+      { countryCode: 'DE' }
+    ] as OwnerModel[];
+
+    const result = component.performFilter('fr');
+    expect(result.length).toBe(1);
+    expect(result[0].countryCode).toBe('FR');
+  });
+
+  it('should update pageTitle on onRatingClicked', () => {
+    component.onRatingClicked('Awesome!');
+    expect(component.pageTitle).toContain('Awesome!');
+  });
+
+  it('should call deleteOwner and refresh list if confirmed', () => {
+    spyOn(window, 'confirm').and.returnValue(true);
+    ownerServiceSpy.deleteOwner.and.returnValue(of(void 0));
+    ownerServiceSpy.getOwners.and.returnValue(of([]));
+
+    component.deleteOwner('XX');
+    expect(ownerServiceSpy.deleteOwner).toHaveBeenCalledWith('XX');
+    expect(ownerServiceSpy.getOwners).toHaveBeenCalled();
+  });
+
+  it('should skip deleteOwner if code is empty', () => {
+    const getSpy = spyOn(component, 'getOwners');
+    component.deleteOwner('');
+    expect(getSpy).toHaveBeenCalled();
+    expect(ownerServiceSpy.deleteOwner).not.toHaveBeenCalled();
+  });
+
+  it('should call deleteOwnerInfo and refresh list if confirmed', () => {
+    spyOn(window, 'confirm').and.returnValue(true);
+    ownerServiceSpy.deleteOwnerInfo.and.returnValue(of(void 0));
+    ownerServiceSpy.getOwners.and.returnValue(of([]));
+
+    component.deleteOwnerInfo('XX');
+    expect(ownerServiceSpy.deleteOwnerInfo).toHaveBeenCalledWith('XX');
+    expect(ownerServiceSpy.getOwners).toHaveBeenCalled();
+  });
+
+  it('should skip deleteOwnerInfo if code is empty', () => {
+    const getSpy = spyOn(component, 'getOwners');
+    component.deleteOwnerInfo('');
+    expect(getSpy).toHaveBeenCalled();
+    expect(ownerServiceSpy.deleteOwnerInfo).not.toHaveBeenCalled();
+  });
 });
 
-it('should split and sort custom attributes correctly', () => {
-  const result = component.splitCustomAttributes('z,b,a');
-  expect(result).toEqual(['a', 'b', 'z']);
-});
 
-it('should navigate to country delegations on showCountryDelegations', () => {
-  component.owner = { countryCode: 'ES' } as any;
-  const routerSpy = spyOn(component['router'], 'navigate');
+Me da este error?
 
-  component.showCountryDelegations();
-
-  expect(routerSpy).toHaveBeenCalledWith(['/owners', 'ES', 'countryDelegations']);
-});
-
-it('should navigate back on onBack', () => {
-  const routerSpy = spyOn(component['router'], 'navigate');
-  component.onBack();
-  expect(routerSpy).toHaveBeenCalledWith(['/owners']);
-});
-
-it('should call getOwner and assign data', () => {
-  const fakeOwner = { countryCode: 'ES' };
-  const ownerServiceSpy = spyOn(component['ownerService'], 'getOwner').and.returnValue(of(fakeOwner as any));
-
-  component.getOwner('ES');
-
-  expect(ownerServiceSpy).toHaveBeenCalledWith('ES');
-  expect(component.owner).toEqual(fakeOwner as any);
-});
+[OwnerListComponent logic](http://localhost:9876/context.html?spec=OwnerListComponent%20logic)
+TypeError: this.dialog.open is not a function
+    at OwnerListComponent.openDialog (http://localhost:9876/_karma_webpack_/webpack:/src/app/core/componentBase.ts:19:37)
+    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/owners/owner-list.component.ts:64:50)
+    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
+    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
+    at SafeSubscriber.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:31:18)
+    at Observable._subscribe (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/observable/innerFrom.js:51:24)
+    at Observable._trySubscribe (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Observable.js:37:25)
+    at cb (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Observable.js:31:30)
+    at errorContext (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/util/errorContext.js:19:9)
+    at Observable.subscribe (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Observable.js:22:21)
+TypeError: this.dialog.open is not a function
+    at OwnerListComponent.openDialog (http://localhost:9876/_karma_webpack_/webpack:/src/app/core/componentBase.ts:19:37)
+    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/owners/owner-list.component.ts:79:50)
+    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
+    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
+    at SafeSubscriber.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:31:18)
+    at Observable._subscribe (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/observable/innerFrom.js:51:24)
+    at Observable._trySubscribe (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Observable.js:37:25)
+    at cb (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Observable.js:31:30)
+    at errorContext (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/util/errorContext.js:19:9)
+    at Observable.subscribe (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Observable.js:22:21)
