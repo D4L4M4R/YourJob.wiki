@@ -1,80 +1,70 @@
-Ahora necesito cubrir el 80% de esto:
+it('should unsubscribe on ngOnDestroy', () => {
+  component.sub = { unsubscribe: jasmine.createSpy() } as any;
+  component.sub2 = { unsubscribe: jasmine.createSpy() } as any;
 
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
-import { ActivatedRoute, Router } from '@angular/router';
-import { EntityTrackerError } from '../core/entityTrackerError';
-import { OwnerService } from './owner.service';
-import { OwnerModel, OwnerResolved } from '../model/ownerModel';
-import { Subscription } from 'rxjs';
-import { ComponentBase } from "src/app/core/componentBase";
+  component.ngOnDestroy();
 
-@Component({
-  templateUrl: './owner-detail.component.html',
-  styleUrls: ['./owner-detail.component.css']
-})
-export class OwnerDetailComponent extends ComponentBase implements OnInit, OnDestroy {
-  pageTitle = 'Owner Detail';
-  errorMessage = '';
-  owner!: OwnerModel | undefined;
-  sub: Subscription | undefined;
-  sub2: Subscription | undefined;
-  customAttributes: string[] = [];
-  constructor(private route: ActivatedRoute,
-    private router: Router,
-    private ownerService: OwnerService,
-    dialog: MatDialog) {
-    super(dialog);
-  }
-  ngOnDestroy(): void {
-    if (this.sub)
-      this.sub.unsubscribe();
-    if (this.sub2)
-      this.sub2.unsubscribe();
-  }
+  expect(component.sub!.unsubscribe).toHaveBeenCalled();
+  expect(component.sub2!.unsubscribe).toHaveBeenCalled();
+});
 
-  ngOnInit(): void {
-    this.sub = this.route.data.subscribe(
-      data => {
-        const ownerResolved: OwnerResolved = data['ownerDataResolver'];
-        if (ownerResolved.error) {
-          this.openDialog(ownerResolved.error);
-          this.onBack();
-        }
-        if (ownerResolved.owner) {
-          this.owner = ownerResolved.owner;
-          console.log(this.owner);
-          if (this.owner?.customAttributesKeys)
-            this.customAttributes = this.splitCustomAttributes(this.owner.customAttributesKeys);
-        }
-      }
-    );
-  }
-  splitCustomAttributes(customAttributes: string): string[] {
-    const result: string[] = [];
-    if (customAttributes) {
-      let parts = customAttributes.split(',');
-      parts.forEach((p) => {
-        if (p && p !== '')
-          result.push(p);
-      });
-      return result.sort((a, b) => a!.localeCompare(b!));
+it('should show error dialog and navigate back on resolver error', () => {
+  const mockDialog = spyOn(component as any, 'openDialog');
+  const mockNavigate = spyOn(component['router'], 'navigate');
+  
+  component['route'].data = of({
+    ownerDataResolver: {
+      error: 'Fake error'
     }
-    return result;
-  }
-  showCountryDelegations(): void {
-    //send criteria to the service
-    this.router.navigate(['/owners', this.owner?.countryCode, 'countryDelegations']);
-  }
-  getOwner(code: string): void {
-    this.sub2 = this.ownerService.getOwner(code).subscribe({
-      next: owner => this.owner = <OwnerModel>owner,
-      error: err => (error: EntityTrackerError) => this.onSaveError(error)
-    });
-  }
+  });
 
+  component.ngOnInit();
 
-  onBack(): void {
-    this.router.navigate(['/owners']);
-  }
-}
+  expect(mockDialog).toHaveBeenCalledWith('Fake error');
+  expect(mockNavigate).toHaveBeenCalledWith(['/owners']);
+});
+
+it('should assign owner and customAttributes on success', () => {
+  component['route'].data = of({
+    ownerDataResolver: {
+      owner: {
+        customAttributesKeys: 'foo,bar,baz'
+      }
+    }
+  });
+
+  component.ngOnInit();
+
+  expect(component.owner).toBeTruthy();
+  expect(component.customAttributes).toEqual(['bar', 'baz', 'foo']); // sorted
+});
+
+it('should split and sort custom attributes correctly', () => {
+  const result = component.splitCustomAttributes('z,b,a');
+  expect(result).toEqual(['a', 'b', 'z']);
+});
+
+it('should navigate to country delegations on showCountryDelegations', () => {
+  component.owner = { countryCode: 'ES' } as any;
+  const routerSpy = spyOn(component['router'], 'navigate');
+
+  component.showCountryDelegations();
+
+  expect(routerSpy).toHaveBeenCalledWith(['/owners', 'ES', 'countryDelegations']);
+});
+
+it('should navigate back on onBack', () => {
+  const routerSpy = spyOn(component['router'], 'navigate');
+  component.onBack();
+  expect(routerSpy).toHaveBeenCalledWith(['/owners']);
+});
+
+it('should call getOwner and assign data', () => {
+  const fakeOwner = { countryCode: 'ES' };
+  const ownerServiceSpy = spyOn(component['ownerService'], 'getOwner').and.returnValue(of(fakeOwner as any));
+
+  component.getOwner('ES');
+
+  expect(ownerServiceSpy).toHaveBeenCalledWith('ES');
+  expect(component.owner).toEqual(fakeOwner as any);
+});
