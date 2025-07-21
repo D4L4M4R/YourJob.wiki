@@ -1,258 +1,130 @@
-Ahora necesito cubrir este (inclusos los métodos privados si se puede):
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { OrderSearcherComponent } from './orderSearcher.component';
+import { ActivatedRoute, Router } from '@angular/router';
+import { DatePipe } from '@angular/common';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
+import { NgForm, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { AuthService } from '../../core/auth.service';
+import { OwnersService } from '../../shared/owners/owners.service';
+import { PricingListService } from '../../shared/pricingList/pricingList.service';
+import { OrderService } from '../orders.service';
+import { NavigatorService } from 'src/app/core/navigator.service';
+import { PolicyTypes } from '../../core/common';
 
-import { Component, OnDestroy, ViewChild } from "@angular/core";
-import { Subject, Subscription, switchMap } from "rxjs";
-import { PageEvent } from '@angular/material/paginator';
-import { FormGroup, FormControl, NgForm } from '@angular/forms';
-import { DatePipe } from "@angular/common";
-import { MatDialog } from "@angular/material/dialog";
-import { SimpleDialogComponent } from "../../shared/simple-dialog/simple-dialog.component";
-import { OrderService } from "../orders.service";
-import { AuthService } from "../../core/auth.service";
-import { PolicyTypes } from "../../core/common";
-import { ActivatedRoute, ParamMap, Router } from "@angular/router";
-import { OwnersService } from "../../shared/owners/owners.service";
-import { PricingListService } from "../../shared/pricingList/pricingList.service";
-import { OrdersCriteria } from "../order";
-import { EnumOrderStatus } from "../../enums/enumOrderStatus";
-import { NavigatorService } from "src/app/core/navigator.service";
-import { OwnerQueryProcessed } from "src/app/shared/owners/owner";
+describe('OrderSearcherComponent', () => {
+  let component: OrderSearcherComponent;
+  let fixture: ComponentFixture<OrderSearcherComponent>;
 
+  let ownersServiceMock: any;
+  let routerMock: any;
+  let authServiceMock: any;
+  let orderServiceMock: any;
+  let navigatorMock: any;
 
-@Component({
-    templateUrl: './orderSearcher.component.html'
-})
+  beforeEach(async () => {
+    ownersServiceMock = {
+      ownerComponentQueryParameterAction$: of({ executeQuery: true })
+    };
+    routerMock = jasmine.createSpyObj('Router', ['navigate']);
+    authServiceMock = jasmine.createSpyObj('AuthService', ['authorize']);
+    orderServiceMock = jasmine.createSpyObj('OrderService', ['criteriaChanged']);
+    navigatorMock = jasmine.createSpyObj('NavigatorService', ['setPreviousUrl']);
 
-export class OrderSearcherComponent implements OnDestroy {
-    @ViewChild('subForm', {static: true}) form: NgForm | undefined;
-    orderCriteria: OrdersCriteria | undefined;
-    sub: Subscription|undefined;
-    sub2: Subscription|undefined;
-    //To set up the owner component
-    showCountries: boolean = true;
-    showBrands: boolean = false;
-    showMarketplaces: boolean = true;
+    await TestBed.configureTestingModule({
+      declarations: [OrderSearcherComponent],
+      imports: [FormsModule, ReactiveFormsModule],
+      providers: [
+        { provide: ActivatedRoute, useValue: { queryParamMap: of(new Map<string, string>().set('orderId', '123')) } },
+        { provide: MatDialog, useValue: {} },
+        { provide: OwnersService, useValue: ownersServiceMock },
+        { provide: Router, useValue: routerMock },
+        { provide: AuthService, useValue: authServiceMock },
+        { provide: OrderService, useValue: orderServiceMock },
+        { provide: PricingListService, useValue: {} },
+        { provide: NavigatorService, useValue: navigatorMock },
+        DatePipe
+      ]
+    }).compileComponents();
 
-    //html fields
-    ownerId: string = '';
-    countryId: string = '';
-    marketplaceId: string = '';
+    fixture = TestBed.createComponent(OrderSearcherComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
 
-    filterOrderId: string = '';
+  it('should create the component', () => {
+    expect(component).toBeTruthy();
+  });
 
-    status: string = '';
-    statusEnum = EnumOrderStatus;
-    statusKeysNumbers: number[] = [];
-    
-    filterCampaignId: string = '';
-    filterCustomerVehicle: string = '';
-    purchaseRange = new FormGroup({
-        start: new FormControl(),
-        end: new FormControl()
-    });
-    lastUpdateRange = new FormGroup({
-        start: new FormControl(),
-        end: new FormControl()
-    });
-    haveInsuranceReference:boolean=false;
-    insuranceReference:string='';
-    havePlateNumber:boolean=false;
-    plateNumber:string='';
+  it('should call setPreviousUrl and perform filter on init if executeQuery is true', () => {
+    component.ngOnInit();
+    expect(navigatorMock.setPreviousUrl).toHaveBeenCalled();
+    expect(orderServiceMock.criteriaChanged).toHaveBeenCalled();
+  });
 
-    policyTypesEnum = PolicyTypes;
-    pageEvent: PageEvent | undefined;
-    pageIndex: number = 0;
-    pageSize: number = 10;
+  it('should reset paginator and mark form as pristine', () => {
+    component.form = { form: jasmine.createSpyObj('NgForm', ['markAsPristine']) } as any;
+    component.resetPaginator();
+    expect(component.pageIndex).toBe(0);
+    expect(component.form?.form.markAsPristine).toHaveBeenCalled();
+  });
 
-    purchaseRangeStart: string='';
-    purchaseRangeEnd: string='';
-    lastUpdateRangeStart: string='';
-    lastUpdateRangeEnd: string='';
-    orderField: string='';
-    orderDirection: string='';
+  it('should authorize using auth service', () => {
+    authServiceMock.authorize.and.returnValue(true);
+    const result = component.authorize(PolicyTypes.OrderView);
+    expect(result).toBeTrue();
+    expect(authServiceMock.authorize).toHaveBeenCalledWith(PolicyTypes.OrderView);
+  });
 
-    private errorMessageSubject = new Subject<string>();
-    errorMessage$ = this.errorMessageSubject.asObservable();
+  it('should update owner data and mark form as dirty if changed', () => {
+    component.form = { form: jasmine.createSpyObj('NgForm', ['markAsDirty']) } as any;
+    component.ownerId = 'OLD';
+    component.countryId = 'OLD';
+    component.marketplaceId = 'OLD';
 
-    constructor(public dialog: MatDialog, private orderSearcherService: OrderService, private router:Router,
-        private route:ActivatedRoute, public datePipe: DatePipe, private authService: AuthService,private ownersService:OwnersService,
-        private pricingsListService: PricingListService, private navService : NavigatorService) {
+    component.onOwnersChanged({ ownerId: 'NEW', countryId: 'NEW', marketplaceId: 'NEW', setDirty: true });
 
-        var orderStatusKeys = Object.keys(this.statusEnum).filter(f => !isNaN(Number(f)));
-        this.statusKeysNumbers = [...orderStatusKeys.map(function (item) {
-            return Number(item);
-        })];
-    }    
-    ngOnInit() {
+    expect(component.ownerId).toBe('NEW');
+    expect(component.form?.form.markAsDirty).toHaveBeenCalled();
+  });
 
-        this.navService.setPreviousUrl(location.pathname);
-       
-        let performFilter = false;
-        this.sub = this.ownersService.ownerComponentQueryParameterAction$.pipe(
-        switchMap((ownerData) => 
-        {
-            performFilter = ((ownerData as OwnerQueryProcessed).executeQuery);
-            return this.route.queryParamMap;   
+  it('should clear purchase date and mark form as dirty', () => {
+    const event = new Event('click');
+    spyOn(event, 'stopPropagation');
+    component.form = { form: jasmine.createSpyObj('NgForm', ['markAsDirty']) } as any;
 
-        })).subscribe((params) =>
-        {
-            this.processLocalQuery(params);
-            this.form?.form.markAsPristine();
-            if(performFilter)
-                this.performFilter(); 
-        }); 
-    }
-    
-    ngOnDestroy(): void {
-        if(this.sub)
-            this.sub.unsubscribe();
-        if(this.sub2)
-            this.sub2.unsubscribe();
-    }
-    
-    openDialog(message: string): void {
-        this.dialog.open(SimpleDialogComponent, {
-            data: message
-        });
-    }
-    onOwnersChanged(data: any){
-        let setDirty:boolean=false;
-        setDirty = (this.ownerId !== data.ownerId || this.countryId !== data.countryId || this.marketplaceId !== data.marketplaceId);
-        this.ownerId = data.ownerId;
-        this.countryId = data.countryId;
-        this.marketplaceId = data.marketplaceId;  
-        if(setDirty && data.setDirty)
-        {
-            this.form?.form.markAsDirty(); 
-        }
-    }
+    component.clearPurchaseDate(event);
+    expect(event.stopPropagation).toHaveBeenCalled();
+    expect(component.purchaseRange.get('start')?.value).toBeNull();
+    expect(component.form?.form.markAsDirty).toHaveBeenCalled();
+  });
 
-    clearPurchaseDate($event: Event) {
-        $event.stopPropagation();
-        this.form?.form.markAsDirty(); 
-        this.purchaseRange = new FormGroup({
-            start: new FormControl(),
-            end: new FormControl()
-        });
-    }
-    clearLastUpdateDate($event: Event) {
-        $event.stopPropagation();
-        this.form?.form.markAsDirty(); 
-        this.lastUpdateRange = new FormGroup({
-            start: new FormControl(),
-            end: new FormControl()
-        });
-    }
-    onChange($event:any)
-    {
-      this.form?.form.markAsDirty(); 
-    }
-    protected onPerformSearch(): void {
-        this.resetPaginator();
-        this.performFilter();
-    }
-    resetPaginator() {
-        this.pageIndex = 0;
-        this.form?.form.markAsPristine();
-    }
-    authorize(policy: PolicyTypes): boolean {
-        return this.authService.authorize(policy);
-    }
+  it('should clear last update date and mark form as dirty', () => {
+    const event = new Event('click');
+    spyOn(event, 'stopPropagation');
+    component.form = { form: jasmine.createSpyObj('NgForm', ['markAsDirty']) } as any;
 
-    private performFilter(): void {
-        let crs = this.purchaseRange.value.start;
-        if (crs !== undefined) {
-            this.purchaseRangeStart = this.datePipe.transform(crs, 'yyyy-MM-dd')??'';
-        }
+    component.clearLastUpdateDate(event);
+    expect(event.stopPropagation).toHaveBeenCalled();
+    expect(component.lastUpdateRange.get('start')?.value).toBeNull();
+    expect(component.form?.form.markAsDirty).toHaveBeenCalled();
+  });
 
-        let cre = this.purchaseRange.value.end;
-        if (cre !== undefined) {
-            this.purchaseRangeEnd = this.datePipe.transform(cre, 'yyyy-MM-dd')??'';
-        }
+  it('should mark form as dirty on change', () => {
+    component.form = { form: jasmine.createSpyObj('NgForm', ['markAsDirty']) } as any;
+    component.onChange({});
+    expect(component.form?.form.markAsDirty).toHaveBeenCalled();
+  });
 
-        let mrs = this.lastUpdateRange.value.start;
-        if (mrs !== undefined) {
-            this.lastUpdateRangeStart = this.datePipe.transform(mrs, 'yyyy-MM-dd')??'';
-        }
+  it('should build OrdersCriteria and call criteriaChanged in performFilter', () => {
+    component.ownerId = 'owner';
+    component.countryId = 'country';
+    component.marketplaceId = 'market';
+    component.haveInsuranceReference = true;
+    component.havePlateNumber = true;
+    (component as any).performFilter();
+    expect(orderServiceMock.criteriaChanged).toHaveBeenCalled();
+    expect(component.orderCriteria?.ownerId).toBe('owner');
+  });
 
-        let mre = this.lastUpdateRange.value.end;
-        if (mre !== undefined) {
-            this.lastUpdateRangeEnd = this.datePipe.transform(mre, 'yyyy-MM-dd')??'';
-        }
-
-        if (this.ownerId == "") {
-            this.ownerId = "ALL";
-        }
-        let haveInsuranceReferenceAPI = "off";
-        let havePlateNumberAPI = "off";
-        if(this.haveInsuranceReference){
-            haveInsuranceReferenceAPI = "on";
-        }
-        if(this.havePlateNumber){
-            havePlateNumberAPI = "on";
-        }
-        this.orderCriteria = new OrdersCriteria(this.ownerId, this.countryId, this.marketplaceId, this.filterOrderId,
-            this.status, this.filterCampaignId, this.filterCustomerVehicle, this.purchaseRangeStart, this.purchaseRangeEnd,
-            this.lastUpdateRangeStart, this.lastUpdateRangeEnd, haveInsuranceReferenceAPI, this.insuranceReference, havePlateNumberAPI,
-            this.plateNumber, this.pageIndex, this.pageSize, '', '');
-        this.orderSearcherService.criteriaChanged(this.orderCriteria);
-    } 
-   
-    private processLocalQuery(params:ParamMap) {
-        if( params.get('orderId'))
-        {
-            this.filterOrderId = params.get('orderId')!;
-        }
-        if( params.get('status'))
-        {
-            this.status = params.get('status')!;
-        }        
-        if( params.get('campaignId'))
-        {
-            this.filterCampaignId = params.get('campaignId')!;
-        }
-        if( params.get('customerVehicle'))
-        {
-            this.filterCustomerVehicle = params.get('customerVehicle')!;
-        }        
-        if (params.get('purchaseRangeStart') || params.get('purchaseRangeEnd')) {
-            this.purchaseRange.patchValue(
-                {
-                    start: params.get('purchaseRangeStart') ?? '',
-                    end: params.get('purchaseRangeEnd') ?? ''
-                });
-        }
-        if (params.get('lastUpdateRangeStart') || params.get('lastUpdateRangeEnd')) {
-            this.lastUpdateRange.patchValue(
-                {
-                    start: params.get('lastUpdateRangeStart') ?? '',
-                    end: params.get('lastUpdateRangeEnd') ?? ''
-                });
-        }
-        if( params.get('haveInsuranceReference'))
-        {
-            this.haveInsuranceReference = (params.get('haveInsuranceReference')! =="on") ? true : false;
-        }
-        if( params.get('insuranceReference'))
-        {
-            this.insuranceReference = params.get('insuranceReference')!;
-        }
-        if( params.get('havePlateNumber'))
-        {
-            this.havePlateNumber = (params.get('havePlateNumber')! =="on") ? true : false;
-        }
-        if( params.get('plateNumber'))
-        {
-            this.plateNumber = params.get('plateNumber')!;
-        }
-        if( params.get('pageNumber') && !isNaN(+params.get('pageNumber')!))
-        {
-            this.pageIndex = +params.get('pageNumber')!;
-        }
-        if(params.get('pageSize') && !isNaN(+params.get('pageSize')!))
-        {
-            this.pageSize = +params.get('pageSize')!;
-        } 
-    }
-
-}
+});
