@@ -1,161 +1,84 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Step2OrderExchangeComponent } from './step2OrderExchange.component';
-import { OrderService } from '../orders.service';
-import { NavigatorService } from 'src/app/core/navigator.service';
-import { ActivatedRoute, Router } from '@angular/router';
-import { of, throwError, Subscription } from 'rxjs';
-import { DatePipe } from '@angular/common';
-import { EntityTrackerError } from 'src/app/core/entityTrackerError';
-import { MatDialogModule } from '@angular/material/dialog';
-
-describe('Step2OrderExchangeComponent', () => {
-  let component: Step2OrderExchangeComponent;
-  let fixture: ComponentFixture<Step2OrderExchangeComponent>;
-  let mockOrderService: any;
-  let mockRouter: any;
-  let mockRoute: any;
-
-  const leftOrder = { id: 123, owner: 'OWNER', omegaId: 'OID' };
-  const rightOrder = { mkOrderId: 'MKID', owner: 'OWNER' };
-
-  beforeEach(async () => {
-    mockOrderService = jasmine.createSpyObj('OrderService', ['exchange', 'stepCriteriaChanged']);
-    mockRouter = jasmine.createSpyObj('Router', ['navigate']);
-    mockRoute = {
-      snapshot: {
-        queryParams: {
-          newStatus: 'DELIVERED',
-          cancelOldOrder: true,
-          reason: 'Broken'
-        }
-      },
-      parent: {
-        data: of({
-          resolvedData: {
-            allOrderDataModel: {
-              leftOrder,
-              rightOrder
-            }
-          }
-        })
-      }
-    };
-
-    await TestBed.configureTestingModule({
-      declarations: [Step2OrderExchangeComponent],
-      providers: [
-        { provide: OrderService, useValue: mockOrderService },
-        { provide: NavigatorService, useValue: {} },
-        { provide: ActivatedRoute, useValue: mockRoute },
-        { provide: Router, useValue: mockRouter },
-        DatePipe
-      ],
-      imports: [MatDialogModule]
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(Step2OrderExchangeComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should initialize and read queryParams on ngOnInit', () => {
-    expect(component.newStatus).toBe('DELIVERED');
-    expect(component.cancelOldOrder).toBeTrue();
-    expect(component.reason).toBe('Broken');
-    expect(component.allOrderDataModel).toBeDefined();
-  });
-
-  it('should navigate to step1 if rightOrder is undefined', () => {
-    mockRoute.parent.data = of({
-      resolvedData: {
-        allOrderDataModel: {
-          leftOrder,
-          rightOrder: undefined
-        }
-      }
-    });
-    fixture = TestBed.createComponent(Step2OrderExchangeComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-
-    component.ngOnInit();
-
-    expect(mockRouter.navigate).toHaveBeenCalledWith([
-      '/orders', 123, 'OWNER', 'exchange', 'step1'
-    ]);
-  });
-
-  it('should call stepCriteriaChanged in ngAfterViewInit', () => {
-    component.ngAfterViewInit();
-    // simulate timer
-    jasmine.clock().install();
-    jasmine.clock().tick(1);
-    expect(mockOrderService.stepCriteriaChanged).toHaveBeenCalledWith("2");
-    jasmine.clock().uninstall();
-  });
-
-  it('should navigate to step1 and clear rightOrder in onClickBack()', () => {
-    component.allOrderDataModel = { leftOrder, rightOrder } as any;
-    component.onClickBack();
-    expect(component.allOrderDataModel!.rightOrder).toBeUndefined();
-    expect(mockRouter.navigate).toHaveBeenCalledWith([
-      '/orders', 123, 'OWNER', 'exchange', 'step1'
-    ]);
-  });
-
-  it('should handle successful exchange', () => {
-    component.allOrderDataModel = { leftOrder, rightOrder } as any;
-    component.newStatus = 'DELIVERED';
-    component.reason = 'Test reason';
-    component.cancelOldOrder = false;
-
-    mockOrderService.exchange.and.returnValue(of({}));
-
-    component.exchange();
-
-    expect(component.allOrderDataModel.result).toBe('Order changed correctly');
-    expect(mockRouter.navigate).toHaveBeenCalledWith([
-      '/orders', 123, 'OWNER', 'exchange', 'step3'
-    ]);
-  });
-
-  it('should handle failed exchange', () => {
-    const error = new EntityTrackerError();
-    error.friendlyMessage = 'Some error';
-    component.allOrderDataModel = { leftOrder, rightOrder } as any;
-    component.newStatus = 'DELIVERED';
-    component.reason = 'Out of stock';
-    component.cancelOldOrder = false;
-
-    mockOrderService.exchange.and.returnValue(throwError(() => error));
-
-    component.exchange();
-
-    expect(component.allOrderDataModel.error).toBe('Some error');
-    expect(component.allOrderDataModel.result).toBeUndefined();
-    expect(mockRouter.navigate).toHaveBeenCalledWith(
-      ['/orders', 123, 'OWNER', 'exchange', 'step3'],
-      {
-        queryParams: {
-          newStatus: 'DELIVERED',
-          cancelOldOrder: false,
-          reason: 'Out of stock'
-        }
-      }
-    );
-  });
-
-  it('should unsubscribe on destroy', () => {
-    const fakeSub = new Subscription();
-    const fakeExchangeSub = new Subscription();
-    component.sub = fakeSub;
-    component.exchangeSub = fakeExchangeSub;
-    const unsubSpy1 = spyOn(fakeSub, 'unsubscribe');
-    const unsubSpy2 = spyOn(fakeExchangeSub, 'unsubscribe');
-
-    component.ngOnDestroy();
-
-    expect(unsubSpy1).toHaveBeenCalled();
-    expect(unsubSpy2).toHaveBeenCalled();
-  });
-});
+[Step2OrderExchangeComponent](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent) > [should navigate to step1 and clear rightOrder in onClickBack()](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent%20should%20navigate%20to%20step1%20and%20clear%20rightOrder%20in%20onClickBack())
+TypeError: Cannot read properties of undefined (reading 'campaignName')
+    at templateFn (ng:///Step2OrderExchangeComponent.js:94:124)
+    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
+    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13777:13)
+    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
+    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
+    at detectChangesInComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13942:5)
+    at detectChangesInChildComponents (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:14006:9)
+    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13831:13)
+    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
+    at detectChangesInViewWhileDirty (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13688:9)
+[Step2OrderExchangeComponent](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent) > [should handle successful exchange](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent%20should%20handle%20successful%20exchange)
+TypeError: Cannot read properties of undefined (reading 'campaignName')
+    at templateFn (ng:///Step2OrderExchangeComponent.js:94:124)
+    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
+    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13777:13)
+    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
+    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
+    at detectChangesInComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13942:5)
+    at detectChangesInChildComponents (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:14006:9)
+    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13831:13)
+    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
+    at detectChangesInViewWhileDirty (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13688:9)
+[Step2OrderExchangeComponent](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent) > [should navigate to step1 if rightOrder is undefined](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent%20should%20navigate%20to%20step1%20if%20rightOrder%20is%20undefined)
+TypeError: Cannot read properties of undefined (reading 'campaignName')
+    at templateFn (ng:///Step2OrderExchangeComponent.js:94:124)
+    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
+    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13777:13)
+    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
+    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
+    at detectChangesInComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13942:5)
+    at detectChangesInChildComponents (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:14006:9)
+    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13831:13)
+    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
+    at detectChangesInViewWhileDirty (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13688:9)
+[Step2OrderExchangeComponent](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent) > [should call stepCriteriaChanged in ngAfterViewInit](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent%20should%20call%20stepCriteriaChanged%20in%20ngAfterViewInit)
+TypeError: Cannot read properties of undefined (reading 'campaignName')
+    at templateFn (ng:///Step2OrderExchangeComponent.js:94:124)
+    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
+    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13777:13)
+    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
+    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
+    at detectChangesInComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13942:5)
+    at detectChangesInChildComponents (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:14006:9)
+    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13831:13)
+    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
+    at detectChangesInViewWhileDirty (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13688:9)
+[Step2OrderExchangeComponent](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent) > [should initialize and read queryParams on ngOnInit](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent%20should%20initialize%20and%20read%20queryParams%20on%20ngOnInit)
+TypeError: Cannot read properties of undefined (reading 'campaignName')
+    at templateFn (ng:///Step2OrderExchangeComponent.js:94:124)
+    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
+    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13777:13)
+    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
+    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
+    at detectChangesInComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13942:5)
+    at detectChangesInChildComponents (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:14006:9)
+    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13831:13)
+    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
+    at detectChangesInViewWhileDirty (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13688:9)
+[Step2OrderExchangeComponent](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent) > [should handle failed exchange](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent%20should%20handle%20failed%20exchange)
+TypeError: Cannot read properties of undefined (reading 'campaignName')
+    at templateFn (ng:///Step2OrderExchangeComponent.js:94:124)
+    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
+    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13777:13)
+    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
+    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
+    at detectChangesInComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13942:5)
+    at detectChangesInChildComponents (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:14006:9)
+    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13831:13)
+    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
+    at detectChangesInViewWhileDirty (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13688:9)
+[Step2OrderExchangeComponent](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent) > [should unsubscribe on destroy](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent%20should%20unsubscribe%20on%20destroy)
+TypeError: Cannot read properties of undefined (reading 'campaignName')
+    at templateFn (ng:///Step2OrderExchangeComponent.js:94:124)
+    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
+    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13777:13)
+    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
+    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
+    at detectChangesInComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13942:5)
+    at detectChangesInChildComponents (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:14006:9)
+    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13831:13)
+    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
+    at detectChangesInViewWhileDirty (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13688:9)
