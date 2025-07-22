@@ -1,81 +1,110 @@
-Y lo mismo con este:
-
-import { DatePipe } from '@angular/common';
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription } from 'rxjs';
-import { AuthService } from 'src/app/core/auth.service';
-import { AllOrderDataModel } from '../order';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { OrderExchangeComponent } from './orderExchange.component';
+import { ActivatedRoute } from '@angular/router';
+import { of, Subscription, Subject } from 'rxjs';
+import { MatDialogModule } from '@angular/material/dialog';
 import { OrderService } from '../orders.service';
 import { NavigatorService } from 'src/app/core/navigator.service';
+import { DatePipe } from '@angular/common';
+import { MsalService, MSAL_INSTANCE, MSAL_GUARD_CONFIG, MSAL_INTERCEPTOR_CONFIG } from '@azure/msal-angular';
+import { MSALInstanceFactory, MSALGuardConfigFactory, MSALInterceptorConfigFactory } from 'src/app/app.module';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 
-@Component({
-  selector: 'orderExchange',
-  templateUrl: 'orderExchange.component.html',
-  styleUrls: ["./../../../tabs.css"]
-})
-export class OrderExchangeComponent implements OnInit, OnDestroy {
+describe('OrderExchangeComponent', () => {
+  let component: OrderExchangeComponent;
+  let fixture: ComponentFixture<OrderExchangeComponent>;
+  let stepSubject: Subject<number>;
 
-  sub: Subscription | undefined;
-  stepsSub: Subscription | undefined;
+  const mockAllOrderDataModel = {
+    leftOrder: { id: 1, owner: 'OWNER' },
+    rightOrder: { id: 2, owner: 'OWNER' }
+  };
 
-  allOrderDataModel: AllOrderDataModel | undefined;
+  beforeEach(() => {
+    stepSubject = new Subject<number>();
 
-  step1: string = "disabled";
-  step2: string = "disabled";
-  step3: string = "disabled";
-
-  constructor(public dialog: MatDialog, private orderSearcherService: OrderService,
-    private route: ActivatedRoute, private router: Router, public datePipe: DatePipe,
-    private authService: AuthService, private orderService: OrderService, private navService: NavigatorService) {
-  }
-
-  ngOnInit() {
-    this.sub = this.route.data.subscribe(data => {
-      this.allOrderDataModel = data['resolvedData'].allOrderDataModel;
+    const mockOrderService = jasmine.createSpyObj('OrderService', ['step$'], {
+      step$: stepSubject.asObservable()
     });
 
-    this.SetStep(1);
-
-    this.stepsSub = this.orderService.step$.subscribe(
-      {
-        next: (step) => {
-          this.SetStep(+step);
+    TestBed.configureTestingModule({
+      declarations: [OrderExchangeComponent],
+      providers: [
+        { provide: OrderService, useValue: mockOrderService },
+        { provide: NavigatorService, useValue: {} },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            data: of({ resolvedData: { allOrderDataModel: mockAllOrderDataModel } })
+          }
         },
-        error: (error) => console.log(error)
-      });
-  }
+        MsalService,
+        DatePipe,
+        { provide: MSAL_INSTANCE, useFactory: MSALInstanceFactory },
+        { provide: MSAL_GUARD_CONFIG, useFactory: MSALGuardConfigFactory },
+        { provide: MSAL_INTERCEPTOR_CONFIG, useFactory: MSALInterceptorConfigFactory },
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting()
+      ],
+      imports: [MatDialogModule]
+    }).compileComponents();
 
-  SetStep(page: number) {
-    switch (page) {
-      case 1:
-        this.step1 = "active";
-        this.step2 = "finish";
-        this.step3 = "finish";
-        break;
-      case 2:
-        this.step1 = "finish";
-        this.step2 = "active";
-        this.step3 = "finish";
-        break;
-      case 3:
-        this.step1 = "finish";
-        this.step2 = "finish";
-        this.step3 = "active";
-        break;
-      default:
-        this.step1 = "disabled";
-        this.step2 = "disabled";
-        this.step3 = "disabled";
-        break;
-    }
-  }
+    fixture = TestBed.createComponent(OrderExchangeComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
 
-  ngOnDestroy(): void {
-    if (this.sub)
-      this.sub.unsubscribe();
-    if (this.stepsSub)
-      this.stepsSub.unsubscribe();
-  }
-}
+  it('should initialize with resolved data and call SetStep with 1', () => {
+    expect(component.allOrderDataModel).toEqual(mockAllOrderDataModel);
+    expect(component.step1).toBe('active');
+    expect(component.step2).toBe('finish');
+    expect(component.step3).toBe('finish');
+  });
+
+  it('should update steps on SetStep(2)', () => {
+    component.SetStep(2);
+    expect(component.step1).toBe('finish');
+    expect(component.step2).toBe('active');
+    expect(component.step3).toBe('finish');
+  });
+
+  it('should update steps on SetStep(3)', () => {
+    component.SetStep(3);
+    expect(component.step1).toBe('finish');
+    expect(component.step2).toBe('finish');
+    expect(component.step3).toBe('active');
+  });
+
+  it('should reset steps on SetStep(0)', () => {
+    component.SetStep(0);
+    expect(component.step1).toBe('disabled');
+    expect(component.step2).toBe('disabled');
+    expect(component.step3).toBe('disabled');
+  });
+
+  it('should react to step$ changes', () => {
+    stepSubject.next(2);
+    expect(component.step1).toBe('finish');
+    expect(component.step2).toBe('active');
+    expect(component.step3).toBe('finish');
+
+    stepSubject.next(3);
+    expect(component.step1).toBe('finish');
+    expect(component.step2).toBe('finish');
+    expect(component.step3).toBe('active');
+  });
+
+  it('should unsubscribe on destroy', () => {
+    component.sub = new Subscription();
+    component.stepsSub = new Subscription();
+
+    const spy1 = spyOn(component.sub, 'unsubscribe');
+    const spy2 = spyOn(component.stepsSub, 'unsubscribe');
+
+    component.ngOnDestroy();
+
+    expect(spy1).toHaveBeenCalled();
+    expect(spy2).toHaveBeenCalled();
+  });
+});
