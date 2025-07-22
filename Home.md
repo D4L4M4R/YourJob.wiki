@@ -124,78 +124,7 @@ fdescribe('Step2OrderExchangeComponent', () => {
         expect(component.allOrderDataModel?.error).toBe(allOrderDataModelResult.error);
         expect(component.allOrderDataModel?.result).toBe(allOrderDataModelResult.result);
     });
-
-    it('should fail', async () => {
-
-        mockService = jasmine.createSpyObj('OrderService', ['exchange']);
-
-        mockNavigatorService = jasmine.createSpyObj('NavigatorService', ['setPreviousUrl']);
-
-        await TestBed.configureTestingModule({
-            declarations: [Step2OrderExchangeComponent],
-            imports: [MatDialogModule, FormsModule, ReactiveFormsModule, RouterTestingModule, MatPaginatorModule, BrowserAnimationsModule,
-                SharedModule, ReactiveFormsModule, MatTableModule, MatPaginatorModule, MatDatepickerModule, MatSelectModule, MatNativeDateModule, MatIconModule,
-                MatSortModule, MatTabsModule, MatInputModule, MatAutocompleteModule, MatExpansionModule, MatFormFieldModule, MatDialogModule, MatCheckboxModule],
-            providers: [
-                {
-                    provide: OrderService, useValue: mockService
-                },
-                { provide: DatePipe, useClass: DatePipe },
-                DatePipe,
-                {
-                    provide: NavigatorService, useValue: mockNavigatorService
-                },
-                {
-                    provide: ActivatedRoute,
-                    useValue: {
-                        paramMap: of({ get: () => 'mockMarketplaceId' }),
-                        parent: {
-                            data: of({ resolvedData: { campaignDetail: {}, error: null, allOrderDataModel: { leftOrder: { campaignInfo: { campaignName: null } }, error: 'error' } } })
-
-                        },
-                        snapshot: {
-                            queryParams: { newStatus: null, reason: null }
-                        }
-                    }
-                },
-                MsalService,
-                {
-                    provide: MSAL_INSTANCE,
-                    useFactory: MSALInstanceFactory,
-                },
-                {
-                    provide: MSAL_GUARD_CONFIG,
-                    useFactory: MSALGuardConfigFactory,
-                },
-                {
-                    provide: MSAL_INTERCEPTOR_CONFIG,
-                    useFactory: MSALInterceptorConfigFactory,
-                },
-                provideHttpClient(withInterceptorsFromDi()),
-                provideHttpClientTesting()
-            ]
-        })
-            .compileComponents();
-
-        fixture = TestBed.createComponent(Step2OrderExchangeComponent);
-        mockedTypedService = TestBed.inject(OrderService);
-        component = fixture.componentInstance;
-        fixture.detectChanges();
-
-        let orderExchangeDTO = new OrderExchangeDTO();
-        orderExchangeDTO.cancelOrder = false;
-        orderExchangeDTO.omegaId = "omegaId";
-        orderExchangeDTO.countrySource = "owner";
-        orderExchangeDTO.marketplaceOrderId = "mkOrderId";
-        orderExchangeDTO.status = "newStatus";
-        orderExchangeDTO.reason = "reason";
-
-        mockedTypedService!.exchange(orderExchangeDTO);
-
-        expect(component.allOrderDataModel?.error).toBe(allOrderDataModelError.error);
-        expect(component.allOrderDataModel?.result).toBe(allOrderDataModelError.result);
-    });
-
+    
     it('should call stepCriteriaChanged with "2" on ngAfterViewInit', async () => {
         mockService = jasmine.createSpyObj('OrderService', ['exchange', 'stepCriteriaChanged']);
         mockNavigatorService = jasmine.createSpyObj('NavigatorService', ['setPreviousUrl']);
@@ -312,7 +241,7 @@ Y me da estos errores:
 
 [Step2OrderExchangeComponent](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent) > [should clear rightOrder and navigate to step1 on onClickBack](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent%20should%20clear%20rightOrder%20and%20navigate%20to%20step1%20on%20onClickBack)
 TypeError: Cannot set properties of undefined (setting 'allOrderDataModel')
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderExchange/step2orderExchange.component.spec.ts:260:36)
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderExchange/step2orderExchange.component.spec.ts:189:36)
     at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
     at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
     at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
@@ -332,18 +261,6 @@ TypeError: Cannot read properties of undefined (reading 'campaignName')
     at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13831:13)
     at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
     at detectChangesInViewWhileDirty (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13688:9)
-[Step2OrderExchangeComponent](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent) > [should navigate to step1 if rightOrder is undefined](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent%20should%20navigate%20to%20step1%20if%20rightOrder%20is%20undefined)
-Error: Cannot override provider when the test module has already been instantiated. Make sure you are not using `inject` before `overrideProvider`.
-    at TestBedImpl.assertNotInstantiated (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2077:19)
-    at TestBedImpl.overrideProvider (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2018:14)
-    at TestBedImpl.overrideProvider (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1824:37)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderExchange/step2orderExchange.component.spec.ts:244:23)
-    at Generator.next (<anonymous>)
-    at asyncGeneratorStep (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:3:1)
-    at _next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:17:1)
-    at executor (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:22:1)
-    at new ZoneAwarePromise (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:2702:25)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:14:1)
 [Step2OrderExchangeComponent](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent) > [should call stepCriteriaChanged with "2" on ngAfterViewInit](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent%20should%20call%20stepCriteriaChanged%20with%20%222%22%20on%20ngAfterViewInit)
 NullInjectorError: R3InjectorError(DynamicTestModule)[DatePipe -> DatePipe]: 
   NullInjectorError: No provider for DatePipe!
@@ -358,10 +275,22 @@ error properties: Object({ ngTempTokenPath: null, ngTokenPath: [ 'DatePipe', 'Da
     at NodeInjectorFactory.factory (ng:///Step2OrderExchangeComponent/ɵfac.js:6:45)
     at getNodeInjectable (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:6067:44)
     at createRootComponent (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:16916:35)
+[Step2OrderExchangeComponent](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent) > [should navigate to step1 if rightOrder is undefined](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent%20should%20navigate%20to%20step1%20if%20rightOrder%20is%20undefined)
+Error: Cannot override provider when the test module has already been instantiated. Make sure you are not using `inject` before `overrideProvider`.
+    at TestBedImpl.assertNotInstantiated (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2077:19)
+    at TestBedImpl.overrideProvider (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2018:14)
+    at TestBedImpl.overrideProvider (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1824:37)
+    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderExchange/step2orderExchange.component.spec.ts:173:23)
+    at Generator.next (<anonymous>)
+    at asyncGeneratorStep (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:3:1)
+    at _next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:17:1)
+    at executor (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:22:1)
+    at new ZoneAwarePromise (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:2702:25)
+    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:14:1)
 [Step2OrderExchangeComponent](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent) > [should navigate with queryParams on exchange error](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent%20should%20navigate%20with%20queryParams%20on%20exchange%20error)
 TypeError: Cannot read properties of undefined (reading 'subscribe')
     at Step2OrderExchangeComponent.exchange (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderExchange/step2OrderExchange.component.ts:68:68)
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderExchange/step2orderExchange.component.spec.ts:291:19)
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderExchange/step2orderExchange.component.spec.ts:220:19)
     at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
     at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
     at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
@@ -369,6 +298,3 @@ TypeError: Cannot read properties of undefined (reading 'subscribe')
     at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:216:38)
     at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:234:32)
     at <Jasmine>
-
-
-Me lo corriges?
