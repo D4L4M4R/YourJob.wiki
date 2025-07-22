@@ -1,287 +1,204 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Step2OrderExchangeComponent } from './step2OrderExchange.component';
+Ahora necesito cubrir el 80% de esto:
+
+import { DatePipe } from '@angular/common';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { AuthService } from 'src/app/core/auth.service';
+import { AllOrderDataModel, OrdersCriteria } from '../order';
 import { OrderService } from '../orders.service';
 import { NavigatorService } from 'src/app/core/navigator.service';
-import { ActivatedRoute, Router } from '@angular/router';
-import { of, throwError, Subscription } from 'rxjs';
-import { DatePipe } from '@angular/common';
+import { ComponentBase } from 'src/app/core/componentBase';
 import { EntityTrackerError } from 'src/app/core/entityTrackerError';
-import { MatDialogModule } from '@angular/material/dialog';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+
+@Component({
+  selector: 'orderExchangeStep1',
+  templateUrl: 'step1OrderExchange.component.html',
+  standalone: false
+})
+export class Step1OrderExchangeComponent extends ComponentBase implements OnInit, OnDestroy {
+
+
+  sub: Subscription | undefined;
+  searchSub: Subscription | undefined;
+
+  allOrderDataModel: AllOrderDataModel | undefined;
+
+  newReference: string | undefined;
+  error : string | undefined;
+  constructor(dialog: MatDialog, private orderSearcherService: OrderService,
+    private route: ActivatedRoute, private router: Router, public datePipe: DatePipe,
+    private authService: AuthService, private orderService: OrderService, private navService: NavigatorService) {
+    super(dialog)
+  }
+
+  ngAfterViewInit() {
+    setTimeout(() => {
+      this.orderService.stepCriteriaChanged("1");
+    });
+  }
+
+  ngOnInit() {
+
+    this.sub = this.route.parent!.data.subscribe(data => {
+      this.allOrderDataModel = data['resolvedData'].allOrderDataModel;
+    });
+
+    
+    this.searchSub = this.orderService.exchangeSecondSearch$.subscribe(
+      {
+        next: (response) => {
+
+          if (response instanceof EntityTrackerError) {
+            let error = `The reference ${this.newReference} doesn't exist for this campaign and marketplace. More details:`;
+            this.error = error + (response.friendlyMessage??"Some error");
+          }
+          else {
+            this.allOrderDataModel!.rightOrder = response;
+            this.router.navigate(['/orders', this.allOrderDataModel!.leftOrder?.id, this.allOrderDataModel!.leftOrder?.owner, "exchange", "step2"])
+          }
+        }
+      });
+  }  
+
+  search() {
+   
+    if(this.newReference===this.allOrderDataModel?.leftOrder?.mkOrderId)
+    {
+        this.error=`The reference ${this.newReference} must be different of the current one`;
+        return;
+    }
+
+    let criteria = new OrdersCriteria();
+    criteria.ownerId = this.allOrderDataModel?.leftOrder?.owner!;
+    criteria.orderId = this.newReference!;
+    criteria.campaignId = this.allOrderDataModel?.leftOrder?.campaignInfo?.campaignOmegaId!;
+    
+    this.orderService.exchangeSecondSearchCriteriaChanged(criteria);
+  }
+
+  ngOnDestroy(): void {
+    if (this.sub)
+      this.sub.unsubscribe();
+    if (this.searchSub)
+      this.searchSub.unsubscribe();
+  }
+}
+
+Tengo esto, por si sirve de algo:
+
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { MsalService, MSAL_INSTANCE, MSAL_GUARD_CONFIG, MSAL_INTERCEPTOR_CONFIG } from '@azure/msal-angular';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { MatDialogModule } from '@angular/material/dialog';
+import { RouterTestingModule } from '@angular/router/testing';
+import { of } from 'rxjs';
+import { MSAL_INSTANCE, MSAL_GUARD_CONFIG, MSAL_INTERCEPTOR_CONFIG, MsalService } from '@azure/msal-angular';
 import { MSALInstanceFactory, MSALGuardConfigFactory, MSALInterceptorConfigFactory } from 'src/app/app.module';
-import { Order } from '../order';
+import { DatePipe } from '@angular/common';
+import { MatPaginatorModule } from '@angular/material/paginator';
+import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
+import { SharedModule } from 'src/app/shared/shared.module';
+import { MatTableModule } from '@angular/material/table';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatSelectModule } from '@angular/material/select';
+import { MatNativeDateModule } from '@angular/material/core';
+import { MatIconModule } from '@angular/material/icon';
+import { MatSortModule } from '@angular/material/sort';
+import { MatTabsModule } from '@angular/material/tabs';
+import { MatInputModule } from '@angular/material/input';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { MatExpansionModule } from '@angular/material/expansion';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { OrderService } from '../orders.service';
+import { AllOrderDataModel, Order, OrdersCriteria } from '../order';
+import { Step1OrderExchangeComponent } from './step1OrderExchange.component';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { NavigatorService } from 'src/app/core/navigator.service';
+import { ActivatedRoute } from '@angular/router';
 
-fdescribe('Step2OrderExchangeComponent', () => {
-    let component: Step2OrderExchangeComponent;
-    let fixture: ComponentFixture<Step2OrderExchangeComponent>;
-    let mockOrderService: any;
-    let mockRouter: any;
-    let mockRoute: any;
+describe('Step1OrderExchangeComponent', () => {
 
-    const leftOrder: Order = {
-        id: 123, owner: 'OWNER', omegaId: 'OID',
-        accountName: undefined,
-        mkItemOrderId: undefined,
-        orderStatus: undefined,
-        countryURI: undefined,
-        locale: undefined,
-        guidIdentification: undefined,
-        numberPlate: undefined,
-        iban: undefined,
-        insuranceReference: undefined,
-        startDate: null,
-        countryValidationDate: null,
-        estimatedDeliveryDate: null,
-        kmatDelivery: undefined,
-        vehicleReadinessDate: null,
-        defaultCountryUri: undefined,
-        cancelationReason: undefined,
-        amazonBillingAgreementId: undefined,
-        mkOrderId: undefined,
-        countryMarketplaceId: undefined,
-        marketplace: undefined,
-        customerName: undefined,
-        customer: undefined,
-        alert: null,
-        orderHeaderPurchaseDate: null,
-        orderHeaderTimeAgoPurchaseDate: undefined,
-        orderHeaderLastUpdateDate: null,
-        timeAgoValidationDate: undefined,
-        lastUpdateOmega: null,
-        previousOrderStatus: undefined,
-        contractId: undefined,
-        quantity: null,
-        orderHeaderAlert: null,
-        orderPartnerCustomAttributes: [],
-        returnInformation: undefined,
-        campaignInfo: {
-            campaignName: 'Test campaign',
-            campaignCountryId: '',
-            campaignParentBrandModel: '',
-            campaignGroupEngineType: '',
-            campaignGroupConfiguration: '',
-            campaignOmegaId: ''
+  let allOrderDataModel = new AllOrderDataModel();
+  allOrderDataModel!.leftOrder = new Order();
+  allOrderDataModel!.leftOrder.accountName = "name";
+  allOrderDataModel!.rightOrder = new Order();
+  allOrderDataModel!.rightOrder.accountName = "name";
+
+  let order: Order = new Order();
+  order.accountName = "name";
+
+  let component: Step1OrderExchangeComponent;
+  let fixture: ComponentFixture<Step1OrderExchangeComponent>;
+  let mockedTypedService: OrderService;
+  let mockService;
+
+  beforeEach(async () => {
+
+    mockService = jasmine.createSpyObj(['exchangeSecondSearchCriteriaChanged']);
+    mockService.exchangeSecondSearch$ = of(order);
+
+    await TestBed.configureTestingModule({
+    declarations: [Step1OrderExchangeComponent],
+    imports: [MatDialogModule, FormsModule, ReactiveFormsModule, RouterTestingModule, MatPaginatorModule, BrowserAnimationsModule,
+        SharedModule, ReactiveFormsModule, MatTableModule, MatPaginatorModule, MatDatepickerModule, MatSelectModule, MatNativeDateModule, MatIconModule,
+        MatSortModule, MatTabsModule, MatInputModule, MatAutocompleteModule, MatExpansionModule, MatFormFieldModule, MatDialogModule, MatCheckboxModule],
+    providers: [
+        {
+            provide: OrderService, useValue: mockService
         },
-        marketplaceType: undefined,
-        orderPricingInfo: undefined,
-        plateNumber: undefined
-    };
-    const rightOrder: Order = {
-        mkOrderId: 'MKID', owner: 'OWNER',
-        id: undefined,
-        accountName: undefined,
-        mkItemOrderId: undefined,
-        orderStatus: undefined,
-        countryURI: undefined,
-        locale: undefined,
-        omegaId: undefined,
-        guidIdentification: undefined,
-        numberPlate: undefined,
-        iban: undefined,
-        insuranceReference: undefined,
-        startDate: null,
-        countryValidationDate: null,
-        estimatedDeliveryDate: null,
-        kmatDelivery: undefined,
-        vehicleReadinessDate: null,
-        defaultCountryUri: undefined,
-        cancelationReason: undefined,
-        amazonBillingAgreementId: undefined,
-        countryMarketplaceId: undefined,
-        marketplace: undefined,
-        customerName: undefined,
-        customer: undefined,
-        alert: null,
-        orderHeaderPurchaseDate: null,
-        orderHeaderTimeAgoPurchaseDate: undefined,
-        orderHeaderLastUpdateDate: null,
-        timeAgoValidationDate: undefined,
-        lastUpdateOmega: null,
-        previousOrderStatus: undefined,
-        contractId: undefined,
-        quantity: null,
-        orderHeaderAlert: null,
-        orderPartnerCustomAttributes: [],
-        returnInformation: undefined,
-        campaignInfo: {
-            campaignName: 'Test campaign 2',
-            campaignCountryId: '',
-            campaignParentBrandModel: '',
-            campaignGroupEngineType: '',
-            campaignGroupConfiguration: '',
-            campaignOmegaId: ''
-        },
-        marketplaceType: undefined,
-        orderPricingInfo: undefined,
-        plateNumber: undefined
-    };
-
-    beforeEach(async () => {
-        mockOrderService = jasmine.createSpyObj('OrderService', ['exchange', 'stepCriteriaChanged']);
-        mockRouter = jasmine.createSpyObj('Router', ['navigate']);
-        mockRoute = {
-            snapshot: {
-                queryParams: {
-                    newStatus: 'DELIVERED',
-                    cancelOldOrder: true,
-                    reason: 'Broken'
-                }
-            },
-            parent: {
-                data: of({
-                    resolvedData: {
-                        allOrderDataModel: {
-                            leftOrder,
-                            rightOrder
-                        }
+        {
+                provide: ActivatedRoute,
+        
+                useValue: {
+                    paramMap: of({ get: () => 'mockMarketplaceId' }),
+                    parent: {
+                        data: of({ resolvedData: { allOrderDataModel: {leftOrder:{accountName:"name"},rightOrder:{accountName:"name"}}, error: null } })
                     }
-                })
-            }
-        };
+                  }
+              },
+        DatePipe,
+        NavigatorService,
+        MsalService,
+        {
+            provide: MSAL_INSTANCE,
+            useFactory: MSALInstanceFactory,
+        },
+        {
+            provide: MSAL_GUARD_CONFIG,
+            useFactory: MSALGuardConfigFactory,
+        },
+        {
+            provide: MSAL_INTERCEPTOR_CONFIG,
+            useFactory: MSALInterceptorConfigFactory,
+        },
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting()
+    ]
+})
+      .compileComponents();
 
-        await TestBed.configureTestingModule({
-            declarations: [Step2OrderExchangeComponent],
-            providers: [
-                { provide: OrderService, useValue: mockOrderService },
-                { provide: NavigatorService, useValue: {} },
-                { provide: ActivatedRoute, useValue: mockRoute },
-                { provide: Router, useValue: mockRouter },
-                MsalService,
-                DatePipe,
-                {
-                    provide: MSAL_INSTANCE,
-                    useFactory: MSALInstanceFactory,
-                },
-                {
-                    provide: MSAL_GUARD_CONFIG,
-                    useFactory: MSALGuardConfigFactory,
-                },
-                {
-                    provide: MSAL_INTERCEPTOR_CONFIG,
-                    useFactory: MSALInterceptorConfigFactory,
-                },
-                provideHttpClient(withInterceptorsFromDi()),
-                provideHttpClientTesting()
-            ],
-            imports: [MatDialogModule]
-        }).compileComponents();
+    fixture = TestBed.createComponent(Step1OrderExchangeComponent);
+    mockedTypedService = TestBed.inject(OrderService);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
 
-        fixture = TestBed.createComponent(Step2OrderExchangeComponent);
-        component = fixture.componentInstance;
-        fixture.detectChanges();
-    });
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
 
-    it('should initialize and read queryParams on ngOnInit', () => {
-        expect(component.newStatus).toBe('DELIVERED');
-        expect(component.cancelOldOrder).toBeTrue();
-        expect(component.reason).toBe('Broken');
-        expect(component.allOrderDataModel).toBeDefined();
-    });
+  it('should draw the items once the service is called', () => {
+    let criteria: OrdersCriteria = new OrdersCriteria();
+    criteria.ownerId = "ES";
+    criteria.orderId = "orderId";
+    criteria.campaignId = "campaignId";
 
-    it('should navigate to step1 if rightOrder is undefined', () => {
-        mockRoute.parent.data = of({
-            resolvedData: {
-                allOrderDataModel: {
-                    leftOrder,
-                    rightOrder: undefined
-                }
-            }
-        });
-        fixture = TestBed.createComponent(Step2OrderExchangeComponent);
-        component = fixture.componentInstance;
-        fixture.detectChanges();
+    mockedTypedService!.exchangeSecondSearchCriteriaChanged(criteria);
 
-        component.ngOnInit();
-
-        expect(mockRouter.navigate).toHaveBeenCalledWith([
-            '/orders', 123, 'OWNER', 'exchange', 'step1'
-        ]);
-    });
-
-    it('should call stepCriteriaChanged in ngAfterViewInit', () => {
-        component.ngAfterViewInit();
-        // simulate timer
-        jasmine.clock().install();
-        jasmine.clock().tick(1);
-        expect(mockOrderService.stepCriteriaChanged).toHaveBeenCalledWith("2");
-        jasmine.clock().uninstall();
-    });
-
-    it('should navigate to step1 and clear rightOrder in onClickBack()', () => {
-        component.allOrderDataModel = { leftOrder, rightOrder } as any;
-        component.onClickBack();
-        expect(component.allOrderDataModel!.rightOrder).toBeUndefined();
-        expect(mockRouter.navigate).toHaveBeenCalledWith([
-            '/orders', 123, 'OWNER', 'exchange', 'step1'
-        ]);
-    });
-
-    it('should handle successful exchange', () => {
-        component.allOrderDataModel = { leftOrder, rightOrder } as any;
-        component.newStatus = 'DELIVERED';
-        component.reason = 'Test reason';
-        component.cancelOldOrder = false;
-
-        mockOrderService.exchange.and.returnValue(of({}));
-
-        component.exchange();
-
-        expect(component.allOrderDataModel?.result).toBe('Order changed correctly');
-        expect(mockRouter.navigate).toHaveBeenCalledWith([
-            '/orders', 123, 'OWNER', 'exchange', 'step3'
-        ]);
-    });
-
-    it('should handle failed exchange', () => {
-        const error = new EntityTrackerError();
-        error.friendlyMessage = 'Some error';
-        component.allOrderDataModel = { leftOrder, rightOrder } as any;
-        component.newStatus = 'DELIVERED';
-        component.reason = 'Out of stock';
-        component.cancelOldOrder = false;
-
-        mockOrderService.exchange.and.returnValue(throwError(() => error));
-
-        component.exchange();
-
-        expect(component.allOrderDataModel?.error).toBe('Some error');
-        expect(component.allOrderDataModel?.result).toBeUndefined();
-        expect(mockRouter.navigate).toHaveBeenCalledWith(
-            ['/orders', 123, 'OWNER', 'exchange', 'step3'],
-            {
-                queryParams: {
-                    newStatus: 'DELIVERED',
-                    cancelOldOrder: false,
-                    reason: 'Out of stock'
-                }
-            }
-        );
-    });
-
-    it('should unsubscribe on destroy', () => {
-        const fakeSub = new Subscription();
-        const fakeExchangeSub = new Subscription();
-        component.sub = fakeSub;
-        component.exchangeSub = fakeExchangeSub;
-        const unsubSpy1 = spyOn(fakeSub, 'unsubscribe');
-        const unsubSpy2 = spyOn(fakeExchangeSub, 'unsubscribe');
-
-        component.ngOnDestroy();
-
-        expect(unsubSpy1).toHaveBeenCalled();
-        expect(unsubSpy2).toHaveBeenCalled();
-    });
+    expect(component.allOrderDataModel?.leftOrder?.accountName).toBe(allOrderDataModel.leftOrder?.accountName);
+    expect(component.allOrderDataModel?.rightOrder?.accountName).toBe(allOrderDataModel.rightOrder?.accountName);
+  });
 });
-
-Y me dice esto:
-
-[Step2OrderExchangeComponent](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent) > [should call stepCriteriaChanged in ngAfterViewInit](http://localhost:9876/context.html?spec=Step2OrderExchangeComponent%20should%20call%20stepCriteriaChanged%20in%20ngAfterViewInit)
-Expected spy OrderService.stepCriteriaChanged to have been called with:
-  [ '2' ]
-but it was never called.
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderExchange/step2orderExchange.component.spec.ts:208:54)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
