@@ -1,98 +1,161 @@
-Vale, necesito que me vuelvas a crear los test para cubrir el 80% de esto:
-
-import { DatePipe } from '@angular/common';
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription } from 'rxjs';
-import { AuthService } from 'src/app/core/auth.service';
-import { EnumOrderStatus } from 'src/app/enums/enumOrderStatus';
-import { AllOrderDataModel, OrderExchangeDTO } from '../order';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Step2OrderExchangeComponent } from './step2OrderExchange.component';
 import { OrderService } from '../orders.service';
 import { NavigatorService } from 'src/app/core/navigator.service';
+import { ActivatedRoute, Router } from '@angular/router';
+import { of, throwError, Subscription } from 'rxjs';
+import { DatePipe } from '@angular/common';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
+import { MatDialogModule } from '@angular/material/dialog';
 
-@Component({
-  selector: 'orderExchangeStep2',
-  templateUrl: 'step2OrderExchange.component.html',
-  standalone: false
-})
-export class Step2OrderExchangeComponent implements OnInit, OnDestroy {
+describe('Step2OrderExchangeComponent', () => {
+  let component: Step2OrderExchangeComponent;
+  let fixture: ComponentFixture<Step2OrderExchangeComponent>;
+  let mockOrderService: any;
+  let mockRouter: any;
+  let mockRoute: any;
 
-  sub: Subscription | undefined;
-  exchangeSub: Subscription | undefined;
+  const leftOrder = { id: 123, owner: 'OWNER', omegaId: 'OID' };
+  const rightOrder = { mkOrderId: 'MKID', owner: 'OWNER' };
 
-  allOrderDataModel: AllOrderDataModel | undefined;
+  beforeEach(async () => {
+    mockOrderService = jasmine.createSpyObj('OrderService', ['exchange', 'stepCriteriaChanged']);
+    mockRouter = jasmine.createSpyObj('Router', ['navigate']);
+    mockRoute = {
+      snapshot: {
+        queryParams: {
+          newStatus: 'DELIVERED',
+          cancelOldOrder: true,
+          reason: 'Broken'
+        }
+      },
+      parent: {
+        data: of({
+          resolvedData: {
+            allOrderDataModel: {
+              leftOrder,
+              rightOrder
+            }
+          }
+        })
+      }
+    };
 
-  status = Object.keys(EnumOrderStatus).filter(key => isNaN(+key));
+    await TestBed.configureTestingModule({
+      declarations: [Step2OrderExchangeComponent],
+      providers: [
+        { provide: OrderService, useValue: mockOrderService },
+        { provide: NavigatorService, useValue: {} },
+        { provide: ActivatedRoute, useValue: mockRoute },
+        { provide: Router, useValue: mockRouter },
+        DatePipe
+      ],
+      imports: [MatDialogModule]
+    }).compileComponents();
 
-  newStatus: string | undefined;
-  cancelOldOrder: boolean = false;
-  reason: string | undefined;
+    fixture = TestBed.createComponent(Step2OrderExchangeComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
 
-  constructor(public dialog: MatDialog, private orderSearcherService: OrderService,
-    private route: ActivatedRoute, private router: Router, public datePipe: DatePipe,
-    private authService: AuthService, private orderService: OrderService, private navService: NavigatorService) {
-  }
+  it('should initialize and read queryParams on ngOnInit', () => {
+    expect(component.newStatus).toBe('DELIVERED');
+    expect(component.cancelOldOrder).toBeTrue();
+    expect(component.reason).toBe('Broken');
+    expect(component.allOrderDataModel).toBeDefined();
+  });
 
-  ngAfterViewInit() {
-    setTimeout(() => {
-      this.orderService.stepCriteriaChanged("2");
-    });
-  }
-
-  ngOnInit() {
-
-    this.newStatus = this.route.snapshot.queryParams['newStatus'];
-    this.cancelOldOrder = this.route.snapshot.queryParams['cancelOldOrder'];
-    this.reason = this.route.snapshot.queryParams['reason'];
-
-    this.sub = this.route.parent!.data.subscribe(data => {
-      this.allOrderDataModel = data['resolvedData'].allOrderDataModel;
-      if (this.allOrderDataModel?.rightOrder == undefined) {
-        this.router.navigate(['/orders', this.allOrderDataModel!.leftOrder?.id, this.allOrderDataModel!.leftOrder?.owner, "exchange", "step1"])
+  it('should navigate to step1 if rightOrder is undefined', () => {
+    mockRoute.parent.data = of({
+      resolvedData: {
+        allOrderDataModel: {
+          leftOrder,
+          rightOrder: undefined
+        }
       }
     });
-  }
+    fixture = TestBed.createComponent(Step2OrderExchangeComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
 
-  onClickBack() {
-    this.allOrderDataModel!.rightOrder = undefined;
-    this.router.navigate(['/orders', this.allOrderDataModel!.leftOrder?.id, this.allOrderDataModel!.leftOrder?.owner, "exchange", "step1"])
-  }
+    component.ngOnInit();
 
-  exchange() {
-    let orderExchangeDTO = new OrderExchangeDTO();
-    orderExchangeDTO.cancelOrder = this.cancelOldOrder;
-    orderExchangeDTO.omegaId = this.allOrderDataModel!.leftOrder?.omegaId;
-    orderExchangeDTO.countrySource = this.allOrderDataModel!.rightOrder?.owner;
-    orderExchangeDTO.marketplaceOrderId = this.allOrderDataModel!.rightOrder?.mkOrderId;
-    orderExchangeDTO.status = this.newStatus;
-    orderExchangeDTO.reason = this.reason;
-    this.exchangeSub = this.orderService.exchange(orderExchangeDTO).subscribe(
+    expect(mockRouter.navigate).toHaveBeenCalledWith([
+      '/orders', 123, 'OWNER', 'exchange', 'step1'
+    ]);
+  });
+
+  it('should call stepCriteriaChanged in ngAfterViewInit', () => {
+    component.ngAfterViewInit();
+    // simulate timer
+    jasmine.clock().install();
+    jasmine.clock().tick(1);
+    expect(mockOrderService.stepCriteriaChanged).toHaveBeenCalledWith("2");
+    jasmine.clock().uninstall();
+  });
+
+  it('should navigate to step1 and clear rightOrder in onClickBack()', () => {
+    component.allOrderDataModel = { leftOrder, rightOrder } as any;
+    component.onClickBack();
+    expect(component.allOrderDataModel!.rightOrder).toBeUndefined();
+    expect(mockRouter.navigate).toHaveBeenCalledWith([
+      '/orders', 123, 'OWNER', 'exchange', 'step1'
+    ]);
+  });
+
+  it('should handle successful exchange', () => {
+    component.allOrderDataModel = { leftOrder, rightOrder } as any;
+    component.newStatus = 'DELIVERED';
+    component.reason = 'Test reason';
+    component.cancelOldOrder = false;
+
+    mockOrderService.exchange.and.returnValue(of({}));
+
+    component.exchange();
+
+    expect(component.allOrderDataModel.result).toBe('Order changed correctly');
+    expect(mockRouter.navigate).toHaveBeenCalledWith([
+      '/orders', 123, 'OWNER', 'exchange', 'step3'
+    ]);
+  });
+
+  it('should handle failed exchange', () => {
+    const error = new EntityTrackerError();
+    error.friendlyMessage = 'Some error';
+    component.allOrderDataModel = { leftOrder, rightOrder } as any;
+    component.newStatus = 'DELIVERED';
+    component.reason = 'Out of stock';
+    component.cancelOldOrder = false;
+
+    mockOrderService.exchange.and.returnValue(throwError(() => error));
+
+    component.exchange();
+
+    expect(component.allOrderDataModel.error).toBe('Some error');
+    expect(component.allOrderDataModel.result).toBeUndefined();
+    expect(mockRouter.navigate).toHaveBeenCalledWith(
+      ['/orders', 123, 'OWNER', 'exchange', 'step3'],
       {
-        next: () => {
-          this.allOrderDataModel!.result = "Order changed correctly"
-          this.allOrderDataModel!.error = undefined;
-          this.router.navigate(['/orders', this.allOrderDataModel!.leftOrder?.id, this.allOrderDataModel!.leftOrder?.owner, "exchange", "step3"])
-        },
-        error: (error) => {
-          this.allOrderDataModel!.error = error.friendlyMessage;
-          this.allOrderDataModel!.result = undefined;
-          this.router.navigate(['/orders', this.allOrderDataModel!.leftOrder?.id, this.allOrderDataModel!.leftOrder?.owner, "exchange", "step3"],
-            {
-              queryParams: {
-                newStatus: this.newStatus,
-                cancelOldOrder: this.cancelOldOrder,
-                reason: this.reason
-              }
-            });
+        queryParams: {
+          newStatus: 'DELIVERED',
+          cancelOldOrder: false,
+          reason: 'Out of stock'
         }
-      });
-  }
+      }
+    );
+  });
 
-  ngOnDestroy(): void {
-    if (this.sub)
-      this.sub.unsubscribe();
-    if (this.exchangeSub)
-      this.exchangeSub.unsubscribe();
-  }
-}
+  it('should unsubscribe on destroy', () => {
+    const fakeSub = new Subscription();
+    const fakeExchangeSub = new Subscription();
+    component.sub = fakeSub;
+    component.exchangeSub = fakeExchangeSub;
+    const unsubSpy1 = spyOn(fakeSub, 'unsubscribe');
+    const unsubSpy2 = spyOn(fakeExchangeSub, 'unsubscribe');
+
+    component.ngOnDestroy();
+
+    expect(unsubSpy1).toHaveBeenCalled();
+    expect(unsubSpy2).toHaveBeenCalled();
+  });
+});
