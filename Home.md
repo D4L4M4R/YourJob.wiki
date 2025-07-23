@@ -1,91 +1,61 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TransactionsComponent } from './transactions.component';
-import { TransactionsService } from './transactions.service';
-import { ActivatedRoute } from '@angular/router';
-import { MatDialog } from '@angular/material/dialog';
-import { of } from 'rxjs';
-import { PageEvent } from '@angular/material/paginator';
-import { TransactionsCriteria, PaginatedTransaction } from './transaction';
-import { EnumEntityType } from 'src/app/enums/enumEntityType';
-import { PaginationInfoAPIHeader } from 'src/app/core/common';
-import { SimpleDialogComponent } from 'src/app/shared/simple-dialog/simple-dialog.component';
-
-describe('TransactionsComponent', () => {
-  let component: TransactionsComponent;
-  let fixture: ComponentFixture<TransactionsComponent>;
-  let mockTransactionsService: jasmine.SpyObj<TransactionsService>;
-  let mockDialog: jasmine.SpyObj<MatDialog>;
-
-  const mockPaginatedTransaction: PaginatedTransaction = {
-    results: [],
-    paginatedInfo: {
-      totalCount: 0,
-      offset: 0,
-      pageSize: 10,
-      totalPages: 0,
-      currentPage: 0,
-      hasNext: false,
-      hasPrevious: false,
-      firstElement: 0,
-      lastElement: 0,
-      totalElements: 0
-    } as PaginationInfoAPIHeader
-  };
-
-  beforeEach(async () => {
-    mockTransactionsService = jasmine.createSpyObj('TransactionsService', ['transactionsCriteriaChanged']);
-    mockTransactionsService.transactions$ = of(mockPaginatedTransaction);
-
-    mockDialog = jasmine.createSpyObj('MatDialog', ['open']);
-
-    await TestBed.configureTestingModule({
-      declarations: [TransactionsComponent],
-      providers: [
-        { provide: TransactionsService, useValue: mockTransactionsService },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            parent: {
-              data: of({
-                orderDataResolver: {
-                  orderDetail: {
-                    id: 123,
-                    owner: 'OWNER'
-                  }
-                }
-              })
-            }
-          }
-        },
-        { provide: MatDialog, useValue: mockDialog }
-      ]
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(TransactionsComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should update criteria and call performFilter on onPaginateChange()', () => {
-    component.criteria = new TransactionsCriteria(
-      EnumEntityType.Order.toString(), 123, 'OWNER', 10, 0
-    );
-
-    const pageEvent: PageEvent = { pageIndex: 1, pageSize: 25, length: 100 };
-    component.onPaginateChange(pageEvent);
-
-    expect(component.offset).toBe(25);
-    expect(component.elementsNumber).toBe(25);
-    expect(component.criteria.offset).toBe(25);
-    expect(component.criteria.elementsNumber).toBe(25);
-    expect(mockTransactionsService.transactionsCriteriaChanged).toHaveBeenCalledWith(component.criteria);
-  });
-
-  it('should open dialog with message in openDialog()', () => {
-    const message = 'This is a test message';
-    component.openDialog(message);
-    expect(mockDialog.open).toHaveBeenCalledWith(SimpleDialogComponent, {
-      data: message
-    });
-  });
-});
+[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should emit and fetch transactions based on criteria](http://localhost:9876/context.html?spec=TransactionsService%20should%20emit%20and%20fetch%20transactions%20based%20on%20criteria)
+Expected 0 to be 1.
+    at <Jasmine>
+    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:103:37)
+    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
+    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
+Error: Expected one matching request for criteria "Match URL: http://localhost:8090/Owners/owner1/Transactions?orderId=2&offset=0&elementsNumber=10", found none.
+    at HttpClientTestingBackend.expectOne (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:270:19)
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:111:26)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
+    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
+    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:213:38)
+    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:231:32)
+    at <Jasmine>
+[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should handle HTTP error](http://localhost:9876/context.html?spec=TransactionsService%20should%20handle%20HTTP%20error)
+Error: <spyOn> : handleHttpErrorDeclarative() method does not exist
+Usage: spyOn(<object>, <methodName>)
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:149:5)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
+    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
+    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:213:38)
+    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:231:32)
+[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should return default pagination if header is missing](http://localhost:9876/context.html?spec=TransactionsService%20should%20return%20default%20pagination%20if%20header%20is%20missing)
+Error: Expected one matching request for criteria "Match URL: http://localhost:8090/Owners/owner2/Transactions?orderId=2&offset=0&elementsNumber=5", found none.
+    at HttpClientTestingBackend.expectOne (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:270:19)
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:135:26)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
+    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
+    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:213:38)
+    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:231:32)
+    at <Jasmine>
+[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should return default pagination if header is missing](http://localhost:9876/context.html?spec=TransactionsService%20should%20return%20default%20pagination%20if%20header%20is%20missing)
+Error: Expected one matching request for criteria "Match URL: http://localhost:8090/Owners/owner2/Transactions?orderId=2&offset=0&elementsNumber=5", found none.
+    at HttpClientTestingBackend.expectOne (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:270:19)
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:135:26)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
+    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
+    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:213:38)
+    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:231:32)
+    at <Jasmine>
+[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService)
+TypeError: Cannot read properties of undefined (reading 'OrderId')
+    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:104:32)
+    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
+    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
+    at SafeSubscriber.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:31:18)
+    at Observable._subscribe (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/observable/innerFrom.js:51:24)
+    at Observable._trySubscribe (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Observable.js:37:25)
+    at cb (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Observable.js:31:30)
+    at errorContext (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/util/errorContext.js:19:9)
+    at Observable.subscribe (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Observable.js:22:21)
+    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:102:43)
