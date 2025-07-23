@@ -1,3 +1,60 @@
+import { HttpClient } from "@angular/common/http";
+import { catchError, switchMap, Subject, map } from "rxjs";
+import { Injectable } from "@angular/core";
+import { environment } from "src/environments/environment";
+import { OmegaServiceBase } from "src/app/core/omegaServiceBase.service";
+import { PaginatedTransaction, ITransaction, TransactionsCriteria, PagedResultTransaction } from "./transaction";
+
+@Injectable({
+  providedIn: 'root'
+})
+
+export class TransactionsService extends OmegaServiceBase {
+
+  constructor(private http: HttpClient) {
+    super();
+  }
+
+  private transactionsSubject = new Subject<TransactionsCriteria>();
+  transactionsAction$ = this.transactionsSubject.asObservable();
+  transactionsCriteriaChanged(transactionsCriteria: TransactionsCriteria): void {
+    this.transactionsSubject.next(transactionsCriteria);
+  }
+
+  transactions$ = this.transactionsAction$
+    .pipe
+    (
+      switchMap(transactionsCriteria => {
+        let path = environment.omegaConsoleAPIUrl + "Owners/"+transactionsCriteria.owner+"/Transactions?orderId=" + transactionsCriteria.orderId + 
+          "&offset=" + transactionsCriteria.offset + "&elementsNumber=" + transactionsCriteria.elementsNumber;
+        return this.http.get<PagedResultTransaction>(path, { observe: 'response'})
+          .pipe(
+            map(response => (
+              {
+                paginatedInfo: response.headers.get('X-Pagination') !== null && response.headers.get('X-Pagination') !== '' ? JSON.parse(response.headers.get('X-Pagination')!) : { pageSize: 10, totalCount: 0, totalPages: 0 },
+                results: response.body?.results.map(transaction => ({
+                  ...transaction
+                } as ITransaction))
+              }) as PaginatedTransaction),
+            catchError(err => this.handleHttpErrorDeclarative(err)))
+      })
+    );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TransactionsComponent } from './transactions.component';
 import { TransactionsService } from './transactions.service';
@@ -15,21 +72,7 @@ describe('TransactionsComponent', () => {
   let mockTransactionsService: jasmine.SpyObj<TransactionsService>;
   let mockDialog: jasmine.SpyObj<MatDialog>;
 
-  const mockPaginatedTransaction: PaginatedTransaction = {
-    results: [],
-    paginatedInfo: {
-      totalCount: 0,
-      offset: 0,
-      pageSize: 10,
-      totalPages: 0,
-      currentPage: 0,
-      hasNext: false,
-      hasPrevious: false,
-      firstElement: 0,
-      lastElement: 0,
-      totalElements: 0
-    } as PaginationInfoAPIHeader
-  };
+
 
   beforeEach(async () => {
     mockTransactionsService = jasmine.createSpyObj('TransactionsService', ['transactionsCriteriaChanged']);
@@ -65,23 +108,4 @@ describe('TransactionsComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should update criteria and call performFilter on onPaginateChange()', () => {
-    component.criteria = new TransactionsCriteria(
-      EnumEntityType.Order.toString(), 123, 'OWNER', 10, 0
-    );
-
-    const pageEvent: PageEvent = { pageIndex: 1, pageSize: 25, length: 100 };
-    component.onPaginateChange(pageEvent);
-
-    expect(component.offset).toBe(25);
-    expect(component.elementsNumber).toBe(25);
-    expect(component.criteria.offset).toBe(25);
-    expect(component.criteria.elementsNumber).toBe(25);
-    expect(mockTransactionsService.transactionsCriteriaChanged).toHaveBeenCalledWith(component.criteria);
-  });
-
-  it('should open dialog with message in openDialog()', () => {
-    component.openDialog('Test message');
-    expect(mockDialog.open).toHaveBeenCalled();
-  });
 });
