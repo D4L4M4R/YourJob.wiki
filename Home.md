@@ -1,15 +1,87 @@
-En:
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TransactionsComponent } from './transactions.component';
+import { TransactionsService } from './transactions.service';
+import { ActivatedRoute } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
+import { PageEvent } from '@angular/material/paginator';
+import { TransactionsCriteria, PaginatedTransaction } from './transaction';
+import { EnumEntityType } from 'src/app/enums/enumEntityType';
+import { PaginationInfoAPIHeader } from 'src/app/core/common';
 
-mockTransactionsService = {
-      transactions$: of({ results: [], paginatedInfo: {} }),
-      transactionsCriteriaChanged: jasmine.createSpy('transactionsCriteriaChanged')
-    };
+describe('TransactionsComponent', () => {
+  let component: TransactionsComponent;
+  let fixture: ComponentFixture<TransactionsComponent>;
+  let mockTransactionsService: jasmine.SpyObj<TransactionsService>;
+  let mockDialog: jasmine.SpyObj<MatDialog>;
 
-transactions$ está subrayado y da el siguiente error:
+  const mockPaginatedTransaction: PaginatedTransaction = {
+    results: [],
+    paginatedInfo: {
+      totalCount: 0,
+      offset: 0,
+      pageSize: 10,
+      totalPages: 0,
+      currentPage: 0,
+      hasNext: false,
+      hasPrevious: false,
+      firstElement: 0,
+      lastElement: 0,
+      totalElements: 0
+    } as PaginationInfoAPIHeader
+  };
 
-Type 'Observable<{ results: never[]; paginatedInfo: {}; }>' is not assignable to type 'Observable<PaginatedTransaction>'.
-  Type '{ results: never[]; paginatedInfo: {}; }' is not assignable to type 'PaginatedTransaction'.
-    Types of property 'paginatedInfo' are incompatible.
-      Type '{}' is missing the following properties from type 'PaginationInfoAPIHeader': totalCount, offset, pageSize, totalPages, and 6 more.ts(2322)
-transactions.service.ts(24, 3): The expected type comes from property 'transactions$' which is declared here on type 'TransactionsService'
-(property) TransactionsService.transactions$: Observable<PaginatedTransaction>
+  beforeEach(async () => {
+    mockTransactionsService = jasmine.createSpyObj('TransactionsService', ['transactionsCriteriaChanged']);
+    mockTransactionsService.transactions$ = of(mockPaginatedTransaction);
+
+    mockDialog = jasmine.createSpyObj('MatDialog', ['open']);
+
+    await TestBed.configureTestingModule({
+      declarations: [TransactionsComponent],
+      providers: [
+        { provide: TransactionsService, useValue: mockTransactionsService },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            parent: {
+              data: of({
+                orderDataResolver: {
+                  orderDetail: {
+                    id: 123,
+                    owner: 'OWNER'
+                  }
+                }
+              })
+            }
+          }
+        },
+        { provide: MatDialog, useValue: mockDialog }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TransactionsComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should update criteria and call performFilter on onPaginateChange()', () => {
+    component.criteria = new TransactionsCriteria(
+      EnumEntityType.Order.toString(), 123, 'OWNER', 10, 0
+    );
+
+    const pageEvent: PageEvent = { pageIndex: 1, pageSize: 25, length: 100 };
+    component.onPaginateChange(pageEvent);
+
+    expect(component.offset).toBe(25);
+    expect(component.elementsNumber).toBe(25);
+    expect(component.criteria.offset).toBe(25);
+    expect(component.criteria.elementsNumber).toBe(25);
+    expect(mockTransactionsService.transactionsCriteriaChanged).toHaveBeenCalledWith(component.criteria);
+  });
+
+  it('should open dialog with message in openDialog()', () => {
+    component.openDialog('Test message');
+    expect(mockDialog.open).toHaveBeenCalled();
+  });
+});
