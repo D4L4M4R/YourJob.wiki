@@ -1,44 +1,59 @@
-import { HttpClient } from "@angular/common/http";
-import { catchError, switchMap, Subject, map } from "rxjs";
-import { Injectable } from "@angular/core";
-import { environment } from "src/environments/environment";
-import { OmegaServiceBase } from "src/app/core/omegaServiceBase.service";
-import { PaginatedTransaction, ITransaction, TransactionsCriteria, PagedResultTransaction } from "./transaction";
+import { PaginationInfoAPIHeader } from "src/app/core/common";
+import { ICustomer } from "src/app/model/customer";
 
-@Injectable({
-  providedIn: 'root'
-})
-
-export class TransactionsService extends OmegaServiceBase {
-
-  constructor(private http: HttpClient) {
-    super();
+export interface PaginatedTransaction {
+    results: ITransaction[];
+    paginatedInfo: PaginationInfoAPIHeader;
   }
+export interface PagedResultTransaction{
+    results : ITransaction[];
+}
+export interface ITransaction {
+    Id: number | null;
+    OmegaId: string;
+    AmazonBillingAgreementId: string;
+    CountryTransactionId: string;
+    AmazonTransactionId: string;
+    AmazonBillingAgreementStatus: string;
+    AmazonBillingAgreementReasonCode: string;
+    AmazonBillingAgreementReasonDescription: string;
+    OrderOmegaId: string;
+    OrderCountrySource: string;
+    OrderId: number | null;
+    TransactionTypeId: number | null;
+    TransactionType: ITransactionType;
+    Amount: number | null;
+    TransactionNote: string;
+    TransactionDate: string | null;
+    Status: string;
+    ReasonCode: string;
+    ReasonDescription: string;
+    FromTransactionOmegaId: string;
+    CampaignCountryId: string;
+    CampaignName: string;
+    CustomerName: string;
+    CampaignId: number | null;
+    Customer: ICustomer;
+}
+export interface ITransactionType {
+    code: number | null;
+    description: string;
+}
 
-  private transactionsSubject = new Subject<TransactionsCriteria>();
-  transactionsAction$ = this.transactionsSubject.asObservable();
-  transactionsCriteriaChanged(transactionsCriteria: TransactionsCriteria): void {
-    this.transactionsSubject.next(transactionsCriteria);
-  }
+export class TransactionsCriteria {
+    entityType!: string;
+    orderId!: number;
+    owner!: string;
+    elementsNumber!: number;
+    offset!: number;
 
-  transactions$ = this.transactionsAction$
-    .pipe
-    (
-      switchMap(transactionsCriteria => {
-        let path = environment.omegaConsoleAPIUrl + "Owners/"+transactionsCriteria.owner+"/Transactions?orderId=" + transactionsCriteria.orderId + 
-          "&offset=" + transactionsCriteria.offset + "&elementsNumber=" + transactionsCriteria.elementsNumber;
-        return this.http.get<PagedResultTransaction>(path, { observe: 'response'})
-          .pipe(
-            map(response => (
-              {
-                paginatedInfo: response.headers.get('X-Pagination') !== null && response.headers.get('X-Pagination') !== '' ? JSON.parse(response.headers.get('X-Pagination')!) : { pageSize: 10, totalCount: 0, totalPages: 0 },
-                results: response.body?.results.map(transaction => ({
-                  ...transaction
-                } as ITransaction))
-              }) as PaginatedTransaction),
-            catchError(err => this.handleHttpErrorDeclarative(err)))
-      })
-    );
+    constructor(entityType: string, orderId: number, owner: string, elementsNumber: number, offset: number) {
+        this.entityType = entityType;
+        this.orderId = orderId;
+        this.elementsNumber = elementsNumber;
+        this.offset = offset;
+        this.owner = owner;
+    }
 }
 
 
