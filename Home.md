@@ -1,110 +1,69 @@
-import { TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TransactionsComponent } from './transactions.component';
 import { TransactionsService } from './transactions.service';
-import { environment } from 'src/environments/environment';
-import { TransactionsCriteria, PagedResultTransaction } from './transaction';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
+import { ActivatedRoute } from '@angular/router';
+import { PageEvent } from '@angular/material/paginator';
+import { TransactionsCriteria } from './transaction';
 
-describe('TransactionsService', () => {
-  let service: TransactionsService;
-  let httpMock: HttpTestingController;
+describe('TransactionsComponent', () => {
+  let component: TransactionsComponent;
+  let fixture: ComponentFixture<TransactionsComponent>;
+  let mockTransactionsService: jasmine.SpyObj<TransactionsService>;
+  let mockDialog: jasmine.SpyObj<MatDialog>;
 
-  const mockResponse: PagedResultTransaction = {
-    results: [
-      { OrderId: 2, amount: 100, date: new Date().toISOString() } as any
-    ]
-  };
-
-  const mockPaginationHeader = {
-    'X-Pagination': JSON.stringify({
-      pageSize: 10,
-      totalCount: 1,
-      totalPages: 1
-    })
-  };
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [HttpClientTestingModule],
-      providers: [TransactionsService]
+  beforeEach(async () => {
+    mockTransactionsService = jasmine.createSpyObj('TransactionsService', ['transactionsCriteriaChanged'], {
+      transactions$: of({ results: [], paginatedInfo: { totalCount: 0, offset: 0, pageSize: 10, totalPages: 0 } })
     });
 
-    service = TestBed.inject(TransactionsService);
-    httpMock = TestBed.inject(HttpTestingController);
+    mockDialog = jasmine.createSpyObj('MatDialog', ['open']);
+
+    await TestBed.configureTestingModule({
+      declarations: [TransactionsComponent],
+      providers: [
+        { provide: TransactionsService, useValue: mockTransactionsService },
+        { provide: MatDialog, useValue: mockDialog },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            parent: {
+              data: of({
+                orderDataResolver: {
+                  orderDetail: {
+                    id: 123,
+                    owner: 'OWNER'
+                  }
+                }
+              })
+            }
+          }
+        }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TransactionsComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
   });
 
-  afterEach(() => {
-    httpMock.verify();
+  it('should call transactionsCriteriaChanged when onPaginateChange is called', () => {
+    component.criteria = new TransactionsCriteria('Order', 123, 'OWNER', 10, 0);
+    const pageEvent: PageEvent = { pageIndex: 1, pageSize: 20, length: 100 };
+
+    component.onPaginateChange(pageEvent);
+
+    expect(component.offset).toBe(20);
+    expect(component.elementsNumber).toBe(20);
+    expect(component.criteria.offset).toBe(20);
+    expect(component.criteria.elementsNumber).toBe(20);
+    expect(mockTransactionsService.transactionsCriteriaChanged).toHaveBeenCalledWith(component.criteria);
   });
 
-  it('should emit and fetch transactions based on criteria', (done) => {
-    const criteria: TransactionsCriteria = {
-      owner: 'owner1',
-      orderId: 2,
-      offset: 0,
-      elementsNumber: 10,
-      entityType: ''
-    };
-
-    service.transactions$.subscribe((result) => {
-      expect(result.results.length).toBe(1);
-      expect(result.results[0].OrderId).toBe(2);
-      expect(result.paginatedInfo.totalCount).toBe(1);
-      done();
-    });
-
-    service.transactionsCriteriaChanged(criteria);
-
-    const url = `${environment.omegaConsoleAPIUrl}Owners/${criteria.owner}/Transactions?orderId=${criteria.orderId}&offset=${criteria.offset}&elementsNumber=${criteria.elementsNumber}`;
-    const req = httpMock.expectOne(url);
-    expect(req.request.method).toBe('GET');
-    req.flush(mockResponse, { headers: mockPaginationHeader });
-  });
-
-  it('should return default pagination if header is missing', (done) => {
-    const criteria: TransactionsCriteria = {
-      owner: 'owner2',
-      orderId: 2,
-      offset: 0,
-      elementsNumber: 5,
-      entityType: ''
-    };
-
-    service.transactions$.subscribe((result) => {
-      expect(result.paginatedInfo.totalCount).toBe(0);
-      expect(result.paginatedInfo.pageSize).toBe(10);
-      done();
-    });
-
-    service.transactionsCriteriaChanged(criteria);
-
-    const url = `${environment.omegaConsoleAPIUrl}Owners/${criteria.owner}/Transactions?orderId=${criteria.orderId}&offset=${criteria.offset}&elementsNumber=${criteria.elementsNumber}`;
-    const req = httpMock.expectOne(url);
-    expect(req.request.method).toBe('GET');
-    req.flush(mockResponse, { headers: {} });
-  });
-
-  it('should handle HTTP error', (done) => {
-    const criteria: TransactionsCriteria = {
-      owner: 'ownerError',
-      orderId: 999,
-      offset: 0,
-      elementsNumber: 5,
-      entityType: ''
-    };
-
-    service.transactions$.subscribe({
-      next: () => fail('Should have failed'),
-      error: () => {
-        // No spyOn necesario, solo comprobar que se ha lanzado error
-        done();
-      }
-    });
-
-    service.transactionsCriteriaChanged(criteria);
-
-    const url = `${environment.omegaConsoleAPIUrl}Owners/${criteria.owner}/Transactions?orderId=${criteria.orderId}&offset=${criteria.offset}&elementsNumber=${criteria.elementsNumber}`;
-    const req = httpMock.expectOne(url);
-    expect(req.request.method).toBe('GET');
-    req.flush('Error', { status: 500, statusText: 'Server Error' });
+  it('should open dialog with the correct message', () => {
+    const message = 'Test message';
+    component.openDialog(message);
+    expect(mockDialog.open).toHaveBeenCalledWith(jasmine.any(Function), { data: message });
   });
 });
