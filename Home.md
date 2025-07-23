@@ -36,9 +36,12 @@ fdescribe('TransactionsService', () => {
 
   beforeEach(async () => {
     mockTransactionsService = jasmine.createSpyObj('TransactionsService', ['transactionsCriteriaChanged'], {
-      transactions$: of({ 
-        results: [{OrderId: 2} as any], 
-        paginatedInfo: { totalCount: 0, offset: 0, pageSize: 10, totalPages: 0 } 
+      transactions$: of({
+        results: [{
+          OrderId: 2,
+          TransactionType: { description: 'loquesea' }
+        } as any],
+        paginatedInfo: { totalCount: 0, offset: 0, pageSize: 10, totalPages: 0 }
       })
     });
 
@@ -78,7 +81,7 @@ fdescribe('TransactionsService', () => {
     const criteria: TransactionsCriteria = {
       owner: 'owner1',
       orderId: 2,
-      offset: 0,
+      offset: 1,
       elementsNumber: 10,
       entityType: ''
     };
@@ -87,7 +90,6 @@ fdescribe('TransactionsService', () => {
       expect(result.results.length).toBe(1);
       expect(result.results[0].OrderId).toBe(2);
       expect(result.paginatedInfo.totalCount).toBe(1);
-      done();
     });
 
     mockTransactionsService.transactionsCriteriaChanged(criteria);
@@ -109,7 +111,6 @@ fdescribe('TransactionsService', () => {
     mockTransactionsService.transactions$.subscribe((result) => {
       expect(result.paginatedInfo.totalCount).toBe(0);
       expect(result.paginatedInfo.pageSize).toBe(10);
-      done();
     });
 
     mockTransactionsService.transactionsCriteriaChanged(criteria);
@@ -132,7 +133,6 @@ fdescribe('TransactionsService', () => {
       next: () => fail('Should have failed'),
       error: (err) => {
         expect(err).toBeDefined();
-        done();
       }
     });
 
@@ -164,65 +164,51 @@ fdescribe('TransactionsService', () => {
 });
 
 
-Con estos errores:
+Y me da estos errores:
 
-[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should emit and fetch transactions based on criteria](http://localhost:9876/context.html?spec=TransactionsService%20should%20emit%20and%20fetch%20transactions%20based%20on%20criteria)
-TypeError: Cannot read properties of undefined (reading 'description')
-    at templateFn (ng:///TransactionsComponent.js:99:66)
-    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
-    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13777:13)
-    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
-    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
-    at detectChangesInEmbeddedViews (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13912:13)
-    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13805:9)
-    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
-    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
-    at detectChangesInEmbeddedViews (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13912:13)
-[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should open dialog with the correct message](http://localhost:9876/context.html?spec=TransactionsService%20should%20open%20dialog%20with%20the%20correct%20message)
-TypeError: Cannot read properties of undefined (reading 'description')
-    at templateFn (ng:///TransactionsComponent.js:99:66)
-    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
-    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13777:13)
-    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
-    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
-    at detectChangesInEmbeddedViews (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13912:13)
-    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13805:9)
-    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
-    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
-    at detectChangesInEmbeddedViews (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13912:13)
-[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should handle HTTP error](http://localhost:9876/context.html?spec=TransactionsService%20should%20handle%20HTTP%20error)
-TypeError: Cannot read properties of undefined (reading 'description')
-    at templateFn (ng:///TransactionsComponent.js:99:66)
-    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
-    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13777:13)
-    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
-    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
-    at detectChangesInEmbeddedViews (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13912:13)
-    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13805:9)
-    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
-    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
-    at detectChangesInEmbeddedViews (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13912:13)
 [TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should return default pagination if header is missing](http://localhost:9876/context.html?spec=TransactionsService%20should%20return%20default%20pagination%20if%20header%20is%20missing)
-TypeError: Cannot read properties of undefined (reading 'description')
-    at templateFn (ng:///TransactionsComponent.js:99:66)
-    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
-    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13777:13)
-    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
-    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
-    at detectChangesInEmbeddedViews (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13912:13)
-    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13805:9)
-    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
-    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
-    at detectChangesInEmbeddedViews (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13912:13)
-[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should call transactionsCriteriaChanged when onPaginateChange is called](http://localhost:9876/context.html?spec=TransactionsService%20should%20call%20transactionsCriteriaChanged%20when%20onPaginateChange%20is%20called)
-TypeError: Cannot read properties of undefined (reading 'description')
-    at templateFn (ng:///TransactionsComponent.js:99:66)
-    at executeTemplate (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:12159:9)
-    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13777:13)
-    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
-    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
-    at detectChangesInEmbeddedViews (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13912:13)
-    at refreshView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13805:9)
-    at detectChangesInView (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13993:9)
-    at detectChangesInViewIfAttached (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13953:5)
-    at detectChangesInEmbeddedViews (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/core.mjs:13912:13)
+Error: Expected one matching request for criteria "Match URL: http://localhost:8090/Owners/owner2/Transactions?orderId=2&offset=2&elementsNumber=5", found none.
+    at HttpClientTestingBackend.expectOne (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:270:19)
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:116:26)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
+    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
+    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:213:38)
+    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:231:32)
+    at <Jasmine>
+[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should emit and fetch transactions based on criteria](http://localhost:9876/context.html?spec=TransactionsService%20should%20emit%20and%20fetch%20transactions%20based%20on%20criteria)
+Expected 0 to be 1.
+    at <Jasmine>
+    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:90:47)
+    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
+    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
+Error: Expected one matching request for criteria "Match URL: http://localhost:8090/Owners/owner1/Transactions?orderId=2&offset=1&elementsNumber=10", found none.
+    at HttpClientTestingBackend.expectOne (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:270:19)
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:96:26)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
+    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
+    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:213:38)
+    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:231:32)
+    at <Jasmine>
+[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should handle HTTP error](http://localhost:9876/context.html?spec=TransactionsService%20should%20handle%20HTTP%20error)
+Failed: Should have failed
+    at <Jasmine>
+    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:131:19)
+    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
+    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
+    at SafeSubscriber.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:31:18)
+Error: Expected one matching request for criteria "Match URL: http://localhost:8090/Owners/ownerError/Transactions?orderId=999&offset=0&elementsNumber=5", found none.
+    at HttpClientTestingBackend.expectOne (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:270:19)
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:139:26)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
+    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
+    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:213:38)
+    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:231:32)
+    at <Jasmine>
+
+Por favor, ayúdame a corregirlos
