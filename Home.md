@@ -1,220 +1,61 @@
-Ahora necesito cubrir el 80% de este:
-
-import { Component, OnDestroy, OnInit } from "@angular/core";
-import { ActivatedRoute, Params, Router } from "@angular/router";
-import { Subscription } from "rxjs";
-import { MatDialog } from "@angular/material/dialog";
-import { PolicyTypes } from "src/app/core/common";
-import { AuthService } from "src/app/core/auth.service";
-import { CampaignStatusTypes as OrderStatusTypes } from "src/app/enums/enumCampaignStatusTypes";
-import { FormControl, FormGroup } from "@angular/forms";
-import { DatePipe } from "@angular/common";
-import { EntityTrackerError } from "src/app/core/entityTrackerError";
-import { OrderService } from "../orders.service";
-import { IOrderViewModel, OrderDetailResolved } from "./orderViewModel";
-import { ChangeOrderStatusComponent } from "./changeStatus/change-order-status.component";
-import { OrderStatusData } from "./changeStatus/changeOrderStatusData";
-import { ComponentBase } from "src/app/core/componentBase";
-import { BreadcrumbService } from "src/app/shared/breadcrumb/breadcrumbService";
-import { PageIdentifier } from 'src/app/enums/enumPagesIdentifiers';
-
-@Component(
-    {
-        templateUrl: './order-detail.component.html',
-        styleUrls: ["./../../../tabs.css"]
-    }
-)
-
-export class OrderDetailComponent extends ComponentBase implements OnInit, OnDestroy {
-    orderDetail: IOrderViewModel | undefined;
-    sub: Subscription | undefined;
-    sub2: Subscription | undefined;
-    sub3: Subscription | undefined;
-    sub4: Subscription | undefined;
-    sub5: Subscription | undefined;
-    sub6: Subscription | undefined;
-    subPrevURL: Subscription | undefined;
-    queryParamsSub: Subscription | undefined;
-    errorMessage = '';
-    policyTypesEnum = PolicyTypes;
-    dueDateForm = new FormGroup({
-        DueDate: new FormControl()
-    });
-    queryParams!: Params;
-    orderStatusTypes = Object.values(OrderStatusTypes).filter((f) => isNaN(Number(f)));
-    newOrderStatusType: string = '';
-    newMkOrderId: string = '';
-    
-    constructor(private route: ActivatedRoute,
-        private router: Router,
-        private orderService: OrderService,
-        dialog: MatDialog,
-        private authService: AuthService,
-        datePipe: DatePipe,
-        private breadcrumbService: BreadcrumbService) {
-
-        super(dialog);
-    }
-
-    ngOnInit(): void {
-        this.sub2 = this.route.data.subscribe(
-            data => {
-                const orderDetailResolved: OrderDetailResolved = data['orderDataResolver'];
-                if (orderDetailResolved.error) {
-                    this.openDialog(orderDetailResolved.error);
-                    this.onBack();
-                }
-                if (orderDetailResolved.orderDetail) {
-                    this.orderDetail = orderDetailResolved.orderDetail;
-                    this.newMkOrderId = orderDetailResolved.orderDetail.mkOrderId;
-                }
-            }
-        );
-    }
-
-    authorize(policy: PolicyTypes): boolean {
-        return this.authService.authorize(policy);
-    }
-
-    navigateToOrderDetail(id: number, owner: string): void {
-        this.router.navigate(['/orders', id, owner]);
-    }
-
-    onBack(): void {
-        this.breadcrumbService.onGoBack();
-    }
-
-    navigateToCampaignDetail(omegaId: string, owner: string): void {
-        this.breadcrumbService.onNavigateTo(PageIdentifier.OrderDetail, ["campaigns", omegaId, owner]);
-    }
-
-    onSubmitMarketplaceHeaderId(): void {
-        this.sub3 = this.orderService.changeMKOrderId(this.orderDetail?.owner ?? '', this.orderDetail?.id ?? 0, this.orderDetail?.omegaId ?? '', this.newMkOrderId ?? '').subscribe(
-            {
-                next: (data: void | EntityTrackerError) => {
-                    this.orderDetail!.mkOrderId = this.newMkOrderId;
-                    this.onSaveComplete("Marketplace id updated")
-                },
-                error: (error: EntityTrackerError) => this.onSaveError(error)
-            }
-        );
-    }
-    onSubmitKmDelivery(): void {
-        this.sub4 = this.orderService.orderDeliveryKmsChange(this.orderDetail!).subscribe(
-            {
-                next: (data: void | EntityTrackerError) => this.onSaveComplete("Km at delivery updated"),
-                error: (error: EntityTrackerError) => this.onSaveError(error)
-            }
-        );
-    }
-    openModalChangeOrderStatus(item: IOrderViewModel) {
-
-        let dialogRef = this.dialog.open(ChangeOrderStatusComponent, {
-            data: item
-        });
-
-        this.sub5 = dialogRef.afterClosed().subscribe(result => {
-            if (result != undefined)
-                this.changeStatus(result)
-        });
-    }
-    changeStatus(data: OrderStatusData) {
-      if(data.newStatusType==""){
-        this.openDialog("Cannot send empty status");
-        return;
-      }
-      this.sub6 = this.orderService.patchNewStatus(this.orderDetail?.omegaId!, data).subscribe(
-        {
-            next: () => {
-                this.orderDetail!.orderStatus = data.newStatusType;
-                this.openDialog("Status updated");
-                this.onSaveComplete("");
-            },
-            error: (error: EntityTrackerError) => this.onSaveError(error)
-        }
-    );
-  }
-
-
-    onSaveComplete(data: string) {
-        this.router.navigateByUrl('/', { skipLocationChange: true }).then(() => {
-            this.router.navigate(['/orders', this.orderDetail!.id, this.orderDetail!.owner]);
-        });
-    }
-
-    exchangeReference() {
-        this.router.navigate(['/orders', this.orderDetail!.id, this.orderDetail!.owner, 'exchange']);
-    }
-
-    ngOnDestroy(): void {
-        if (this.sub !== undefined)
-            this.sub.unsubscribe();
-        if (this.sub2 !== undefined)
-            this.sub2.unsubscribe();
-        if (this.sub3 !== undefined)
-            this.sub3.unsubscribe();
-        if (this.sub4 !== undefined)
-            this.sub4.unsubscribe();
-        if (this.sub5 !== undefined)
-            this.sub5.unsubscribe();
-        if (this.sub6 !== undefined)
-            this.sub6.unsubscribe();
-        if (this.queryParamsSub !== undefined)
-            this.queryParamsSub.unsubscribe();
-        if (this.subPrevURL !== undefined)
-            this.subPrevURL.unsubscribe();
-
-    }
-}
-
-
-Tengo esto:
-
-
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DatePipe } from '@angular/common';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute } from '@angular/router';
-import { MsalService, MSAL_INSTANCE, MSAL_GUARD_CONFIG, MSAL_INTERCEPTOR_CONFIG } from '@azure/msal-angular';
+import { ActivatedRoute, Router } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
-import { MSALGuardConfigFactory, MSALInstanceFactory, MSALInterceptorConfigFactory } from 'src/app/app.module';
 import { OrderDetailComponent } from './order-detail.component';
+import { AuthService } from 'src/app/core/auth.service';
+import { OrderService } from '../orders.service';
+import { BreadcrumbService } from 'src/app/shared/breadcrumb/breadcrumbService';
+import { IOrderViewModel } from './orderViewModel';
+import { PolicyTypes } from 'src/app/core/common';
+import { PageIdentifier } from 'src/app/enums/enumPagesIdentifiers';
 
 describe('OrderDetailComponent', () => {
   let component: OrderDetailComponent;
   let fixture: ComponentFixture<OrderDetailComponent>;
+  let mockRouter: jasmine.SpyObj<Router>;
+  let mockOrderService: jasmine.SpyObj<OrderService>;
+  let mockDialog: jasmine.SpyObj<MatDialog>;
+  let mockAuthService: jasmine.SpyObj<AuthService>;
+  let mockBreadcrumbService: jasmine.SpyObj<BreadcrumbService>;
+
+  const orderDetailMock: IOrderViewModel = {
+    id: 1,
+    owner: 'testOwner',
+    omegaId: 'omega123',
+    mkOrderId: 'MK123',
+    orderStatus: 'Pending'
+  } as any;
 
   beforeEach(async () => {
+    mockRouter = jasmine.createSpyObj('Router', ['navigate', 'navigateByUrl']);
+    mockOrderService = jasmine.createSpyObj('OrderService', ['changeMKOrderId', 'orderDeliveryKmsChange', 'patchNewStatus']);
+    mockDialog = jasmine.createSpyObj('MatDialog', ['open']);
+    mockAuthService = jasmine.createSpyObj('AuthService', ['authorize']);
+    mockBreadcrumbService = jasmine.createSpyObj('BreadcrumbService', ['onGoBack', 'onNavigateTo']);
+
     await TestBed.configureTestingModule({
-      declarations: [ OrderDetailComponent ],
-      providers: [ 
-        DatePipe,     
+      declarations: [OrderDetailComponent],
+      providers: [
+        DatePipe,
+        { provide: Router, useValue: mockRouter },
+        { provide: OrderService, useValue: mockOrderService },
+        { provide: MatDialog, useValue: mockDialog },
+        { provide: AuthService, useValue: mockAuthService },
+        { provide: BreadcrumbService, useValue: mockBreadcrumbService },
         {
           provide: ActivatedRoute,
           useValue: {
-            paramMap: of({ get: () => 'mockMarketplaceId' }),
-            data: of({ resolvedData: { campaignDetail: {}, error: null } })
+            data: of({
+              orderDataResolver: {
+                orderDetail: orderDetailMock
+              }
+            })
           }
-        },
-        MsalService,
-        {
-            provide: MSAL_INSTANCE,
-            useFactory: MSALInstanceFactory,
-        },
-        {
-            provide: MSAL_GUARD_CONFIG,
-            useFactory: MSALGuardConfigFactory,
-        },
-        {
-            provide: MSAL_INTERCEPTOR_CONFIG,
-            useFactory: MSALInterceptorConfigFactory,
-        },
-        provideHttpClient(withInterceptorsFromDi()),
-        provideHttpClientTesting(),       
+        }
       ]
-    })
-    .compileComponents();
+    }).compileComponents();
 
     fixture = TestBed.createComponent(OrderDetailComponent);
     component = fixture.componentInstance;
@@ -223,5 +64,97 @@ describe('OrderDetailComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
-  });  
+  });
+
+  it('should initialize orderDetail and newMkOrderId on ngOnInit', () => {
+    expect(component.orderDetail).toEqual(orderDetailMock);
+    expect(component.newMkOrderId).toBe(orderDetailMock.mkOrderId);
+  });
+
+  it('should return authorization result', () => {
+    mockAuthService.authorize.and.returnValue(true);
+    expect(component.authorize(PolicyTypes.Campaigns)).toBeTrue();
+  });
+
+  it('should navigate to order detail', () => {
+    component.navigateToOrderDetail(1, 'owner');
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['/orders', 1, 'owner']);
+  });
+
+  it('should go back using breadcrumb', () => {
+    component.onBack();
+    expect(mockBreadcrumbService.onGoBack).toHaveBeenCalled();
+  });
+
+  it('should navigate to campaign detail using breadcrumb', () => {
+    component.navigateToCampaignDetail('omega123', 'owner');
+    expect(mockBreadcrumbService.onNavigateTo).toHaveBeenCalledWith(PageIdentifier.OrderDetail, ['campaigns', 'omega123', 'owner']);
+  });
+
+  it('should submit marketplace header id and call onSaveComplete', () => {
+    component.orderDetail = orderDetailMock;
+    component.newMkOrderId = 'MK456';
+    mockOrderService.changeMKOrderId.and.returnValue(of({}));
+    const spy = spyOn(component as any, 'onSaveComplete');
+
+    component.onSubmitMarketplaceHeaderId();
+    expect(component.orderDetail.mkOrderId).toBe('MK456');
+    expect(spy).toHaveBeenCalled();
+  });
+
+  it('should submit km delivery and call onSaveComplete', () => {
+    component.orderDetail = orderDetailMock;
+    mockOrderService.orderDeliveryKmsChange.and.returnValue(of({}));
+    const spy = spyOn(component as any, 'onSaveComplete');
+
+    component.onSubmitKmDelivery();
+    expect(spy).toHaveBeenCalledWith('Km at delivery updated');
+  });
+
+  it('should open modal and call changeStatus on close with result', () => {
+    const mockDialogRef = { afterClosed: () => of({ newStatusType: 'Approved' }) };
+    mockDialog.open.and.returnValue(mockDialogRef as any);
+    const spy = spyOn(component as any, 'changeStatus');
+
+    component.openModalChangeOrderStatus(orderDetailMock);
+    expect(spy).toHaveBeenCalledWith({ newStatusType: 'Approved' });
+  });
+
+  it('should not change status if newStatusType is empty', () => {
+    const dialogSpy = spyOn(component as any, 'openDialog');
+    component.changeStatus({ newStatusType: '' });
+    expect(dialogSpy).toHaveBeenCalledWith('Cannot send empty status');
+  });
+
+  it('should patch new status if valid', () => {
+    component.orderDetail = orderDetailMock;
+    mockOrderService.patchNewStatus.and.returnValue(of({}));
+    const dialogSpy = spyOn(component as any, 'openDialog');
+    const saveSpy = spyOn(component as any, 'onSaveComplete');
+
+    component.changeStatus({ newStatusType: 'Confirmed' });
+    expect(component.orderDetail.orderStatus).toBe('Confirmed');
+    expect(dialogSpy).toHaveBeenCalledWith('Status updated');
+    expect(saveSpy).toHaveBeenCalled();
+  });
+
+  it('should navigate to orders page on save complete', () => {
+    component.orderDetail = orderDetailMock;
+    mockRouter.navigateByUrl.and.returnValue(Promise.resolve(true));
+    component.onSaveComplete('');
+    expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/', { skipLocationChange: true });
+  });
+
+  it('should navigate to exchange reference', () => {
+    component.orderDetail = orderDetailMock;
+    component.exchangeReference();
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['/orders', 1, 'testOwner', 'exchange']);
+  });
+
+  it('should unsubscribe on destroy', () => {
+    const mockSub = jasmine.createSpyObj('Subscription', ['unsubscribe']);
+    component.sub = component.sub2 = component.sub3 = component.sub4 = component.sub5 = component.sub6 = component.subPrevURL = component.queryParamsSub = mockSub;
+    component.ngOnDestroy();
+    expect(mockSub.unsubscribe).toHaveBeenCalledTimes(8);
+  });
 });
