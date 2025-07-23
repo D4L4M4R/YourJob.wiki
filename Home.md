@@ -1,74 +1,15 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TransactionsComponent } from './transactions.component';
-import { TransactionsService } from './transactions.service';
-import { ActivatedRoute } from '@angular/router';
-import { MatDialog } from '@angular/material/dialog';
-import { of } from 'rxjs';
-import { PageEvent } from '@angular/material/paginator';
-import { TransactionsCriteria } from './transaction';
-import { EnumEntityType } from 'src/app/enums/enumEntityType';
+En:
 
-describe('TransactionsComponent', () => {
-  let component: TransactionsComponent;
-  let fixture: ComponentFixture<TransactionsComponent>;
-  let mockTransactionsService: any;
-  let mockDialog: any;
-  let mockActivatedRoute: any;
-
-  beforeEach(async () => {
-    mockTransactionsService = {
+mockTransactionsService = {
       transactions$: of({ results: [], paginatedInfo: {} }),
       transactionsCriteriaChanged: jasmine.createSpy('transactionsCriteriaChanged')
     };
 
-    mockDialog = {
-      open: jasmine.createSpy('open')
-    };
+transactions$ está subrayado y da el siguiente error:
 
-    mockActivatedRoute = {
-      parent: {
-        data: of({
-          orderDataResolver: {
-            orderDetail: {
-              id: 123,
-              owner: 'OWNER'
-            }
-          }
-        })
-      }
-    };
-
-    await TestBed.configureTestingModule({
-      declarations: [TransactionsComponent],
-      providers: [
-        { provide: TransactionsService, useValue: mockTransactionsService },
-        { provide: ActivatedRoute, useValue: mockActivatedRoute },
-        { provide: MatDialog, useValue: mockDialog }
-      ]
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(TransactionsComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should update criteria and call performFilter on onPaginateChange()', () => {
-    component.criteria = new TransactionsCriteria(
-      EnumEntityType.Order.toString(), 123, 'OWNER', 10, 0
-    );
-
-    const pageEvent: PageEvent = { pageIndex: 1, pageSize: 25, length: 100 };
-    component.onPaginateChange(pageEvent);
-
-    expect(component.offset).toBe(25);
-    expect(component.elementsNumber).toBe(25);
-    expect(component.criteria.offset).toBe(25);
-    expect(component.criteria.elementsNumber).toBe(25);
-    expect(mockTransactionsService.transactionsCriteriaChanged).toHaveBeenCalledWith(component.criteria);
-  });
-
-  it('should open dialog with message in openDialog()', () => {
-    component.openDialog('Test message');
-    expect(mockDialog.open).toHaveBeenCalled();
-  });
-});
+Type 'Observable<{ results: never[]; paginatedInfo: {}; }>' is not assignable to type 'Observable<PaginatedTransaction>'.
+  Type '{ results: never[]; paginatedInfo: {}; }' is not assignable to type 'PaginatedTransaction'.
+    Types of property 'paginatedInfo' are incompatible.
+      Type '{}' is missing the following properties from type 'PaginationInfoAPIHeader': totalCount, offset, pageSize, totalPages, and 6 more.ts(2322)
+transactions.service.ts(24, 3): The expected type comes from property 'transactions$' which is declared here on type 'TransactionsService'
+(property) TransactionsService.transactions$: Observable<PaginatedTransaction>
