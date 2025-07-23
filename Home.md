@@ -1,10 +1,103 @@
+Ahora de este:
+
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { PageEvent } from '@angular/material/paginator';
+import { ActivatedRoute } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { PaginationInfoAPIHeader } from 'src/app/core/common';
+import { EnumEntityType } from 'src/app/enums/enumEntityType';
+import { SimpleDialogComponent } from 'src/app/shared/simple-dialog/simple-dialog.component';
+import { ITransaction, TransactionsCriteria } from './transaction';
+import { TransactionsService } from './transactions.service';
+
+
+@Component({
+  templateUrl: './transactions.component.html',
+})
+
+export class TransactionsComponent implements OnInit, OnDestroy {
+
+  transactions: ITransaction[] = [];
+  paginationInfo: PaginationInfoAPIHeader|undefined;
+  entityTypes = EnumEntityType;
+  transactionsSub: Subscription|undefined;
+  parentSub: Subscription|undefined;
+
+  pageEvent: PageEvent | undefined;
+  elementsNumber: number = 10;
+  offset: number = 0;
+  criteria: TransactionsCriteria | undefined;
+
+  constructor(private transactionsService: TransactionsService,
+    private route: ActivatedRoute,
+    public dialog: MatDialog) { }
+
+  ngOnInit(): void {
+
+    this.parentSub = this.route!.parent!.data.subscribe(data => {
+      if(data['orderDataResolver'])
+      {
+        let orderDetail = data['orderDataResolver'].orderDetail;
+        this.criteria = new TransactionsCriteria(this.entityTypes.Order.toString(), orderDetail.id, 
+          orderDetail.owner, this.elementsNumber, this.offset);
+      }
+    });
+
+    this.transactionsSub = this.transactionsService.transactions$.subscribe(
+      {
+        next: (transactions) => {
+          this.transactions = transactions.results;
+          this.paginationInfo = transactions.paginatedInfo;
+        },
+        error: (error) => console.log(error)
+      });
+
+    this.performFilter();
+  }
+
+  performFilter() {
+    this.transactionsService.transactionsCriteriaChanged(this.criteria!);
+  }
+
+  onPaginateChange(event: PageEvent) {
+    this.elementsNumber = event.pageSize;
+
+    if (event.pageIndex == 0)
+      this.offset = 0;
+    else
+      this.offset = +event.pageIndex * this.elementsNumber;
+
+    this.criteria!.offset = this.offset;
+    this.criteria!.elementsNumber = this.elementsNumber;
+    this.performFilter();
+  }
+
+  openDialog(message: string): void {
+    this.dialog.open(SimpleDialogComponent, {
+      data: message
+    });
+  }
+
+  ngOnDestroy(): void {
+    if (this.transactionsSub)
+      this.transactionsSub.unsubscribe();
+    if (this.parentSub)
+      this.parentSub.unsubscribe();
+  }
+}
+
+necesito tests para los métodos onPaginateChange y openDialog
+
+ya tengo esto:
+
 import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { TransactionsService } from './transactions.service';
 import { environment } from 'src/environments/environment';
 import { TransactionsCriteria, PagedResultTransaction } from './transaction';
 
-fdescribe('TransactionsService', () => {
+describe('TransactionsService', () => {
   let service: TransactionsService;
   let httpMock: HttpTestingController;
 
@@ -39,7 +132,7 @@ fdescribe('TransactionsService', () => {
   it('should emit and fetch transactions based on criteria', (done) => {
     const criteria: TransactionsCriteria = {
       owner: 'owner1',
-      orderId: 'order123',
+      orderId: 2,
       offset: 0,
       elementsNumber: 10,
       entityType: ''
@@ -54,7 +147,7 @@ fdescribe('TransactionsService', () => {
 
     service.transactionsCriteriaChanged(criteria);
 
-    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}Owners/owner1/Transactions?orderId=order123&offset=0&elementsNumber=10`);
+    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}Owners/owner1/Transactions?orderId=${criteria.orderId}&offset=0&elementsNumber=10`);
     expect(req.request.method).toBe('GET');
     req.flush(mockResponse, {
       headers: mockPaginationHeader
@@ -64,7 +157,7 @@ fdescribe('TransactionsService', () => {
   it('should return default pagination if header is missing', (done) => {
     const criteria: TransactionsCriteria = {
       owner: 'owner2',
-      orderId: 'order999',
+      orderId: 2,
       offset: 0,
       elementsNumber: 5,
       entityType: ''
@@ -78,7 +171,7 @@ fdescribe('TransactionsService', () => {
 
     service.transactionsCriteriaChanged(criteria);
 
-    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}Owners/owner2/Transactions?orderId=order999&offset=0&elementsNumber=5`);
+    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}Owners/owner2/Transactions?orderId=${criteria.orderId}&offset=0&elementsNumber=5`);
     expect(req.request.method).toBe('GET');
     req.flush(mockResponse, { headers: {} });
   });
@@ -86,7 +179,7 @@ fdescribe('TransactionsService', () => {
   it('should handle HTTP error', (done) => {
     const criteria: TransactionsCriteria = {
       owner: 'ownerError',
-      orderId: 'orderErr',
+      orderId: 1,
       offset: 0,
       elementsNumber: 5,
       entityType: ''
@@ -104,7 +197,7 @@ fdescribe('TransactionsService', () => {
 
     service.transactionsCriteriaChanged(criteria);
 
-    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}Owners/ownerError/Transactions?orderId=orderErr&offset=0&elementsNumber=5`);
+    const req = httpMock.expectOne(`${environment.omegaConsoleAPIUrl}Owners/ownerError/Transactions?orderId=${criteria.orderId}&offset=0&elementsNumber=5`);
     expect(req.request.method).toBe('GET');
     req.flush('Error', { status: 500, statusText: 'Server Error' });
   });
