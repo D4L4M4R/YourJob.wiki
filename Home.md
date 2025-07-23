@@ -1,61 +1,110 @@
-[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should emit and fetch transactions based on criteria](http://localhost:9876/context.html?spec=TransactionsService%20should%20emit%20and%20fetch%20transactions%20based%20on%20criteria)
-Expected 0 to be 1.
-    at <Jasmine>
-    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:103:37)
-    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
-    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
-Error: Expected one matching request for criteria "Match URL: http://localhost:8090/Owners/owner1/Transactions?orderId=2&offset=0&elementsNumber=10", found none.
-    at HttpClientTestingBackend.expectOne (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:270:19)
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:111:26)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
-    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
-    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:213:38)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:231:32)
-    at <Jasmine>
-[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should handle HTTP error](http://localhost:9876/context.html?spec=TransactionsService%20should%20handle%20HTTP%20error)
-Error: <spyOn> : handleHttpErrorDeclarative() method does not exist
-Usage: spyOn(<object>, <methodName>)
-    at <Jasmine>
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:149:5)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
-    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
-    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:213:38)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:231:32)
-[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should return default pagination if header is missing](http://localhost:9876/context.html?spec=TransactionsService%20should%20return%20default%20pagination%20if%20header%20is%20missing)
-Error: Expected one matching request for criteria "Match URL: http://localhost:8090/Owners/owner2/Transactions?orderId=2&offset=0&elementsNumber=5", found none.
-    at HttpClientTestingBackend.expectOne (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:270:19)
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:135:26)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
-    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
-    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:213:38)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:231:32)
-    at <Jasmine>
-[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService) > [should return default pagination if header is missing](http://localhost:9876/context.html?spec=TransactionsService%20should%20return%20default%20pagination%20if%20header%20is%20missing)
-Error: Expected one matching request for criteria "Match URL: http://localhost:8090/Owners/owner2/Transactions?orderId=2&offset=0&elementsNumber=5", found none.
-    at HttpClientTestingBackend.expectOne (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/common/fesm2022/http/testing.mjs:270:19)
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:135:26)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
-    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
-    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:213:38)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:231:32)
-    at <Jasmine>
-[TransactionsService](http://localhost:9876/context.html?spec=TransactionsService)
-TypeError: Cannot read properties of undefined (reading 'OrderId')
-    at Object.next (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:104:32)
-    at ConsumerObserver.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:91:33)
-    at SafeSubscriber._next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:60:26)
-    at SafeSubscriber.next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Subscriber.js:31:18)
-    at Observable._subscribe (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/observable/innerFrom.js:51:24)
-    at Observable._trySubscribe (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Observable.js:37:25)
-    at cb (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Observable.js:31:30)
-    at errorContext (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/util/errorContext.js:19:9)
-    at Observable.subscribe (http://localhost:9876/_karma_webpack_/webpack:/node_modules/rxjs/dist/esm/internal/Observable.js:22:21)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/orders/orderDetail/transactions/transactions.service.spec.ts:102:43)
+import { TestBed } from '@angular/core/testing';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { TransactionsService } from './transactions.service';
+import { environment } from 'src/environments/environment';
+import { TransactionsCriteria, PagedResultTransaction } from './transaction';
+
+describe('TransactionsService', () => {
+  let service: TransactionsService;
+  let httpMock: HttpTestingController;
+
+  const mockResponse: PagedResultTransaction = {
+    results: [
+      { OrderId: 2, amount: 100, date: new Date().toISOString() } as any
+    ]
+  };
+
+  const mockPaginationHeader = {
+    'X-Pagination': JSON.stringify({
+      pageSize: 10,
+      totalCount: 1,
+      totalPages: 1
+    })
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule],
+      providers: [TransactionsService]
+    });
+
+    service = TestBed.inject(TransactionsService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  it('should emit and fetch transactions based on criteria', (done) => {
+    const criteria: TransactionsCriteria = {
+      owner: 'owner1',
+      orderId: 2,
+      offset: 0,
+      elementsNumber: 10,
+      entityType: ''
+    };
+
+    service.transactions$.subscribe((result) => {
+      expect(result.results.length).toBe(1);
+      expect(result.results[0].OrderId).toBe(2);
+      expect(result.paginatedInfo.totalCount).toBe(1);
+      done();
+    });
+
+    service.transactionsCriteriaChanged(criteria);
+
+    const url = `${environment.omegaConsoleAPIUrl}Owners/${criteria.owner}/Transactions?orderId=${criteria.orderId}&offset=${criteria.offset}&elementsNumber=${criteria.elementsNumber}`;
+    const req = httpMock.expectOne(url);
+    expect(req.request.method).toBe('GET');
+    req.flush(mockResponse, { headers: mockPaginationHeader });
+  });
+
+  it('should return default pagination if header is missing', (done) => {
+    const criteria: TransactionsCriteria = {
+      owner: 'owner2',
+      orderId: 2,
+      offset: 0,
+      elementsNumber: 5,
+      entityType: ''
+    };
+
+    service.transactions$.subscribe((result) => {
+      expect(result.paginatedInfo.totalCount).toBe(0);
+      expect(result.paginatedInfo.pageSize).toBe(10);
+      done();
+    });
+
+    service.transactionsCriteriaChanged(criteria);
+
+    const url = `${environment.omegaConsoleAPIUrl}Owners/${criteria.owner}/Transactions?orderId=${criteria.orderId}&offset=${criteria.offset}&elementsNumber=${criteria.elementsNumber}`;
+    const req = httpMock.expectOne(url);
+    expect(req.request.method).toBe('GET');
+    req.flush(mockResponse, { headers: {} });
+  });
+
+  it('should handle HTTP error', (done) => {
+    const criteria: TransactionsCriteria = {
+      owner: 'ownerError',
+      orderId: 999,
+      offset: 0,
+      elementsNumber: 5,
+      entityType: ''
+    };
+
+    service.transactions$.subscribe({
+      next: () => fail('Should have failed'),
+      error: () => {
+        // No spyOn necesario, solo comprobar que se ha lanzado error
+        done();
+      }
+    });
+
+    service.transactionsCriteriaChanged(criteria);
+
+    const url = `${environment.omegaConsoleAPIUrl}Owners/${criteria.owner}/Transactions?orderId=${criteria.orderId}&offset=${criteria.offset}&elementsNumber=${criteria.elementsNumber}`;
+    const req = httpMock.expectOne(url);
+    expect(req.request.method).toBe('GET');
+    req.flush('Error', { status: 500, statusText: 'Server Error' });
+  });
+});
