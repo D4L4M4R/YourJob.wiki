@@ -1,7 +1,8 @@
-it('should emit stepCriteriaChanged through stepAction$', (done) => {
-  service.stepAction$.subscribe((value) => {
-    expect(value).toBe('step-1');
+it('should emit criteriaChanged through orderSearcherTypeAction$', (done) => {
+  const criteria = new OrdersCriteria('ES', 'ES');
+  service.orderSearcherTypeAction$.subscribe((value) => {
+    expect(value).toBe(criteria);
     done();
   });
-  service.stepCriteriaChanged('step-1');
+  service.criteriaChanged(criteria);
 });
