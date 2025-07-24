@@ -1,44 +1,21 @@
-it('should return an order from callSearch', () => {
-  const criteria = new OrdersCriteria('ES', 'ES');
-  criteria.orderId = 'ORD-123';
-
-  const mockOrder = {
-    id: 1,
-    omegaId: 'ORD-123',
-    owner: 'ES',
-    numberPlate: '',
-    marketplace: '',
-    mkOrderId: '',
-    mkItemOrderId: '',
-    orderStatus: '',
-    cancelationReason: '',
-    insuranceReference: '',
-    orderHeaderPurchaseDate: '',
-    orderHeaderTimeAgoPurchaseDate: '',
-    countryValidationDate: '',
-    alert: false,
-    timeAgoValidationDate: '',
-    orderHeaderLastUpdateDate: '',
-    lastUpdateOmega: '',
-    previousOrderStatus: '',
-    orderPricingInfo: {
-      price: 0,
-      yearKms: 0,
-      termInMonths: 0,
-      monthFee: 0,
-      currency: ''
-    },
-    customer: {} as any,
-    campaignInfo: {} as any
+it('should send exchange request with correct payload', () => {
+  const dto = {
+    omegaId: 'ORD123',
+    countrySource: 'ES',
+    mkOrderId: 'MK123',
+    mkItemOrderId: 'ITEM456',
+    campaignOmegaId: 'CAMP789',
+    owner: 'ES'
   };
 
-  service.callSearch(criteria).subscribe((res) => {
-    expect(res).toEqual(mockOrder);
+  service.exchange(dto).subscribe((res) => {
+    expect(res).toBeUndefined(); // ya que devuelve void
   });
 
-  const req = httpMock.expectOne(
-    `${environment.omegaConsoleAPIUrl}Owners/ES/Orders/ORD-123`
-  );
-  expect(req.request.method).toBe('GET');
-  req.flush(mockOrder);
+  const req = httpMock.expectOne(`${environment.uriOmega}Orders/ORD123/Exchange?countrySource=ES`);
+  expect(req.request.method).toBe('POST');
+  expect(JSON.parse(req.request.body)).toEqual(dto);
+  expect(req.request.headers.get('Content-Type')).toBe('application/json; charset=utf-8');
+
+  req.flush({});
 });
