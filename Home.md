@@ -96,161 +96,226 @@ describe('NotesOrchestratorComponent', () => {
     fixture.detectChanges(); // dispara ngOnInit
   });
 
-  it('should create and initialize form + route data + notes', () => {
-    expect(component).toBeTruthy();
-    // initForm
-    expect(component.parentForm).toBeDefined();
-    expect(component.parentForm.get('content')?.validator).toBeTruthy();
-
-    // ngOnInit => campaignId y ownerCountryCode
-    expect(component.campaignId).toBe('CID-1');
-    expect(component.ownerCountryCode).toBe('ES');
-
-    // getCampaignNotes suscrito y aplicado
-    expect(noteServiceSpy.getCampaignNotes).toHaveBeenCalledWith('CID-1', 'ES');
-    expect(component.notes.length).toBe(2);
-  });
-
-  it('should react to formStatusAction$ emissions', () => {
-    expect(component.status).toBe(FormStatus.Read); // estado inicial
-    formStatus$.next(FormStatus.New);
-    expect(component.status).toBe(FormStatus.New);
-    formStatus$.next(FormStatus.Edit);
-    expect(component.status).toBe(FormStatus.Edit);
-  });
-
-  it('addItem() sets New status and current note index -1', () => {
-    component.addItem();
-    expect(noteServiceSpy.setFormStatus).toHaveBeenCalledWith(FormStatus.New);
-    expect(noteServiceSpy.setCurrentNote).toHaveBeenCalledWith({ index: -1, data: undefined });
-  });
-
-  it('cancelEdit() sets Read status and clears current note', () => {
-    component.cancelEdit();
-    expect(noteServiceSpy.setFormStatus).toHaveBeenCalledWith(FormStatus.Read);
-    expect(noteServiceSpy.setCurrentNote).toHaveBeenCalledWith(undefined);
-  });
-
-  it('saveItem() in New status pushes created note and resets status', () => {
-    component.status = FormStatus.New;
-    const newNote: NoteDetail = {
-      id: 0,
-      date: new Date(),
-      isPersonal: false,
-      user: 'new',
-      content: 'content'
-    };
-
-    const prevLen = component.notes.length;
-    component.saveItem(newNote);
-
-    expect(noteServiceSpy.addNote).toHaveBeenCalledWith('CID-1', 'ES', newNote);
-    expect(component.notes.length).toBe(prevLen + 1);
-    // Se fuerza a Read y borra selección
-    expect(noteServiceSpy.setFormStatus).toHaveBeenCalledWith(FormStatus.Read);
-    expect(noteServiceSpy.setCurrentNote).toHaveBeenCalledWith(undefined);
-  });
-
-  it('saveItem() in Edit status updates note and resets status', () => {
-    // Prepara listado con una nota a actualizar
-    const toUpdate: NoteDetail = { id: 2, date: new Date(), isPersonal: true, user: 'u2', content: 'n2' };
-    component.notes = [sampleNotes[0], toUpdate];
-    component.status = FormStatus.Edit;
-
-    const updated: NoteDetail = { ...toUpdate, content: 'UPDATED!' };
-    component.saveItem(updated);
-
-    expect(noteServiceSpy.updateNote).toHaveBeenCalledWith('CID-1', 2, 'ES', updated);
-    expect(component.notes[1].content).toBe('UPDATED!');
-    expect(noteServiceSpy.setFormStatus).toHaveBeenCalledWith(FormStatus.Read);
-    expect(noteServiceSpy.setCurrentNote).toHaveBeenCalledWith(undefined);
-  });
-
-  it('editItem() enters edit mode directly when not New/Edit', () => {
-    component.status = FormStatus.Read;
-    component.notes = [...sampleNotes];
-
-    component.editItem(1);
-    expect(component['current_index']).toBe(1);
-    expect(noteServiceSpy.setFormStatus).toHaveBeenCalledWith(FormStatus.Edit);
-    expect(noteServiceSpy.setCurrentNote).toHaveBeenCalledWith({ index: 1, data: sampleNotes[1] });
-  });
-
-  it('editItem() when already in Edit and different index asks confirm and sets editing on accept', () => {
-    component.status = FormStatus.Edit;
-    component['current_index'] = 0;
-    component.notes = [...sampleNotes];
-
-    // confirm = true (por defecto en beforeEach)
-    component.editItem(1);
-
-    expect(dialogSpy.open).toHaveBeenCalledWith(ConfirmDialogSimplyComponent, jasmine.any(Object));
-    expect(component['current_index']).toBe(1);
-    expect(noteServiceSpy.setFormStatus).toHaveBeenCalledWith(FormStatus.Edit);
-    expect(noteServiceSpy.setCurrentNote).toHaveBeenCalledWith({ index: 1, data: sampleNotes[1] });
-  });
-
-  it('editItem() when New asks confirm and does NOT change on cancel', () => {
-    component.status = FormStatus.New;
-    component.notes = [...sampleNotes];
-
-    // Simula cancelar
-    (dialogSpy.open as jasmine.Spy).and.returnValue({ afterClosed: () => of(false) } as any);
-
-    component.editItem(0);
-    expect(component['current_index']).not.toBe(0);
-  });
-
-  it('viewNote() fetches note and sets it as current (when in Read)', () => {
-    component.status = FormStatus.Read;
-    component.notes = [...sampleNotes];
-
-    component.viewNote(0);
-
-    expect(noteServiceSpy.getNote).toHaveBeenCalledWith('CID-1', 1, 'ES');
-    expect(noteServiceSpy.setFormStatus).toHaveBeenCalledWith(FormStatus.Read);
-    expect(noteServiceSpy.setCurrentNote).toHaveBeenCalledWith({
-      index: 0,
-      data: jasmine.objectContaining({ id: 1 })
-    });
-    expect(component['current_index']).toBe(-1);
-  });
-
-  it('viewNote() when in Edit asks confirm and proceeds on accept', () => {
-    component.status = FormStatus.Edit;
-    component.notes = [...sampleNotes];
-
-    component.viewNote(1);
-    expect(dialogSpy.open).toHaveBeenCalled();
-    expect(noteServiceSpy.getNote).toHaveBeenCalledWith('CID-1', 2, 'ES');
-  });
-
-  it('deleteItem() removes note and resets status', () => {
-    component.campaignId = 'CID-1';
-    component.ownerCountryCode = 'ES';
-    component.notes = [...sampleNotes];
-
-    component.deleteItem(0);
-
-    expect(noteServiceSpy.deleteNote).toHaveBeenCalledWith('CID-1', 1, 'ES', true);
-    expect(component.notes.find(n => n.id === 1)).toBeUndefined();
-    expect(noteServiceSpy.setFormStatus).toHaveBeenCalledWith(FormStatus.Read);
-    expect(noteServiceSpy.setCurrentNote).toHaveBeenCalledWith(undefined);
-  });
-
-  it('ngOnDestroy() unsubscribes all if present', () => {
-    const mockSub = jasmine.createSpyObj<Subscription>('Subscription', ['unsubscribe']) as any;
-
-    // Fuerza todas las suscripciones
-    component['sub1'] = mockSub;
-    component['subGet'] = mockSub;
-    component['subAdd'] = mockSub;
-    component['subDelete'] = mockSub;
-    component['subUpdate'] = mockSub;
-    component['subResolved'] = mockSub;
-
-    component.ngOnDestroy();
-
-    expect(mockSub.unsubscribe).toHaveBeenCalledTimes(6);
-  });
+  [NotesOrchestratorComponent](http://localhost:9876/context.html?spec=NotesOrchestratorComponent) > [viewNote() when in Edit asks confirm and proceeds on accept](http://localhost:9876/context.html?spec=NotesOrchestratorComponent%20viewNote()%20when%20in%20Edit%20asks%20confirm%20and%20proceeds%20on%20accept)
+Expected spy MatDialog.open to have been called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:240:28)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.getNote to have been called with:
+  [ 'CID-1', 2, 'ES' ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:241:36)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+[NotesOrchestratorComponent](http://localhost:9876/context.html?spec=NotesOrchestratorComponent) > [should create and initialize form + route data + notes](http://localhost:9876/context.html?spec=NotesOrchestratorComponent%20should%20create%20and%20initialize%20form%20%2B%20route%20data%20%2B%20notes)
+Expected '' to be 'CID-1'.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:124:34)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected '' to be 'ES'.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:125:40)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.getCampaignNotes to have been called with:
+  [ 'CID-1', 'ES' ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:127:45)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected 0 to be 2.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:128:36)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+[NotesOrchestratorComponent](http://localhost:9876/context.html?spec=NotesOrchestratorComponent) > [viewNote() fetches note and sets it as current (when in Read)](http://localhost:9876/context.html?spec=NotesOrchestratorComponent%20viewNote()%20fetches%20note%20and%20sets%20it%20as%20current%20(when%20in%20Read))
+Expected spy NoteModificationService.getNote to have been called with:
+  [ 'CID-1', 1, 'ES' ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:226:36)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.setFormStatus to have been called with:
+  [ 0 ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:227:42)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.setCurrentNote to have been called with:
+  [ Object({ index: 0, data: <jasmine.objectContaining(Object({ id: 1 }))> }) ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:228:43)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+[NotesOrchestratorComponent](http://localhost:9876/context.html?spec=NotesOrchestratorComponent) > [should react to formStatusAction$ emissions](http://localhost:9876/context.html?spec=NotesOrchestratorComponent%20should%20react%20to%20formStatusAction%24%20emissions)
+Expected 0 to be 1.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:134:30)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected 0 to be 2.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:136:30)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+[NotesOrchestratorComponent](http://localhost:9876/context.html?spec=NotesOrchestratorComponent) > [addItem() sets New status and current note index -1](http://localhost:9876/context.html?spec=NotesOrchestratorComponent%20addItem()%20sets%20New%20status%20and%20current%20note%20index%20-1)
+Expected spy NoteModificationService.setFormStatus to have been called with:
+  [ 1 ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:141:42)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.setCurrentNote to have been called with:
+  [ Object({ index: -1, data: undefined }) ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:142:43)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+[NotesOrchestratorComponent](http://localhost:9876/context.html?spec=NotesOrchestratorComponent) > [editItem() when already in Edit and different index asks confirm and sets editing on accept](http://localhost:9876/context.html?spec=NotesOrchestratorComponent%20editItem()%20when%20already%20in%20Edit%20and%20different%20index%20asks%20confirm%20and%20sets%20editing%20on%20accept)
+Expected spy MatDialog.open to have been called with:
+  [ Function, <jasmine.any(Object)> ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:204:28)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected 0 to be 1.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:205:40)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.setFormStatus to have been called with:
+  [ 2 ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:206:42)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.setCurrentNote to have been called with:
+  [ Object({ index: 1, data: Object({ id: 2, date: Date(Mon Aug 11 2025 12:57:14 GMT+0200 (hora de verano de Europa central)), isPersonal: true, user: 'u2', content: 'n2' }) }) ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:207:43)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+[NotesOrchestratorComponent](http://localhost:9876/context.html?spec=NotesOrchestratorComponent) > [deleteItem() removes note and resets status](http://localhost:9876/context.html?spec=NotesOrchestratorComponent%20deleteItem()%20removes%20note%20and%20resets%20status)
+Expected spy NoteModificationService.deleteNote to have been called with:
+  [ 'CID-1', 1, 'ES', true ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:251:39)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected Object({ id: 1, date: Date(Mon Aug 11 2025 12:57:14 GMT+0200 (hora de verano de Europa central)), isPersonal: false, user: 'u1', content: 'n1' }) to be undefined.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:252:51)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.setFormStatus to have been called with:
+  [ 0 ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:253:42)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.setCurrentNote to have been called with:
+  [ undefined ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:254:43)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+[NotesOrchestratorComponent](http://localhost:9876/context.html?spec=NotesOrchestratorComponent) > [cancelEdit() sets Read status and clears current note](http://localhost:9876/context.html?spec=NotesOrchestratorComponent%20cancelEdit()%20sets%20Read%20status%20and%20clears%20current%20note)
+Expected spy NoteModificationService.setFormStatus to have been called with:
+  [ 0 ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:147:42)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.setCurrentNote to have been called with:
+  [ undefined ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:148:43)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+[NotesOrchestratorComponent](http://localhost:9876/context.html?spec=NotesOrchestratorComponent) > [saveItem() in New status pushes created note and resets status](http://localhost:9876/context.html?spec=NotesOrchestratorComponent%20saveItem()%20in%20New%20status%20pushes%20created%20note%20and%20resets%20status)
+Expected spy NoteModificationService.addNote to have been called with:
+  [ 'CID-1', 'ES', Object({ id: 0, date: Date(Mon Aug 11 2025 12:57:15 GMT+0200 (hora de verano de Europa central)), isPersonal: false, user: 'new', content: 'content' }) ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:164:36)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected 0 to be 1.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:165:36)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.setFormStatus to have been called with:
+  [ 0 ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:167:42)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.setCurrentNote to have been called with:
+  [ undefined ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:168:43)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+[NotesOrchestratorComponent](http://localhost:9876/context.html?spec=NotesOrchestratorComponent) > [saveItem() in Edit status updates note and resets status](http://localhost:9876/context.html?spec=NotesOrchestratorComponent%20saveItem()%20in%20Edit%20status%20updates%20note%20and%20resets%20status)
+Expected spy NoteModificationService.updateNote to have been called with:
+  [ 'CID-1', 2, 'ES', Object({ id: 2, date: Date(Mon Aug 11 2025 12:57:15 GMT+0200 (hora de verano de Europa central)), isPersonal: true, user: 'u2', content: 'UPDATED!' }) ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:180:39)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected 'n2' to be 'UPDATED!'.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:181:40)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.setFormStatus to have been called with:
+  [ 0 ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:182:42)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.setCurrentNote to have been called with:
+  [ undefined ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:183:43)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+[NotesOrchestratorComponent](http://localhost:9876/context.html?spec=NotesOrchestratorComponent) > [editItem() enters edit mode directly when not New/Edit](http://localhost:9876/context.html?spec=NotesOrchestratorComponent%20editItem()%20enters%20edit%20mode%20directly%20when%20not%20New%2FEdit)
+Expected spy NoteModificationService.setFormStatus to have been called with:
+  [ 2 ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:192:42)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
+Expected spy NoteModificationService.setCurrentNote to have been called with:
+  [ Object({ index: 1, data: Object({ id: 2, date: Date(Mon Aug 11 2025 12:57:14 GMT+0200 (hora de verano de Europa central)), isPersonal: true, user: 'u2', content: 'n2' }) }) ]
+but it was never called.
+    at <Jasmine>
+    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/notes-modification/notes-orchestrator/notes-orchestrator.component.spec.ts:193:43)
+    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
+    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
 });
