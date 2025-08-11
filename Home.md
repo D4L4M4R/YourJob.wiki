@@ -50,3 +50,20 @@ beforeEach(() => {
   spyOn<any>(comp, 'loadInitialInformation');
   spyOn<any>(compNotes, 'loadInitialInformation');
 });
+
+
+class TestSection extends CampaignModificationSectionBase {
+  protected override initForm(): void { /* no-op for tests */ }
+  protected override onSubmit(): boolean { return true; }
+  protected override loadInitialInformation(): void { /* no-op; spied later */ }
+
+  private _canModify = true;
+  setCanModify(v: boolean) { this._canModify = v; }
+  protected override hasModificationPermission(): boolean { return this._canModify; }
+
+  public exposeCheckPolicy() { (this as any).checkManagementPolicy(); }
+  public _markDirty(t: boolean) { (this as any).markDirty(t); }
+  public _markPristine(t: boolean) { (this as any).markPristine(t); }
+  public _markAllAsTouched() { (this as any).markAllAsTouched(); }
+  public _onUndoChanges() { (this as any).onUndoChanges(); }
+}
