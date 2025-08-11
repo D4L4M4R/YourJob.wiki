@@ -1,24 +1,47 @@
-[CampaignModificationSectionBase](http://localhost:9876/context.html?spec=CampaignModificationSectionBase) > [should subscribe to statusChanges and loadInfoTrigger in ngOnInit](http://localhost:9876/context.html?spec=CampaignModificationSectionBase%20should%20subscribe%20to%20statusChanges%20and%20loadInfoTrigger%20in%20ngOnInit)
-TypeError: this.campaignModificationFormStatusService.getAllFormStatuses is not a function
-    at TestSection.ngOnInit (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/campaign-modification-sections/campaign-modification-global-section-base.ts:81:69)
-    at TestSection.ngOnInit (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/campaign-modification-sections/campaign-modification-section-base.ts:38:13)
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/campaign-modification-sections/campaign-modification-section-base.spec.ts:83:10)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
-    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
-    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:216:38)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:234:32)
-    at <Jasmine>
-[CampaignModificationSectionBase](http://localhost:9876/context.html?spec=CampaignModificationSectionBase) > [should unsubscribe subscriptions in ngOnDestroy](http://localhost:9876/context.html?spec=CampaignModificationSectionBase%20should%20unsubscribe%20subscriptions%20in%20ngOnDestroy)
-TypeError: this.campaignModificationFormStatusService.getAllFormStatuses is not a function
-    at TestSection.ngOnInit (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/campaign-modification-sections/campaign-modification-global-section-base.ts:81:69)
-    at TestSection.ngOnInit (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/campaign-modification-sections/campaign-modification-section-base.ts:38:13)
-    at UserContext.apply (http://localhost:9876/_karma_webpack_/webpack:/src/app/campaign-modification/campaign-modification-sections/campaign-modification-section-base.spec.ts:91:10)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:369:28)
-    at ProxyZoneSpec.onInvoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:2081:39)
-    at _ZoneDelegate.invoke (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:368:34)
-    at ZoneImpl.run (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:111:43)
-    at runInTestZone (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:216:38)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone-testing.js:234:32)
-    at <Jasmine>
+beforeEach(() => {
+  const dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+
+  // ⬇️ Añadimos getAllFormStatuses
+  formStatusSvc = jasmine.createSpyObj<CampaignModificationFormStatusService>(
+    'CampaignModificationFormStatusService',
+    ['setFormStatuses', 'getAllFormStatuses']
+  );
+  // Devuelve un contenedor válido para el padre. Un Map vacío suele ser suficiente.
+  formStatusSvc.getAllFormStatuses.and.returnValue(new Map());
+
+  cmService = { loadInfoTrigger: new Subject<void>() };
+  mapperSvc = {};
+  undoSvc = jasmine.createSpyObj('MapperCampaignDataService', ['UndoSecondaryInfo']);
+  const route = {} as ActivatedRoute;
+  const datePipe = new DatePipe('es-ES');
+  const auth = {} as any;
+
+  comp = new TestSection(
+    dialog as any,
+    formStatusSvc as any,
+    cmService as any,
+    mapperSvc as any,
+    route,
+    undoSvc as any,
+    datePipe,
+    (TabType as any).General ?? 999,
+    auth
+  );
+  compNotes = new TestSection(
+    dialog as any,
+    formStatusSvc as any,
+    cmService as any,
+    mapperSvc as any,
+    route,
+    undoSvc as any,
+    datePipe,
+    TabType.Notes,
+    auth
+  );
+
+  comp.parentForm = new FormGroup({ a: new FormControl('x'), b: new FormControl(1) });
+  compNotes.parentForm = new FormGroup({ a: new FormControl('x'), b: new FormControl(1) });
+
+  spyOn<any>(comp, 'loadInitialInformation');
+  spyOn<any>(compNotes, 'loadInitialInformation');
+});
