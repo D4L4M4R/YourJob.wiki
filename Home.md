@@ -7,7 +7,7 @@ import { ActivatedRoute } from '@angular/router';
 import { CampaignModificationSectionBase } from './campaign-modification-section-base';
 import { CampaignModificationFormStatusService, TabType } from '../campaign-modification-form-status.service';
 
-// Subclase mínima del abstract
+// Minimal subclass to instantiate the abstract class
 class TestSection extends CampaignModificationSectionBase {
   private _canModify = true;
   setCanModify(v: boolean) { this._canModify = v; }
@@ -20,7 +20,7 @@ class TestSection extends CampaignModificationSectionBase {
   public _onUndoChanges(){ (this as any).onUndoChanges(); }
 }
 
-describe('CampaignModificationSectionBase (sin clases mock)', () => {
+describe('CampaignModificationSectionBase', () => {
   let cmService: any;
   let formStatusSvc: any;
   let mapperSvc: any;
@@ -33,7 +33,7 @@ describe('CampaignModificationSectionBase (sin clases mock)', () => {
     const dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
     formStatusSvc = jasmine.createSpyObj<CampaignModificationFormStatusService>('FormStatus', ['setFormStatuses']);
     cmService = { loadInfoTrigger: new Subject<void>() };
-    mapperSvc = {}; // no se usa directamente
+    mapperSvc = {};
     undoSvc = jasmine.createSpyObj('MapperCampaignDataService', ['UndoSecondaryInfo']);
     const route = {} as ActivatedRoute;
     const datePipe = new DatePipe('es-ES');
@@ -69,7 +69,7 @@ describe('CampaignModificationSectionBase (sin clases mock)', () => {
     spyOn<any>(compNotes, 'loadInitialInformation');
   });
 
-  it('ngOnInit: se suscribe a statusChanges y a loadInfoTrigger', () => {
+  it('should subscribe to statusChanges and loadInfoTrigger in ngOnInit', () => {
     const md = spyOn<any>(comp, 'markDirty').and.callThrough();
     comp.ngOnInit();
     comp.parentForm.get('a')?.setValue('y');
@@ -78,7 +78,7 @@ describe('CampaignModificationSectionBase (sin clases mock)', () => {
     expect((comp as any).loadInitialInformation).toHaveBeenCalled();
   });
 
-  it('ngOnDestroy: desuscribe subs', () => {
+  it('should unsubscribe subscriptions in ngOnDestroy', () => {
     comp.ngOnInit();
     const s = cmService.loadInfoTrigger.subscribe();
     (comp as any).sub2 = s;
@@ -88,26 +88,28 @@ describe('CampaignModificationSectionBase (sin clases mock)', () => {
     expect(s.unsubscribe).toHaveBeenCalledTimes(2);
   });
 
-  it('unloadNotification: setea returnValue si dirty', () => {
+  it('should set returnValue in unloadNotification if form is dirty', () => {
     const ev: any = {};
     comp.parentForm.markAsDirty();
     comp.unloadNotification(ev);
     expect(ev.returnValue).toBeTrue();
   });
 
-  it('markDirty / markPristine notifican estados', () => {
+  it('should mark form dirty and notify service when markDirty(true)', () => {
     comp.parentForm.markAsPristine();
     comp._markDirty(true);
     expect(comp.parentForm.dirty).toBeTrue();
     expect(formStatusSvc.setFormStatuses).toHaveBeenCalledWith((comp as any).tabType, true);
+  });
 
+  it('should mark form pristine and notify service when markPristine(true)', () => {
     comp.parentForm.markAsDirty();
     comp._markPristine(true);
     expect(comp.parentForm.pristine).toBeTrue();
     expect(formStatusSvc.setFormStatuses).toHaveBeenCalledWith((comp as any).tabType, false);
   });
 
-  it('markAllAsTouched marca todo (incl. colecciones opcionales)', () => {
+  it('should mark all controls as touched in markAllAsTouched', () => {
     (comp as any).unitOfMeasureControls = [new FormControl()];
     (comp as any).listControls = [new FormControl()];
     (comp as any).listCommaControls = [new FormControl()];
@@ -123,7 +125,7 @@ describe('CampaignModificationSectionBase (sin clases mock)', () => {
     expect((comp as any).unitOfMeasureControls[0].touched).toBeTrue();
   });
 
-  it('onUndoChanges aplica Undo y marca pristine', () => {
+  it('should undo changes and mark form pristine in onUndoChanges', () => {
     (comp as any).campaignDetailResolved = { id: 1 };
     const mp = spyOn<any>(comp, 'markPristine').and.callThrough();
     comp._onUndoChanges();
@@ -132,12 +134,12 @@ describe('CampaignModificationSectionBase (sin clases mock)', () => {
     expect(mp).toHaveBeenCalledWith(true);
   });
 
-  it('canDeactivate: Notes => true', (done) => {
+  it('should return true in canDeactivate when tabType is Notes', (done) => {
     compNotes.setCanModify(true);
     compNotes.canDeactivate().subscribe(v => { expect(v).toBeTrue(); done(); });
   });
 
-  it('canDeactivate: delega en canDeactivateBase', (done) => {
+  it('should call canDeactivateBase when tabType is not Notes', (done) => {
     comp.setCanModify(true);
     (comp as any).tabType = 123;
     spyOn<any>(comp, 'canDeactivateBase').and.returnValue(of(false));
@@ -148,12 +150,12 @@ describe('CampaignModificationSectionBase (sin clases mock)', () => {
     });
   });
 
-  it('canDeactivate: sin permisos => true', (done) => {
+  it('should return true in canDeactivate when no modification permission', (done) => {
     comp.setCanModify(false);
     comp.canDeactivate().subscribe(v => { expect(v).toBeTrue(); done(); });
   });
 
-  it('checkManagementPolicy: sin permisos deshabilita el form', () => {
+  it('should disable form in checkManagementPolicy when no modification permission', () => {
     expect(comp.parentForm.enabled).toBeTrue();
     comp.setCanModify(false);
     comp.exposeCheckPolicy();
