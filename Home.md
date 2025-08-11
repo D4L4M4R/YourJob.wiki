@@ -1,4 +1,91 @@
-it('should create and initialize form + route data + notes', () => {
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NotesOrchestratorComponent } from './notes-orchestrator.component';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { ReactiveFormsModule } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
+import { of, Subject } from 'rxjs';
+import { ActivatedRoute } from '@angular/router';
+import { FormStatus } from 'src/app/images-modification/ImagesModificationEntity';
+import { NoteDetail } from '../../campaign-detail';
+
+// ==== DUMMY SERVICE (spy) ====
+class NoteModificationServiceSpy {
+  // métodos espiados
+  getCampaignNotes = jasmine.createSpy('getCampaignNotes');
+  addNote = jasmine.createSpy('addNote');
+  updateNote = jasmine.createSpy('updateNote');
+  deleteNote = jasmine.createSpy('deleteNote');
+  getNote = jasmine.createSpy('getNote');
+  setFormStatus = jasmine.createSpy('setFormStatus');
+  setCurrentNote = jasmine.createSpy('setCurrentNote');
+
+  // observable de estado
+  private _formStatus$ = new Subject<FormStatus>();
+  formStatusAction$ = this._formStatus$.asObservable();
+  emitStatus(s: FormStatus) { this._formStatus$.next(s); }
+}
+
+// ==== UTILES DE DATOS ====
+const sampleNotes: NoteDetail[] = [
+  { id: 1, date: new Date(), isPersonal: false, user: 'u1', content: 'n1' },
+  { id: 2, date: new Date(), isPersonal: true, user: 'u2', content: 'n2' },
+];
+
+describe('NotesOrchestratorComponent', () => {
+  let component: NotesOrchestratorComponent;
+  let fixture: ComponentFixture<NotesOrchestratorComponent>;
+
+  let dialogSpy: jasmine.SpyObj<MatDialog>;
+  let noteServiceSpy: NoteModificationServiceSpy;
+
+  // ActivatedRoute con parent.data -> resolvedData con id/country
+  const routeMock = {
+    parent: {
+      data: of({
+        resolvedData: {
+          campaignDetail: { id: 'CID-1', countrySource: 'ES' },
+          error: null
+        }
+      })
+    }
+  };
+
+  beforeEach(async () => {
+    dialogSpy = jasmine.createSpyObj('MatDialog', ['open']);
+    // por defecto, cualquier confirmación devuelve "aceptar"
+    dialogSpy.open.and.returnValue({ afterClosed: () => of(true) } as any);
+
+    noteServiceSpy = new NoteModificationServiceSpy();
+    // respuestas por defecto
+    noteServiceSpy.getCampaignNotes.and.returnValue(of(sampleNotes));
+    noteServiceSpy.addNote.and.callFake((_cid: string, _own: string, n: NoteDetail) =>
+      of({ ...n, id: 999 })
+    );
+    noteServiceSpy.updateNote.and.returnValue(of(void 0));
+    noteServiceSpy.deleteNote.and.returnValue(of(void 0));
+    noteServiceSpy.getNote.and.callFake((_cid: string, id: number) =>
+      of({ id, date: new Date(), isPersonal: false, user: 'detail-user', content: 'detail' } as NoteDetail)
+    );
+
+    await TestBed.configureTestingModule({
+      declarations: [NotesOrchestratorComponent],
+      imports: [ReactiveFormsModule],
+      providers: [
+        { provide: MatDialog, useValue: dialogSpy },
+        { provide: ActivatedRoute, useValue: routeMock },
+        { provide: (NotesOrchestratorComponent as any).ɵprov?.token ?? 'NoteModificationService', useValue: noteServiceSpy },
+        // En Angular clásico, exporta el servicio real. Si lo tienes en ruta relativa:
+        { provide: (require('../note-modification.service') as any).NoteModificationService, useValue: noteServiceSpy },
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(NotesOrchestratorComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges(); // ejecuta ngOnInit
+  });
+
+  it('should create and initialize form + route data + notes', () => {
     expect(component).toBeTruthy();
     expect(component.parentForm).toBeDefined();
     expect(component.campaignId).toBe('CID-1');
@@ -149,3 +236,4 @@ it('should create and initialize form + route data + notes', () => {
     component.ngOnDestroy();
     expect(mkSub.unsubscribe).toHaveBeenCalledTimes(6);
   });
+});
