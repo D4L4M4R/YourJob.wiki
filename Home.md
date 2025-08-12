@@ -1,161 +1,168 @@
-Con esto sólo he cubierto el 47%:
+cmService = jasmine.createSpyObj<CampaignModificationService>(
+  'CampaignModificationService',
+  ['updateCampaignAllInfo', 'updateCampaignDetail']
+);
 
-import { of, Subject } from 'rxjs';
-import { DatePipe } from '@angular/common';
-import { MatDialog } from '@angular/material/dialog';
-import { ActivatedRoute } from '@angular/router';
-import { FormGroup, FormControl } from '@angular/forms';
-import { CampaignModificationGlobalSectionBase } from './campaign-modification-global-section-base';
-import { CampaignModificationFormStatusService, TabType } from '../campaign-modification-form-status.service';
-import { CampaignModificationService } from '../campaign-modification.service';
-import { CampaignModificationMapperService } from '../campaign-modification-mapper.service';
-import ConfirmDialogSummaryComponent from 'src/app/shared/confirm-dialog-summary/confirm-dialog-summary.component';
-import { AuthService } from 'src/app/core/auth.service';
+mapperSvc = jasmine.createSpyObj<CampaignModificationMapperService>(
+  'CampaignModificationMapperService',
+  ['mapDataToCampaignEdit', 'mapDataToCampaignCreation', 'mapCampaignModificationEntityToCampaignDetail']
+);
 
-class TestGlobal extends CampaignModificationGlobalSectionBase {
-    private _submitOk = true;
-    setSubmitResult(v: boolean) { this._submitOk = v; }
 
-    protected initForm(): void { }
-    protected onSubmit(): boolean { return this._submitOk; }
-    protected markPristine(_: boolean): void { }
-    protected loadInitialInformation(): void { }
-    protected canDeactivate() { return of(true); }
 
-    // expose protected helpers for simple testing
-    public _openConfirmDialog(v: boolean) { return (this as any).openConfirmDialog(v); }
-    public _openGenericConfirmDialog(m: string, b: string | null, s = true) { return (this as any).openGenericConfirmDialog(m, b, s); }
-    public _formatDateString(s?: string) { return (this as any).formatDateString(s); }
-    public _formatDateStringToUniversal(s?: string) { return (this as any).formatDateStringToUniversal(s); }
-    public _getFormGroup(c: any) { return (this as any).getFormGroup(c); }
-    public _canDeactivateBase(valid: boolean, enabled: boolean) { return (this as any).canDeactivateBase(valid, enabled); }
-    public _onSaveErrorSummary(err: any) { return (this as any).onSaveErrorSummary(err); }
-}
+it('should process Published draft: all OK -> onSaveComplete + resetFormStatuses + resume dialog', () => {
+  const route = routeWithResolved({
+    error: null,
+    campaignDetail: { draft: true, campaignStatus: CarStatusTypes[CarStatusTypes.Published] },
+    campaignModificationEntity: { images: [{}], leasingPrices: [], salePrices: [], loanPrices: [] }
+  }, 1);
 
-function routeWithResolved(resolvedData: any, level: 1 | 2): ActivatedRoute {
-    if (level === 1) return { parent: { data: of({ resolvedData }) } } as any;
-    return { parent: { parent: { data: of({ resolvedData }) } } } as any;
-}
+  const comp = new TestGlobal(dialog, formStatusSvc, cmService, mapperSvc, route, datePipe, TabType.Metadata, 1, auth);
 
-describe('CampaignModificationGlobalSectionBase (simple)', () => {
-    let dialog: any;
-    let formStatusSvc: any;
-    let cmService: any;
-    let mapperSvc: any;
-    let auth: any;
-    const datePipe = new DatePipe('en-US');
+  // marcar cambios en Metadata para que callAPI actúe
+  (comp as any)._formStatuses = new Map<TabType, boolean>([[TabType.Metadata, true]]);
 
-    beforeEach(() => {
-        dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
-        dialog.open.and.callFake((_c: any, _cfg: any) => ({ afterClosed: () => of(true) }));
+  mapperSvc.mapDataToCampaignEdit.and.returnValue({ any: 'edit' });
 
-        formStatusSvc = jasmine.createSpyObj<CampaignModificationFormStatusService>(
-            'CampaignModificationFormStatusService',
-            ['getAllFormStatuses', 'setFormStatuses', 'resetFormStatuses']
-        );
-        formStatusSvc.formStatuses$ = new Subject<Map<TabType, boolean>>();
-        formStatusSvc.sendAPI$ = new Subject<void>();
-        formStatusSvc.getAllFormStatuses.and.returnValue(
-            new Map<TabType, boolean>([
-                [TabType.Metadata, false],
-                [TabType.Images, false],
-                [TabType.LeasingPrices, false],
-                [TabType.SalePrices, false],
-                [TabType.LoanPrices, false],
-                [TabType.Notes, false],
-            ])
-        );
+  const OK = EnumStatusApiCall.OK;
+  cmService.updateCampaignAllInfo.and.returnValue(of({
+    campaign: { status: OK, message: 'ok' },
+    images:  { status: OK, message: 'ok' },
+    lease:   { status: OK, message: 'ok' },
+    sale:    { status: OK, message: 'ok' },
+    loan:    { status: OK, message: 'ok' },
+  }));
 
-        // we don't use calls to API
-        cmService = {} as CampaignModificationService;
-        mapperSvc = {} as CampaignModificationMapperService;
+  const spySave = spyOn<any>(comp, 'onSaveComplete').and.callThrough();
+  const spyOpenResume = spyOn<any>(comp, 'openResumeCallApiDialog').and.callThrough();
 
-        auth = jasmine.createSpyObj<AuthService>('AuthService', ['hasModificationPermission']);
-        (auth.hasModificationPermission as jasmine.Spy).and.returnValue(true);
-    });
+  comp.ngOnInit();
+  comp.setSubmitResult(true);
+  formStatusSvc.sendAPI$.next();
 
-    it('should init (level 1) and load info when no error', () => {
-        const route = routeWithResolved({ error: null, campaignDetail: {}, campaignModificationEntity: {} }, 1);
-        const comp = new TestGlobal(dialog, formStatusSvc, cmService, mapperSvc, route, datePipe, TabType.Metadata, 1, auth);
-        const spyLoad = spyOn<any>(comp, 'loadInitialInformation').and.callThrough();
-        const spyPristine = spyOn<any>(comp, 'markPristine').and.callThrough();
+  expect(spySave).toHaveBeenCalled();
+  expect(spyOpenResume).toHaveBeenCalled();
+  expect(formStatusSvc.resetFormStatuses).toHaveBeenCalled();
+  expect(mapperSvc.mapCampaignModificationEntityToCampaignDetail).toHaveBeenCalled();
+  expect(dialog.open).toHaveBeenCalledWith(ResumeApiCallsDialogComponent, jasmine.any(Object));
+});
 
-        comp.ngOnInit();
-        expect(formStatusSvc.getAllFormStatuses).toHaveBeenCalled();
+it('should process PublishingError: OK string -> onSaveComplete + resume dialog', () => {
+  const route = routeWithResolved({
+    error: null,
+    campaignDetail: { campaignStatus: CarStatusTypes[CarStatusTypes.PublishingError] },
+    campaignModificationEntity: {}
+  }, 1);
 
-        // simulate statuses change
-        formStatusSvc.formStatuses$.next(new Map<TabType, boolean>([[TabType.Metadata, true]]));
-        expect(spyLoad).toHaveBeenCalled();
-        expect(spyPristine).toHaveBeenCalledWith(false);
-    });
+  const comp = new TestGlobal(dialog, formStatusSvc, cmService, mapperSvc, route, datePipe, TabType.Metadata, 1, auth);
 
-    it('should init (level 2) and open error dialog when resolved has error', () => {
-        const route = routeWithResolved({ error: { msg: 'x' } }, 2);
-        const comp = new TestGlobal(dialog, formStatusSvc, cmService, mapperSvc, route, datePipe, TabType.Images, 2, auth);
-        const spyOpen = spyOn<any>(comp, 'openDialog').and.callThrough();
+  (comp as any)._formStatuses = new Map<TabType, boolean>([[TabType.Metadata, true]]);
+  mapperSvc.mapDataToCampaignCreation.and.returnValue({ creation: true });
+  cmService.updateCampaignDetail.and.returnValue(of({ status: EnumStatusApiCall[EnumStatusApiCall.OK], message: 'ok' }));
 
-        comp.ngOnInit();
-        expect(spyOpen).toHaveBeenCalled();
-    });
+  const spySave = spyOn<any>(comp, 'onSaveComplete').and.callThrough();
+  const spyOpenResume = spyOn<any>(comp, 'openResumeCallApiDialog').and.callThrough();
 
-    it('should subscribe to sendAPI$ and show "No changes" when submit ok but no modified tabs', () => {
-        const route = routeWithResolved({ error: null, campaignDetail: {}, campaignModificationEntity: {} }, 1);
-        const comp = new TestGlobal(dialog, formStatusSvc, cmService, mapperSvc, route, datePipe, TabType.Metadata, 1, auth);
-        const spyOpen = spyOn<any>(comp, 'openDialog').and.callThrough();
+  comp.ngOnInit();
+  comp.setSubmitResult(true);
+  formStatusSvc.sendAPI$.next();
 
-        (comp as any)._formStatuses = new Map<TabType, boolean>([[TabType.Metadata, false]]);
-        comp.ngOnInit();
-        comp.setSubmitResult(true);
+  expect(spySave).toHaveBeenCalled();
+  expect(spyOpenResume).toHaveBeenCalled();
+});
 
-        formStatusSvc.sendAPI$.next(); // triggers callAPI -> no changes
-        expect(spyOpen).toHaveBeenCalledWith('No changes are detected');
-    });
+it('should process Created + all marketplaces UpdatingCampaign via published path', () => {
+  const route = routeWithResolved({
+    error: null,
+    campaignDetail: {
+      campaignStatus: CarStatusTypes[CarStatusTypes.Created],
+      campaignMarketplaces: [{ status: 'UpdatingCampaign' }, { status: 'UpdatingCampaign' }],
+    },
+    campaignModificationEntity: { images: [{}], leasingPrices: [], salePrices: [], loanPrices: [] }
+  }, 1);
 
-    it('should unsubscribe on ngOnDestroy', () => {
-        const route = routeWithResolved({ error: null }, 1);
-        const comp = new TestGlobal(dialog, formStatusSvc, cmService, mapperSvc, route, datePipe, TabType.Metadata, 1, auth);
-        comp.ngOnInit();
+  const comp = new TestGlobal(dialog, formStatusSvc, cmService, mapperSvc, route, datePipe, TabType.Metadata, 1, auth);
+  (comp as any)._formStatuses = new Map<TabType, boolean>([[TabType.Metadata, true]]);
 
-        const s1 = formStatusSvc.formStatuses$.subscribe();
-        const s2 = formStatusSvc.sendAPI$.subscribe();
-        (comp as any).sub = s1;
-        (comp as any).sub3 = s2;
+  mapperSvc.mapDataToCampaignEdit.and.returnValue({ any: 'edit' });
+  const OK = EnumStatusApiCall.OK;
+  cmService.updateCampaignAllInfo.and.returnValue(of({
+    campaign: { status: OK, message: 'ok' },
+    images:  { status: OK, message: 'ok' },
+    lease:   { status: OK, message: 'ok' },
+    sale:    { status: OK, message: 'ok' },
+    loan:    { status: OK, message: 'ok' },
+  }));
 
-        spyOn(s1, 'unsubscribe').and.callThrough();
-        spyOn(s2, 'unsubscribe').and.callThrough();
+  comp.ngOnInit();
+  comp.setSubmitResult(true);
+  formStatusSvc.sendAPI$.next();
 
-        comp.ngOnDestroy();
-        expect(s1.unsubscribe).toHaveBeenCalled();
-        expect(s2.unsubscribe).toHaveBeenCalled();
-    });
+  expect(dialog.open).toHaveBeenCalledWith(ResumeApiCallsDialogComponent, jasmine.any(Object));
+});
 
-    it('formatters and getFormGroup', () => {
-        const route = routeWithResolved({ error: null }, 1);
-        const comp = new TestGlobal(dialog, formStatusSvc, cmService, mapperSvc, route, datePipe, TabType.Metadata, 1, auth);
+it('should open "No data to store..." when edit mapping is null or images missing', () => {
+  const route = routeWithResolved({
+    error: null,
+    campaignDetail: { draft: true, campaignStatus: CarStatusTypes[CarStatusTypes.Published] },
+    campaignModificationEntity: { /* images undefined -> fuerza el else */ }
+  }, 1);
 
-        const s = '2025-08-10T12:34:56Z';
-        expect(comp._formatDateString(s)).toBe('2025-08-10');
-        expect(comp._formatDateString(undefined)).toBeNull();
-        expect(comp._formatDateStringToUniversal(s)).toBe('2025-08-10T00:00:00.0000000Z');
-        expect(comp._formatDateStringToUniversal('')).toBeUndefined();
+  const comp = new TestGlobal(dialog, formStatusSvc, cmService, mapperSvc, route, datePipe, TabType.Metadata, 1, auth);
+  const spyOpen = spyOn<any>(comp, 'openDialog').and.callThrough();
+  (comp as any)._formStatuses = new Map<TabType, boolean>([[TabType.Metadata, true]]);
 
-        const fg = new FormGroup({ a: new FormControl('x') });
-        expect(comp._getFormGroup(fg)).toBe(fg);
-    });
+  // aunque devolvamos algo, al no haber images -> entra en else
+  mapperSvc.mapDataToCampaignEdit.and.returnValue({ some: 'edit' });
 
-    it('onSaveErrorSummary: 409 with JSON uses openDialogSummary; non-409 uses onSaveError', () => {
-        const route = routeWithResolved({ error: null }, 1);
-        const comp = new TestGlobal(dialog, formStatusSvc, cmService, mapperSvc, route, datePipe, TabType.Metadata, 1, auth);
+  comp.ngOnInit();
+  comp.setSubmitResult(true);
+  formStatusSvc.sendAPI$.next();
 
-        const spyOpenSummary = spyOn<any>(comp, 'openDialogSummary').and.callThrough();
-        const spyOnSaveError = spyOn<any>(comp, 'onSaveError').and.stub();
+  expect(spyOpen).toHaveBeenCalledWith('No data to store. Ask support for assistance');
+});
 
-        const friendly = JSON.stringify({ fieldA: ['e1'], fieldB: 'e2' });
-        comp._onSaveErrorSummary({ errorNumber: 409, friendlyMessage: friendly });
-        expect(spyOpenSummary).toHaveBeenCalled();
-        expect(dialog.open).toHaveBeenCalledWith(ConfirmDialogSummaryComponent, jasmine.any(Object));
+it('resetCalls: clears specific tabs and resets all when no KO', () => {
+  const route = routeWithResolved({ error: null }, 1);
+  const comp = new TestGlobal(dialog, formStatusSvc, cmService, mapperSvc, route, datePipe, TabType.Metadata, 1, auth);
 
-        comp._onSaveErrorSummary({ errorNumber: 500, friendlyMessage: 'x' });
-        expect(spyOnSaveError).toHaveBeenCalled();
-    });
+  (comp as any).resetCalls({
+    campaign: { status: EnumStatusApiCall.OK, message: '' },
+    images:   { status: EnumStatusApiCall.OK, message: '' },
+    lease:    { status: EnumStatusApiCall.OK, message: '' },
+    sale:     { status: EnumStatusApiCall.OK, message: '' },
+    loan:     { status: EnumStatusApiCall.OK, message: '' },
+  });
+
+  expect(formStatusSvc.setFormStatuses).toHaveBeenCalledWith(TabType.Metadata, false);
+  expect(formStatusSvc.setFormStatuses).toHaveBeenCalledWith(TabType.Images, false);
+  expect(formStatusSvc.setFormStatuses).toHaveBeenCalledWith(TabType.LeasingPrices, false);
+  expect(formStatusSvc.setFormStatuses).toHaveBeenCalledWith(TabType.SalePrices, false);
+  expect(formStatusSvc.setFormStatuses).toHaveBeenCalledWith(TabType.LoanPrices, false);
+  expect(formStatusSvc.resetFormStatuses).toHaveBeenCalled();
+});
+
+it('resetCalls: when there is a KO -> does not call resetFormStatuses', () => {
+  const route = routeWithResolved({ error: null }, 1);
+  const comp = new TestGlobal(dialog, formStatusSvc, cmService, mapperSvc, route, datePipe, TabType.Metadata, 1, auth);
+
+  (comp as any).resetCalls({
+    campaign: { status: EnumStatusApiCall.OK, message: '' },
+    images:   { status: EnumStatusApiCall.KO, message: '' }, // KO presente
+  });
+
+  expect(formStatusSvc.setFormStatuses).toHaveBeenCalledWith(TabType.Metadata, false);
+  expect(formStatusSvc.setFormStatuses).toHaveBeenCalledWith(TabType.Images, false);
+  expect(formStatusSvc.resetFormStatuses).not.toHaveBeenCalled();
+});
+
+it('openResumeCallApiDialog: opens Resume dialog with details built', () => {
+  const route = routeWithResolved({ error: null }, 1);
+  const comp = new TestGlobal(dialog, formStatusSvc, cmService, mapperSvc, route, datePipe, TabType.Metadata, 1, auth);
+
+  (comp as any).openResumeCallApiDialog({
+    campaign: { status: EnumStatusApiCall.KO, message: 'bad' }
+  });
+
+  expect(dialog.open).toHaveBeenCalledWith(ResumeApiCallsDialogComponent, jasmine.any(Object));
 });
