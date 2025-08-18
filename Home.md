@@ -1,18 +1,14 @@
-Según la documentación, esta es la respuesta a la llamada GET /sellers/{sellerId}/ads/{adId}/images 
+public class Image
 {
-  "images": [
-    {
-      "ref": "string",
-      "hash": "string"
-    }
-  ]
+    [JsonPropertyName("ref")]
+    public string Ref { get; set; }
+
+    [JsonPropertyName("hash")]
+    public string Hash { get; set; }
 }
 
-y esta es la respuesta a la llamada POST /sellers/{sellerId}/ads/{adId}/images
-
+public class ImageListResponse
 {
-  "ref": "string",
-  "hash": "string"
+    [JsonPropertyName("images")]
+    public List<Image> Images { get; set; }
 }
-
-Así que entiendo que tendré que crear una entidad Image con las propiedades "ref" y "hash" para poder mapearla con las respuestas
