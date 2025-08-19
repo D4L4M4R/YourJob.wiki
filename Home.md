@@ -1,33 +1,59 @@
-Este test:
+Ahora necesito tests para este método Pero no hace falta que sean tan profundos como con el anterior método:
 
-        [Fact]
-        public async Task GetListingImages_ThrowsCommunicationException_OnInvalidJson()
+public async Task<Dictionary<string, Guid>> SendImages(HttpClient client, string campaignId, string sellerId, string adId, string baseUrl, IEnumerable<Uri> imageUris)
+{
+    Dictionary<string, Guid> imagesIds = new Dictionary<string, Guid>();
+
+
+    if (imageUris?.Count() == 0)
+    {
+        return null;
+    }
+    ArgumentNullException.ThrowIfNull(client);
+
+    if (string.IsNullOrWhiteSpace(campaignId))
+    {
+        throw new ArgumentException($"'{nameof(campaignId)}' cannot be null or whitespace.", nameof(campaignId));
+    }
+
+    if (string.IsNullOrWhiteSpace(sellerId))
+    {
+        throw new ArgumentException($"'{nameof(sellerId)}' cannot be null or whitespace.", nameof(sellerId));
+    }
+    client.DefaultRequestHeaders.Add("X-Mobile-Insertion-Request-Id", campaignId);
+
+    using var provider = new ImagesProvider();
+    var data = provider.ConvertUrisToStream(imageUris);
+
+    await foreach (var d in data)
+    {
+        var imageContent = new MultipartFormDataContent();
+        var streamContent = new StreamContent(d.data);
+        streamContent.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        imageContent.Add(streamContent, "file", d.fileName);
+
+        var requestUri = baseUrl;
+        if (requestUri.Contains("{0}") && requestUri.Contains("{1}"))
         {
-            // Arrange: 200 OK with JSON incompatible with AutoscoutListing
-            var handlerMock = new Mock<HttpMessageHandler>(MockBehavior.Strict);
-            handlerMock
-                .Protected()
-                .Setup<Task<HttpResponseMessage>>("SendAsync",
-                    ItExpr.IsAny<HttpRequestMessage>(),
-                    ItExpr.IsAny<CancellationToken>())
-                .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
-                {
-                    Content = new StringContent("{\"images\":\"not-a-list\"}", Encoding.UTF8, "application/json")
-                });
-
-            var client = CreateHttpClient(handlerMock);
-
-            // Act + Assert
-            var ex = await Assert.ThrowsAsync<CommunicationException>(() =>
-                _sut.GetListingImages(client, "https://api.example.com/listings", "abc", new AutoscoutListing { Hsn = "HSN-X" })
-            );
-
-            Assert.Equal(HttpStatusCode.OK, ex.HttpStatusCode);
+            requestUri = string.Format(requestUri, sellerId, adId);
         }
 
+        //https://services.mobile.de/seller-api/sellers/{0}/ads/{1}/images
 
-Me devuelve este error:
+        var imageResponse = await client.PostAsync(requestUri, imageContent);
+        if (!imageResponse.IsSuccessStatusCode)
+        {
+            imagesIds.Add(d.fileName, Guid.Empty);
+        }
+        else
+        {
+            var json = await imageResponse.Content.ReadAsStringAsync();
+            var img = System.Text.Json.JsonSerializer.Deserialize<Image>(json);
 
-Message: 
-Assert.Throws() Failure: No exception was thrown
-Expected: typeof(PartnerCommunicator.Abstractions.Exceptions.CommunicationException)
+            imagesIds.Add(d.fileName, img.Id);
+        }
+    }
+
+    return imagesIds;
+}
+
