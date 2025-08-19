@@ -1,172 +1,90 @@
-El método:
-public async Task<Dictionary<string, Guid>> SendImages(HttpClient client, string campaignId, string sellerId, string adId, string baseUrl, IEnumerable<Uri> imageUris
-
-lo he copiado de otro proyecto que es exactamente igual y los tests que tiene son estos:
-
-using Ald.Omega.Dispatcher.MarketplaceConnectors.Mobile.Services;
-using FluentAssertions;
-using Moq;
-using PartnerCommunicator.Abstractions.Enums;
-using PartnerCommunicator.Abstractions.Models;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
-using System.Linq;
+using System.Net;
 using System.Net.Http;
+using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Xunit;
 
-namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Mobile.Tests
+public class ImagesService_SendImages_Tests
 {
-    [Trait("Level", "L0")]
-    [ExcludeFromCodeCoverage]
-    public class MobileSubmitImagesTests_L0 : BaseTest
-	{
-		[Fact]
-		public void CheckParameters_WithExistingAdv_ShouldWork()
-		{
-			//arrange
-			var op = TestHelper.ConfigureAndCreateOperation<MobileSubmitImages>(OperationTypeEnum.SubmitImages, _httpClient);
-			var campaign = TestHelper.FillCampaign("myCampaign");
-			//act
-			Action act = () => op.CheckParameters(campaign.I18NItems[0].Car.CustomAttributes);
-			//assert
-			act.Should().NotThrow<ArgumentNullException>();
+    [Fact]
+    public async Task SendImages_ok_devuelve_id_por_fichero()
+    {
+        // Server de prueba muy simple
+        var builder = new WebHostBuilder().Configure(app =>
+        {
+            // GET de la imagen que pedirá ImagesProvider
+            app.MapGet("/front.jpg", async ctx =>
+            {
+                ctx.Response.ContentType = "image/jpeg";
+                await ctx.Response.Body.WriteAsync(Encoding.UTF8.GetBytes("fake-image"));
+            });
+            // POST de subida (devuelve { id })
+            app.MapPost("/sellers/{sellerId}/ads/{adId}/images", async ctx =>
+            {
+                ctx.Response.StatusCode = 200;
+                ctx.Response.ContentType = "application/json";
+                var id = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+                await ctx.Response.WriteAsync(JsonSerializer.Serialize(new { id }));
+            });
+        });
 
+        using var server = new TestServer(builder);
+        using var client = server.CreateClient();
+        var baseUrl = server.BaseAddress.ToString().TrimEnd('/');
 
-			//arrange
-			var customAttributes = new List<CustomAttribute>()
-			{
-				new()
-				{
-					Key = Constants.AdvId,
-					Value = null
-				}
-			};
-			//act
-			act = () => op.CheckParameters(customAttributes);
-			//assert
-			act.Should().Throw<ArgumentNullException>("Value cannot be null");
+        var service = new ImagesService(); // tu clase con el método
+        var result = await service.SendImages(
+            client,
+            campaignId: "cmp-1",
+            sellerId: "SELLER1",
+            adId: "AD9",
+            baseUrl: $"{baseUrl}/sellers/{{0}}/ads/{{1}}/images",
+            imageUris: new[] { new Uri($"{baseUrl}/front.jpg") });
 
+        Assert.NotNull(result);
+        Assert.Single(result);
+        Assert.Equal(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), result["front.jpg"]);
+    }
 
-			//arrange
-			customAttributes =
-			[
-				new()
-				{
-					Key = "OTHER",
-					Value = null
-				}
-			];
-			//act
-			act = () => op.CheckParameters(customAttributes);
-			//assert
-			act.Should().Throw<ArgumentNullException>("No AdvID key was found");
-		}
+    [Fact]
+    public async Task SendImages_error_http_pone_GuidEmpty()
+    {
+        var builder = new WebHostBuilder().Configure(app =>
+        {
+            app.MapGet("/front.jpg", async ctx =>
+            {
+                ctx.Response.ContentType = "image/jpeg";
+                await ctx.Response.Body.WriteAsync(Encoding.UTF8.GetBytes("fake-image"));
+            });
+            app.MapPost("/sellers/{sellerId}/ads/{adId}/images", async ctx =>
+            {
+                ctx.Response.StatusCode = 400;
+                ctx.Response.ContentType = "application/json";
+                await ctx.Response.WriteAsync("{\"error\":\"bad\"}");
+            });
+        });
 
-		[Fact]
-		public async Task SendRequestToMarketplaceAsync_WithCorrectServiceResult_ShouldNotHaveErrorsAndReturnTrue()
-		{
-			//arrange
-			var op = TestHelper.ConfigureAndCreateOperation<MobileSubmitImages>(OperationTypeEnum.SubmitImages, _httpClient);
-			var campaign = TestHelper.FillCampaign("myCampaign");
-			var mockService = new Mock<IImagesService>();
-			mockService.Setup(p => p.SendImages(It.IsAny<HttpClient>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IEnumerable<Uri>>())).ReturnsAsync(true);
+        using var server = new TestServer(builder);
+        using var client = server.CreateClient();
+        var baseUrl = server.BaseAddress.ToString().TrimEnd('/');
 
-			op._imagesService = mockService.Object;
-			op._campaign = campaign;
-			//act
-			var result = await op.SendRequestToMarketplaceAsync();
+        var service = new ImagesService();
+        var result = await service.SendImages(
+            client,
+            campaignId: "cmp-1",
+            sellerId: "SELLER1",
+            adId: "AD9",
+            baseUrl: $"{baseUrl}/sellers/{{0}}/ads/{{1}}/images",
+            imageUris: new[] { new Uri($"{baseUrl}/front.jpg") });
 
-			//assert
-			result.Should().BeTrue();
-			op.Errors.Should().BeEmpty();
-
-
-
-			//arrange
-			op = TestHelper.ConfigureAndCreateOperation<MobileSubmitImages>(OperationTypeEnum.SubmitImages, _httpClient);
-			mockService = new Mock<IImagesService>();
-			mockService.Setup(p => p.SendImages(It.IsAny<HttpClient>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IEnumerable<Uri>>())).ReturnsAsync(false);
-
-			op._imagesService = mockService.Object;
-			op._campaign = campaign;
-			//act
-			result = await op.SendRequestToMarketplaceAsync();
-
-			//assert
-			result.Should().BeFalse();
-			op.Errors.Should().HaveCount(1);
-			op.Errors.FirstOrDefault().ErrorType.Should().Be(Error.Type.Error);
-
-		}
-
-
-		[Fact]
-		public async Task ReadInformation_WithNoImages_ShouldReturnFalse()
-		{
-			//arrange
-			var op = TestHelper.ConfigureAndCreateOperation<MobileSubmitImages>(OperationTypeEnum.SubmitImages, _httpClient);
-			var campaign = TestHelper.FillCampaign("myCampaign");
-			var mockService = new Mock<IImagesService>();
-			mockService.Setup(p => p.SendImages(It.IsAny<HttpClient>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IEnumerable<Uri>>())).ReturnsAsync(true);
-
-			op._imagesService = mockService.Object;
-			op._campaign = campaign;
-			//act
-			var result = await op.ReadInformation();
-
-			//assert
-			result.Should().BeTrue();
-			op.Errors.Should().HaveCount(0);
-
-
-			//arrange
-			op = TestHelper.ConfigureAndCreateOperation<MobileSubmitImages>(OperationTypeEnum.SubmitImages, _httpClient);
-			campaign = TestHelper.FillCampaign("myCampaign");
-			campaign.I18NItems.FirstOrDefault().Car.Images = null;
-			campaign.I18NItems.FirstOrDefault().Car.OtherImages = null;
-
-			op._imagesService = mockService.Object;
-			op._campaign = campaign;
-			//act
-			result = await op.ReadInformation();
-
-			//assert
-			result.Should().BeFalse();
-			op.Errors.Should().HaveCount(1);
-			op.Errors.FirstOrDefault().ErrorType.Should().Be(Error.Type.Error);
-
-		}
-
-		[Fact]
-		public async Task SendImages_WithEverythingOk_ShouldReturnTrue()
-		{
-			//string url, HttpClient httpClient, MobileSettings settings, MappingDictionary dictionary = null
-			//arrange
-			var mockService = new Mock<IImagesService>();
-			mockService.Setup(p => p.SendImages(It.IsAny<HttpClient>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IEnumerable<Uri>>())).ReturnsAsync(true); 
-
-			var mobileSubmitImagesMocked = new Mock<MobileSubmitImages>("-", new HttpClient(), new MobileSettings(), TestHelper.GetMappingDictionary())
-			{
-				CallBase = true
-			};
-			mobileSubmitImagesMocked.Object._imagesService = mockService.Object;
-
-			var campaign = TestHelper.FillCampaign("myCampaign");
-
-			//act
-			var result = await mobileSubmitImagesMocked.Object.SendImages(campaign);
-
-			//assert
-			mobileSubmitImagesMocked.Verify(p => p.ReadInformation(), Times.Once);
-			mobileSubmitImagesMocked.Verify(p => p.SendRequestToMarketplaceAsync(), Times.Once);
-			mobileSubmitImagesMocked.Verify(p => p.ProcessResult(), Times.Once);
-			result.Should().BeTrue();
-		}
-		
-	}
+        Assert.NotNull(result);
+        Assert.Single(result);
+        Assert.Equal(Guid.Empty, result["front.jpg"]);
+    }
 }
-
-
-¿Me podrían valer?
