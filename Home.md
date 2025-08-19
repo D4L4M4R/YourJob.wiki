@@ -1,147 +1,126 @@
-De estos dos tests:
+using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services;
+using FluentAssertions;
+using Moq;
+using PartnerCommunicator.Abstractions.Enums;
+using PartnerCommunicator.Abstractions.Models;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Net.Http;
+using System.Threading.Tasks;
+using Xunit;
 
-[Fact]
-public async Task SendRequestToMarketplaceAsync_WithCorrectServiceResult_ShouldNotHaveErrorsAndReturnTrue()
+namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests
 {
-    // arrange — ÉXITO: diccionario NO vacío
-    var op = TestHelper.ConfigureAndCreateOperation<AutoscoutSubmitImages>(OperationTypeEnum.SubmitImages, _httpClient);
-    var campaign = TestHelper.FillCampaign("myCampaign");
-    var mockService = new Mock<IImagesService>();
-
-    mockService
-        .Setup(p => p.SendImages(
-            It.IsAny<HttpClient>(),
-            It.IsAny<string>(),
-            It.IsAny<string>(),
-            It.IsAny<string>(),
-            It.IsAny<string>(),
-            It.IsAny<IEnumerable<Uri>>()))
-        .ReturnsAsync(new Dictionary<string, Guid>
+    [Trait("Level", "L0")]
+    [ExcludeFromCodeCoverage]
+    public class AutoscoutSubmitImagesTests_L0 : BaseTest
+    {
+        [Fact]
+        public async Task SendRequestToMarketplaceAsync_WhenServiceReturnsNonEmptyDictionary_ShouldSucceedAndHaveNoErrors()
         {
-            { "front.jpg", Guid.NewGuid() }
-        });
+            // arrange — SUCCESS path: non-empty dictionary returned by IImagesService.SendImages
+            var op = TestHelper.ConfigureAndCreateOperation<AutoscoutSubmitImages>(OperationTypeEnum.SubmitImages, _httpClient);
+            var campaign = TestHelper.FillCampaign("myCampaign");
+            var mockService = new Mock<IImagesService>();
 
-    op._imagesService = mockService.Object;
-    op._campaign = campaign;
+            mockService
+                .Setup(p => p.SendImages(
+                    It.IsAny<HttpClient>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<IEnumerable<Uri>>()))
+                .ReturnsAsync(new Dictionary<string, Guid>
+                {
+                    { "front.jpg", Guid.NewGuid() }
+                });
 
-    // act
-    var result = await op.SendRequestToMarketplaceAsync();
+            op._imagesService = mockService.Object;
+            op._campaign = campaign;
 
-    // assert
-    result.Should().BeTrue();
-    op.Errors.Should().BeEmpty();
+            // act
+            var result = await op.SendRequestToMarketplaceAsync();
 
-    // arrange — FALLO: diccionario vacío (o null si así lo tratáis)
-    op = TestHelper.ConfigureAndCreateOperation<AutoscoutSubmitImages>(OperationTypeEnum.SubmitImages, _httpClient);
-    mockService = new Mock<IImagesService>();
+            // assert
+            result.Should().BeTrue("a non-empty dictionary means images were uploaded and IDs were returned");
+            op.Errors.Should().BeEmpty("no errors should be registered on success");
 
-    mockService
-        .Setup(p => p.SendImages(
-            It.IsAny<HttpClient>(),
-            It.IsAny<string>(),
-            It.IsAny<string>(),
-            It.IsAny<string>(),
-            It.IsAny<string>(),
-            It.IsAny<IEnumerable<Uri>>()))
-        .ReturnsAsync(new Dictionary<string, Guid>());
+            // arrange — FAILURE path: empty dictionary (treat as failure)
+            op = TestHelper.ConfigureAndCreateOperation<AutoscoutSubmitImages>(OperationTypeEnum.SubmitImages, _httpClient);
+            mockService = new Mock<IImagesService>();
 
-    op._imagesService = mockService.Object;
-    op._campaign = campaign;
+            mockService
+                .Setup(p => p.SendImages(
+                    It.IsAny<HttpClient>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<IEnumerable<Uri>>()))
+                .ReturnsAsync(new Dictionary<string, Guid>());
 
-    // act
-    result = await op.SendRequestToMarketplaceAsync();
+            op._imagesService = mockService.Object;
+            op._campaign = campaign;
 
-    // assert
-    result.Should().BeFalse();
-    op.Errors.Should().HaveCount(1);
-    op.Errors.FirstOrDefault().ErrorType.Should().Be(Error.Type.Error);
-}
+            // act
+            result = await op.SendRequestToMarketplaceAsync();
 
-[Fact]
-public async Task ReadInformation_WithNoImages_ShouldReturnFalse()
-{
-    // arrange — images in campaign
-    var op = TestHelper.ConfigureAndCreateOperation<AutoscoutSubmitImages>(OperationTypeEnum.SubmitImages, _httpClient);
-    var campaign = TestHelper.FillCampaign("myCampaign");
-    var mockService = new Mock<IImagesService>();
+            // assert
+            result.Should().BeFalse("an empty dictionary means no image IDs were returned");
+            op.Errors.Should().HaveCount(1, "a single error should be registered on failure");
+            op.Errors.First().ErrorType.Should().Be(Error.Type.Error);
+        }
 
-    mockService
-        .Setup(p => p.SendImages(
-            It.IsAny<HttpClient>(),
-            It.IsAny<string>(),
-            It.IsAny<string>(),
-            It.IsAny<string>(),
-            It.IsAny<string>(),
-            It.IsAny<IEnumerable<Uri>>()))
-        .ReturnsAsync(new Dictionary<string, Guid>
+        [Fact]
+        public async Task ReadInformation_WhenCampaignHasNoImages_ShouldReturnFalseAndAddOneError()
         {
-            { "front.jpg", Guid.NewGuid() }
-        });
+            // arrange — campaign WITH images (happy path)
+            var op = TestHelper.ConfigureAndCreateOperation<AutoscoutSubmitImages>(OperationTypeEnum.SubmitImages, _httpClient);
+            var campaign = TestHelper.FillCampaign("myCampaign");
+            var mockService = new Mock<IImagesService>();
 
-    op._imagesService = mockService.Object;
-    op._campaign = campaign;
+            mockService
+                .Setup(p => p.SendImages(
+                    It.IsAny<HttpClient>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<IEnumerable<Uri>>()))
+                .ReturnsAsync(new Dictionary<string, Guid>
+                {
+                    { "front.jpg", Guid.NewGuid() }
+                });
 
-    // act
-    var result = await op.ReadInformation();
+            op._imagesService = mockService.Object;
+            op._campaign = campaign;
 
-    // assert
-    result.Should().BeTrue();
-    op.Errors.Should().HaveCount(0);
+            // act
+            var result = await op.ReadInformation();
 
-    // arrange — campaign without
-    op = TestHelper.ConfigureAndCreateOperation<AutoscoutSubmitImages>(OperationTypeEnum.SubmitImages, _httpClient);
-    campaign = TestHelper.FillCampaign("myCampaign");
-    campaign.I18NItems.FirstOrDefault().Car.Images = null;
-    campaign.I18NItems.FirstOrDefault().Car.OtherImages = null;
+            // assert
+            result.Should().BeTrue("campaign contains images to process");
+            op.Errors.Should().HaveCount(0);
 
-    op._imagesService = mockService.Object;
-    op._campaign = campaign;
+            // arrange — campaign WITHOUT images (both Images and OtherImages are null)
+            op = TestHelper.ConfigureAndCreateOperation<AutoscoutSubmitImages>(OperationTypeEnum.SubmitImages, _httpClient);
+            campaign = TestHelper.FillCampaign("myCampaign");
+            campaign.I18NItems.First().Car.Images = null;
+            campaign.I18NItems.First().Car.OtherImages = null;
 
-    // act
-    result = await op.ReadInformation();
+            op._imagesService = mockService.Object;
+            op._campaign = campaign;
 
-    // assert
-    result.Should().BeFalse();
-    op.Errors.Should().HaveCount(1);
-    op.Errors.FirstOrDefault().ErrorType.Should().Be(Error.Type.Error);
+            // act
+            result = await op.ReadInformation();
+
+            // assert
+            result.Should().BeFalse("no images were provided in the campaign");
+            op.Errors.Should().HaveCount(1, "one error should be added when no images are present");
+            op.Errors.First().ErrorType.Should().Be(Error.Type.Error);
+        }
+    }
 }
-
-Tengo estos errores:
-
- Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests.ImagesServiceTests.ReadInformation_WithNoImages_ShouldReturnFalse
-   Source: ImagesServiceTests.cs line 141
-   Duration: 3 ms
-
-  Message: 
-Expected result to be False, but found True.
-
-  Stack Trace: 
-LateBoundTestFramework.Throw(String message)
-DefaultAssertionStrategy.HandleFailure(String message)
-AssertionScope.AddPreFormattedFailure(String formattedFailureMessage)
-AssertionChain.FailWith(Func`1 getFailureReason)
-AssertionChain.FailWith(Func`1 getFailureReason)
-AssertionChain.FailWith(String message, Object[] args)
-BooleanAssertions`1.BeFalse(String because, Object[] becauseArgs)
-ImagesServiceTests.ReadInformation_WithNoImages_ShouldReturnFalse() line 184
---- End of stack trace from previous location ---
-
-y
-
- Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests.ImagesServiceTests.SendRequestToMarketplaceAsync_WithCorrectServiceResult_ShouldNotHaveErrorsAndReturnTrue
-   Source: ImagesServiceTests.cs line 84
-   Duration: 172 ms
-
-  Message: 
-Expected result to be False, but found True.
-
-  Stack Trace: 
-LateBoundTestFramework.Throw(String message)
-DefaultAssertionStrategy.HandleFailure(String message)
-AssertionScope.AddPreFormattedFailure(String formattedFailureMessage)
-AssertionChain.FailWith(Func`1 getFailureReason)
-AssertionChain.FailWith(Func`1 getFailureReason)
-AssertionChain.FailWith(String message, Object[] args)
-BooleanAssertions`1.BeFalse(String because, Object[] becauseArgs)
-ImagesServiceTests.SendRequestToMarketplaceAsync_WithCorrectServiceResult_ShouldNotHaveErrorsAndReturnTrue() line 135
---- End of stack trace from previous location ---
