@@ -1,49 +1,82 @@
-[Fact]
-public async Task DoPatchCall_WhenSuccessResponse_ShouldReturnTrue()
+Ahora necesito tests L0 para esta función como hemos hecho antes:
+
+using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Models;
+using PartnerCommunicator.Abstractions.Models;
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Threading.Tasks;
+
+namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services
 {
-    // arrange
-    var baseUrl  = "https://api.example.com";     // RequestUrl
-    var sellerId = "SELLER_1";
-    var listingId = "LIST_99";
-    var images = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
+    public class ModelsService : IModelsService
+    {
+        public async Task<(List<Make>, List<Error>)> GetModels(HttpClient client, string baseUrl, string makeId = "")
+        {
+            if (string.IsNullOrEmpty(baseUrl)) throw new ArgumentNullException(nameof(baseUrl));
+            if (client is null) throw new ArgumentNullException(nameof(client));
 
-    // Mock handler → devuelve 200 OK para el PATCH a la URL esperada
-    var handlerMock = new Mock<HttpMessageHandler>(MockBehavior.Strict);
-    handlerMock.Protected()
-        .Setup<Task<HttpResponseMessage>>(
-            "SendAsync",
-            ItExpr.Is<HttpRequestMessage>(req =>
-                req.Method == HttpMethod.Patch &&
-                req.RequestUri!.ToString() == $"{baseUrl}/customers/{sellerId}/listings/{listingId}"),
-            ItExpr.IsAny<CancellationToken>())
-        .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK))
-        .Verifiable();
+            List<Error> errors = new List<Error>();
 
-    // HttpClient mockeado que usará el SUT
-    var client = new HttpClient(handlerMock.Object);
+            var makesFilter = string.IsNullOrEmpty(makeId) ? "" : $"?makeId={makeId}";
+            var requestUri = $"{baseUrl}/makes{makesFilter}";
+            HttpResponseMessage httpResponse = null;
+            try
+            {
+                httpResponse = await client.GetAsync(requestUri);
+            }
+            catch (Exception ex)
+            {
+                errors.Add(new Error()
+                {
+                    Description = ex.Message,
+                    ErrorType = Error.Type.Error
+                });
+            }
 
-    var settings    = new AutoscoutSettings { SellerId = sellerId };
-    var urlSettings = new UrlSettings();
+            if (httpResponse.IsSuccessStatusCode)
+            {
+                List<Make> brandsWithModels = new();
+                var responseString = await httpResponse.Content.ReadAsStringAsync();
 
-    var sut = new Mock<AutoscoutSubmitImages>(baseUrl, client, settings, urlSettings, TestHelper.GetMappingDictionary())
-    { CallBase = true };
+                try
+                {
+                    brandsWithModels = System.Text.Json.JsonSerializer.Deserialize<List<Make>>(responseString);
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(new Error()
+                    {
+                        Description = ex.Message,
+                        ErrorType = Error.Type.Error
+                    });
+                }
 
-    // Asegura que RequestUrl = _url
-    sut.Object.SetComponentSettings();
+                return (brandsWithModels, errors);
+            }
 
-    // Evita JsonContent.Create(null): inicializa RequestObject por reflexión
-    sut.Object.GetType()
-        .GetProperty("RequestObject", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-        ?.SetValue(sut.Object, new AutoscoutListing());
+            return ([], errors);
+        }
+    }
+}
 
-    // act
-    var result = await sut.Object.DoPatchCall(images, listingId);
 
-    // assert
-    result.Should().BeTrue();
-    handlerMock.Protected().Verify(
-        "SendAsync",
-        Times.Once(),
-        ItExpr.IsAny<HttpRequestMessage>(),
-        ItExpr.IsAny<CancellationToken>());
+Este es el boilerplate:
+
+using System.Diagnostics.CodeAnalysis;
+using Xunit;
+
+namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests
+{
+    [Trait("Level", "L0")]
+    [ExcludeFromCodeCoverage]
+    public class ModelsServiceTest_L0: BaseTest
+    {
+        public ModelsServiceTest_L0() : base()
+        {
+            
+        }
+
+
+    }
 }
