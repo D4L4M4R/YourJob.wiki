@@ -1,135 +1,49 @@
-using FluentAssertions;
-using Moq;
-using Moq.Protected;
-using PartnerCommunicator.Abstractions.Models;
-using PartnerCommunicator.Abstractions.Settings;
-using System;
-using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
-using System.Linq;
-using System.Net;
-using System.Net.Http;
-using System.Threading;
-using System.Threading.Tasks;
-using Xunit;
-
-namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests
+[Fact]
+public async Task DoPatchCall_WhenSuccessResponse_ShouldReturnTrue()
 {
-    [Trait("Level", "L0")]
-    [ExcludeFromCodeCoverage]
-    public class AutoscoutSubmitImagesTests : BaseTest
-    {
-        private static HttpClient CreateHttpClient(Mock<HttpMessageHandler> handlerMock) => new HttpClient(handlerMock.Object) { BaseAddress = new Uri("http://localhost/") };
-        
-        public AutoscoutSubmitImagesTests() : base()
-        {
+    // arrange
+    var baseUrl  = "https://api.example.com";     // RequestUrl
+    var sellerId = "SELLER_1";
+    var listingId = "LIST_99";
+    var images = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
 
-        }
+    // Mock handler → devuelve 200 OK para el PATCH a la URL esperada
+    var handlerMock = new Mock<HttpMessageHandler>(MockBehavior.Strict);
+    handlerMock.Protected()
+        .Setup<Task<HttpResponseMessage>>(
+            "SendAsync",
+            ItExpr.Is<HttpRequestMessage>(req =>
+                req.Method == HttpMethod.Patch &&
+                req.RequestUri!.ToString() == $"{baseUrl}/customers/{sellerId}/listings/{listingId}"),
+            ItExpr.IsAny<CancellationToken>())
+        .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK))
+        .Verifiable();
 
-        [Fact]
-        public async Task ReadInformation_WhenCampaignHasImages_ShouldReturnTrueAndHaveNoErrors()
-        {
-            //arrange
-            var autoscoutSubmitImages = new Mock<AutoscoutSubmitImages>("-", new HttpClient(), new AutoscoutSettings(), new UrlSettings(), TestHelper.GetMappingDictionary())
-            {
-                CallBase = true
-            };
-            var campaign = TestHelper.FillCampaign("myCampaign");
+    // HttpClient mockeado que usará el SUT
+    var client = new HttpClient(handlerMock.Object);
 
-            autoscoutSubmitImages.Object._campaign = campaign;
+    var settings    = new AutoscoutSettings { SellerId = sellerId };
+    var urlSettings = new UrlSettings();
 
-            //act
-            var result = await autoscoutSubmitImages.Object.ReadInformation();
+    var sut = new Mock<AutoscoutSubmitImages>(baseUrl, client, settings, urlSettings, TestHelper.GetMappingDictionary())
+    { CallBase = true };
 
-            // assert
-            result.Should().BeTrue("campaign contains at least one image (Images or OtherImages)");
-            autoscoutSubmitImages.Object.Errors.Should().BeEmpty("no errors should be registered when images exist");
-        }
+    // Asegura que RequestUrl = _url
+    sut.Object.SetComponentSettings();
 
-        [Fact]
-        public async Task ReadInformation_WhenCampaignHasNoImages_ShouldReturnFalseAndAddOneError()
-        {
-            // arrange
-            var sut = new Mock<AutoscoutSubmitImages>("-", new HttpClient(), new AutoscoutSettings(), new UrlSettings(), TestHelper.GetMappingDictionary())
-            {
-                CallBase = true
-            };
-            var campaign = TestHelper.FillCampaign("myCampaign");
+    // Evita JsonContent.Create(null): inicializa RequestObject por reflexión
+    sut.Object.GetType()
+        .GetProperty("RequestObject", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+        ?.SetValue(sut.Object, new AutoscoutListing());
 
-            // remove images explicitly to simulate 'no images' scenario
-            var car = campaign.I18NItems.First().Car;
-            car.Images = null;
-            car.OtherImages = null;
+    // act
+    var result = await sut.Object.DoPatchCall(images, listingId);
 
-            sut.Object._campaign = campaign;
-
-            // act
-            var result = await sut.Object.ReadInformation();
-
-            // assert
-            result.Should().BeFalse("no images were provided in the campaign (both Images and OtherImages are null)");
-            sut.Object.Errors.Should().HaveCount(1, "one error should be added when no images exist");
-            sut.Object.Errors.First().ErrorType.Should().Be(Error.Type.Error);
-        }
-
-        [Fact]
-        public async Task DoPatchCall_WhenSuccessResponse_ShouldReturnTrue()
-        {
-            //arrange
-            var baseUrl = "https://api.example.com/listings";
-            List<Guid> images = [Guid.NewGuid(), Guid.NewGuid()];
-            var autoscoutSubmitImages = new Mock<AutoscoutSubmitImages>("-", new HttpClient(), new AutoscoutSettings(), new UrlSettings(), TestHelper.GetMappingDictionary())
-            {
-                CallBase = true
-            };
-
-            var handlerMock = new Mock<HttpMessageHandler>(MockBehavior.Strict);
-            handlerMock
-                .Protected()
-                .Setup<Task<HttpResponseMessage>>(
-                    "SendAsync",
-                    ItExpr.Is<HttpRequestMessage>(req =>
-                        req.Method == HttpMethod.Get &&
-                        req.RequestUri!.ToString() == $"{baseUrl}"),
-                    ItExpr.IsAny<CancellationToken>())
-                .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK))
-                .Verifiable();
-
-            var client = CreateHttpClient(handlerMock);
-
-            //act
-            var result = await autoscoutSubmitImages.Object.DoPatchCall(images, "listingId");
-
-            //assert
-            Assert.True(result);
-        }
-
-        [Fact]
-        public async Task ManageImages()
-        {
-
-        }
-
-        [Fact]
-        public async Task ModifyListing()
-        {
-
-        }
-    }
+    // assert
+    result.Should().BeTrue();
+    handlerMock.Protected().Verify(
+        "SendAsync",
+        Times.Once(),
+        ItExpr.IsAny<HttpRequestMessage>(),
+        ItExpr.IsAny<CancellationToken>());
 }
-
-
-
-Me da este error:
-
- Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests.AutoscoutSubmitImagesTests.DoPatchCall_WhenSuccessResponse_ShouldReturnTrue
-   Source: AutoscoutSubmitImagesTests.cs line 76
-   Duration: 136 ms
-
-  Message: 
-    PartnerCommunicator.Abstractions.Exceptions.CommunicationException : Error sending put  An invalid request URI was provided. Either the request URI must be an absolute URI or BaseAddress must be set.
-
-  Stack Trace: 
-    AutoscoutSubmitImages.DoPatchCall(List`1 images, String listingId) line 113
-    AutoscoutSubmitImagesTests.DoPatchCall_WhenSuccessResponse_ShouldReturnTrue() line 103
-    --- End of stack trace from previous location ---
