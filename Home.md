@@ -1,130 +1,4 @@
-[Fact]
-public async Task SendImages_WithJpgAndPng_ShouldReturnIds_AndNoErrors()
-{
-    // arrange
-    var sellerId = "SELL-1";
-    var listingId = "LIST-1";
-    var campaignId = "CAMP-1";
-    var uploadUrl = "https://upload.example.com/sellers/{0}/ads/{1}/images";
-    var uploadUrlFinal = $"https://upload.example.com/sellers/{sellerId}/ads/{listingId}/images";
-
-    // Mock handler que sirve GET de imágenes y POST de subida
-    var handlerMock = new Mock<HttpMessageHandler>(MockBehavior.Strict);
-
-    // GET /front.jpg
-    handlerMock.Protected()
-        .Setup<Task<HttpResponseMessage>>("SendAsync",
-            ItExpr.Is<HttpRequestMessage>(r =>
-                r.Method == HttpMethod.Get &&
-                r.RequestUri!.AbsolutePath.EndsWith("/front.jpg")),
-            ItExpr.IsAny<CancellationToken>())
-        .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new ByteArrayContent(new byte[] { 1, 2, 3 })
-            { Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg") } }
-        });
-
-    // GET /rear.png
-    handlerMock.Protected()
-        .Setup<Task<HttpResponseMessage>>("SendAsync",
-            ItExpr.Is<HttpRequestMessage>(r =>
-                r.Method == HttpMethod.Get &&
-                r.RequestUri!.AbsolutePath.EndsWith("/rear.png")),
-            ItExpr.IsAny<CancellationToken>())
-        .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new ByteArrayContent(new byte[] { 4, 5, 6 })
-            { Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png") } }
-        });
-
-    // POST upload (se llamará dos veces; devolvemos OK siempre con un id)
-    handlerMock.Protected()
-        .Setup<Task<HttpResponseMessage>>("SendAsync",
-            ItExpr.Is<HttpRequestMessage>(r =>
-                r.Method == HttpMethod.Post &&
-                r.RequestUri!.ToString() == uploadUrlFinal),
-            ItExpr.IsAny<CancellationToken>())
-        .ReturnsAsync(() =>
-        {
-            var payload = System.Text.Json.JsonSerializer.Serialize(new Image { Id = Guid.NewGuid() });
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(payload, Encoding.UTF8, "application/json")
-            };
-        });
-
-    var client = CreateHttpClient(handlerMock);
-    var sut = new ImagesService();
-
-    var (ids, errors) = await sut.SendImages(
-        client,
-        campaignId,
-        sellerId,
-        listingId,
-        uploadUrl,
-        new[]
-        {
-            new Uri("http://localhost/front.jpg"),
-            new Uri("http://localhost/rear.png"),
-        });
-
-    // assert
-    ids.Should().HaveCount(2, "both jpg and png are supported");
-    errors.Should().BeEmpty("no errors expected for supported types and 200 responses");
-
-    handlerMock.Protected().Verify(
-        "SendAsync",
-        Times.Exactly(2),
-        ItExpr.Is<HttpRequestMessage>(r => r.Method == HttpMethod.Post && r.RequestUri!.ToString() == uploadUrlFinal),
-        ItExpr.IsAny<CancellationToken>());
-}
-
-[Fact]
-public async Task SendImages_WithUnsupportedGif_ShouldSkipAndAddError_AndNotPost()
-{
-    // arrange
-    var sellerId = "SELL-2";
-    var listingId = "LIST-2";
-    var campaignId = "CAMP-2";
-    var uploadUrl = "https://upload.example.com/sellers/{0}/ads/{1}/images";
-    var handlerMock = new Mock<HttpMessageHandler>(MockBehavior.Strict);
-
-    // GET /weird.gif (el provider lo descargará, pero tu código lo saltará por extensión)
-    handlerMock.Protected()
-        .Setup<Task<HttpResponseMessage>>("SendAsync",
-            ItExpr.Is<HttpRequestMessage>(r =>
-                r.Method == HttpMethod.Get &&
-                r.RequestUri!.AbsolutePath.EndsWith("/weird.gif")),
-            ItExpr.IsAny<CancellationToken>())
-        .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new ByteArrayContent(new byte[] { 9, 9, 9 })
-            { Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/gif") } }
-        });
-
-    var client = CreateHttpClient(handlerMock);
-    var sut = new ImagesService();
-
-    var (ids, errors) = await sut.SendImages(
-        client,
-        campaignId,
-        sellerId,
-        listingId,
-        uploadUrl,
-        new[] { new Uri("http://localhost/weird.gif") });
-
-    // assert
-    ids.Should().BeEmpty("gif must be skipped");
-    errors.Should().ContainSingle(e => e.Description.Contains(".gif", StringComparison.OrdinalIgnoreCase) ||
-                                       e.Description.Contains("gif", StringComparison.OrdinalIgnoreCase));
-
-    // Verifica que NO hubo POST
-    handlerMock.Protected().Verify(
-        "SendAsync",
-        Times.Never(),
-        ItExpr.Is<HttpRequestMessage>(r => r.Method == HttpMethod.Post),
-        ItExpr.IsAny<CancellationToken>());
-}
+No entiendo este test:
 
 [Fact]
 public async Task SendImages_WithMixedJpgAndGif_ShouldReturnOneId_AndOneError()
@@ -133,12 +7,12 @@ public async Task SendImages_WithMixedJpgAndGif_ShouldReturnOneId_AndOneError()
     var sellerId = "SELL-3";
     var listingId = "LIST-3";
     var campaignId = "CAMP-3";
-    var uploadUrl = "https://upload.example.com/sellers/{0}/ads/{1}/images";
-    var uploadUrlFinal = $"https://upload.example.com/sellers/{sellerId}/ads/{listingId}/images";
+    var uploadUrl = "https://api.example.com";
+    //var uploadUrlFinal = $"https://upload.example.com/sellers/{sellerId}/ads/{listingId}/images";
 
     var handlerMock = new Mock<HttpMessageHandler>(MockBehavior.Strict);
 
-    // GET válidos
+    // GET valids
     handlerMock.Protected()
         .Setup<Task<HttpResponseMessage>>("SendAsync",
             ItExpr.Is<HttpRequestMessage>(r =>
@@ -146,10 +20,10 @@ public async Task SendImages_WithMixedJpgAndGif_ShouldReturnOneId_AndOneError()
             ItExpr.IsAny<CancellationToken>())
         .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new ByteArrayContent(new byte[] { 1, 2, 3 })
+            Content = new ByteArrayContent([1, 2, 3])
         });
 
-    // GET gif (no soportado)
+    // GET gif (not supported)
     handlerMock.Protected()
         .Setup<Task<HttpResponseMessage>>("SendAsync",
             ItExpr.Is<HttpRequestMessage>(r =>
@@ -157,18 +31,18 @@ public async Task SendImages_WithMixedJpgAndGif_ShouldReturnOneId_AndOneError()
             ItExpr.IsAny<CancellationToken>())
         .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new ByteArrayContent(new byte[] { 7, 7, 7 })
+            Content = new ByteArrayContent([7, 7, 7])
         });
 
-    // POST para el jpg
+    // jpg
     handlerMock.Protected()
         .Setup<Task<HttpResponseMessage>>("SendAsync",
             ItExpr.Is<HttpRequestMessage>(r =>
-                r.Method == HttpMethod.Post && r.RequestUri!.ToString() == uploadUrlFinal),
+                r.Method == HttpMethod.Post && r.RequestUri!.ToString() == uploadUrl),
             ItExpr.IsAny<CancellationToken>())
         .ReturnsAsync(() =>
         {
-            var payload = System.Text.Json.JsonSerializer.Serialize(new Image { Id = Guid.NewGuid() });
+            var payload = JsonSerializer.Serialize(new Image { Id = Guid.NewGuid() });
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(payload, Encoding.UTF8, "application/json")
@@ -180,34 +54,74 @@ public async Task SendImages_WithMixedJpgAndGif_ShouldReturnOneId_AndOneError()
 
     var (ids, errors) = await sut.SendImages(
         client, campaignId, sellerId, listingId, uploadUrl,
-        new[]
-        {
+        [
             new Uri("http://localhost/front.jpg"),
             new Uri("http://localhost/weird.gif")
-        });
+        ]);
 
     // assert
     ids.Should().HaveCount(1, "only the jpg should be uploaded");
     errors.Should().HaveCount(1, "one unsupported extension should be reported");
 }
 
-[Fact]
-public async Task SendImages_WhenEmptyInput_ShouldReturnEmptyLists()
+Por qué sobreescribes tres veces el handlerMock?
+Además, el test me está dando error "System.NullReferenceException : Object reference not set to an instance of an object." al llamar a 
+await sut.SendImages
+y donde está fallando es en ImagesService en la línea
+var imageResponse = await client.PostAsync(requestUri, imageContent);
+
+Además el ImagesProvider lo tengo así:
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+
+namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services
 {
-    var handlerMock = new Mock<HttpMessageHandler>(MockBehavior.Loose);
-    var client = CreateHttpClient(handlerMock);
-    var sut = new ImagesService();
+    public class ImagesProvider : IDisposable
+    {
+        private readonly HttpClient _httpClient;
+        private readonly List<Stream> _imageStreams;
+        private readonly bool _ownsClient;
+        private bool _disposed;
 
-    var (ids, errors) = await sut.SendImages(
-        client, "CAMP-0", "SELL-0", "LIST-0",
-        "https://upload.example.com/sellers/{0}/ads/{1}/images",
-        Array.Empty<Uri>());
+        public ImagesProvider()
+        {
+            _httpClient = new HttpClient();
+            _imageStreams = new List<Stream>();
+            _ownsClient = true;
+        }
+        public ImagesProvider(HttpClient httpClient)
+        {
+            _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+            _ownsClient = false;
+        }
 
-    ids.Should().BeEmpty();
-    errors.Should().BeEmpty();
+        public async IAsyncEnumerable<(Stream data, string fileName)> ConvertUrisToStream(IEnumerable<Uri> imageUris)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
 
-    // Y no debería haber POST ni GET
-    handlerMock.Protected().Verify(
-        "SendAsync", Times.Never(),
-        ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>());
+            if (imageUris?.Count() > 0)
+            {
+                foreach (var uri in imageUris)
+                {
+                    var stream = await _httpClient.GetStreamAsync(uri);
+                    var fileName = Path.GetFileName(uri.LocalPath);
+                    yield return (stream, fileName);
+                }
+            }
+        }
+        public void Dispose()
+        {
+            if (_disposed) return;
+            foreach (var s in _imageStreams)
+            {
+                s.Dispose();
+            }
+            if (_ownsClient) _httpClient.Dispose();
+            _disposed = true;
+        }
+    }
 }
