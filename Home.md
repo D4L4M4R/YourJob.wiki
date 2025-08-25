@@ -1,60 +1,83 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Net.Http;
-using System.Runtime.CompilerServices;
-using System.Threading;
-using System.Threading.Tasks;
+Vale y ahora que hemos actualizado ImagesProvider y que SendImages queda así:
 
-namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services
+public async Task<(List<Guid>, List<PartnerCommunicator.Abstractions.Models.Error>)> SendImages(HttpClient client, string campaignId, string sellerId, string listingId, string baseUrl, IEnumerable<Uri> imageUris)
 {
-    public class ImagesProvider : IDisposable
+    List<Guid> imagesIds = new ();
+    List<PartnerCommunicator.Abstractions.Models.Error> errors = new();
+
+    ArgumentNullException.ThrowIfNull(client);
+
+    if (imageUris?.Count() == 0)
     {
-        private readonly HttpClient _httpClient;
-        private readonly List<Stream> _imageStreams = new();
-        private readonly bool _ownsClient;
-        private bool _disposed;
+        return ([], []);
+    }
 
-        // Constructor legacy: crea su propio HttpClient (propiedad de la clase)
-        public ImagesProvider()
+    if (string.IsNullOrWhiteSpace(campaignId))
+    {
+        throw new ArgumentException($"'{nameof(campaignId)}' cannot be null or whitespace.", nameof(campaignId));
+    }
+
+    if (string.IsNullOrWhiteSpace(sellerId))
+    {
+        throw new ArgumentException($"'{nameof(sellerId)}' cannot be null or whitespace.", nameof(sellerId));
+    }
+    client.DefaultRequestHeaders.Add("X-Autoscout-Insertion-Request-Id", campaignId);
+
+    using var provider = new ImagesProvider(client);
+    var data = provider.ConvertUrisToStream(imageUris);
+
+    await foreach (var d in data)
+    {
+        // Detect file extension
+        var ext = Path.GetExtension(d.fileName)?.ToLowerInvariant();
+        string contentType = ext switch
         {
-            _httpClient = new HttpClient();
-            _ownsClient = true;
-        }
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            _ => null
+        };
 
-        // Nuevo: inyecta un HttpClient (NO lo dispose)
-        public ImagesProvider(HttpClient httpClient)
+        if (contentType is null)
         {
-            _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
-            _ownsClient = false;
-        }
-
-        public async IAsyncEnumerable<(Stream data, string fileName)> ConvertUrisToStream(
-            IEnumerable<Uri> imageUris,
-            [EnumeratorCancellation] CancellationToken cancellationToken = default)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            if (imageUris == null) yield break;
-
-            foreach (var uri in imageUris.Where(u => u != null))
+            errors.Add(new PartnerCommunicator.Abstractions.Models.Error()
             {
-                // GET del stream (con cancelación)
-                var stream = await _httpClient.GetStreamAsync(uri, cancellationToken).ConfigureAwait(false);
-                _imageStreams.Add(stream);
+                Description = $"Image extension {ext} not suported for file {d.fileName}",
+                ErrorType = PartnerCommunicator.Abstractions.Models.Error.Type.Error
+            });
 
-                var fileName = Path.GetFileName(uri.LocalPath);
-                yield return (stream, fileName);
-            }
+            continue;
         }
 
-        public void Dispose()
+        var imageContent = new MultipartFormDataContent();
+        var streamContent = new StreamContent(d.data);
+        streamContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        imageContent.Add(streamContent, "file", d.fileName);
+
+        var requestUri = baseUrl;
+        if (requestUri.Contains("{0}") && requestUri.Contains("{1}"))
         {
-            if (_disposed) return;
-            foreach (var s in _imageStreams) s.Dispose();
-            if (_ownsClient) _httpClient.Dispose();
-            _disposed = true;
+            requestUri = string.Format(requestUri, sellerId, listingId);
+        }
+
+        var imageResponse = await client.PostAsync(requestUri, imageContent);
+        if (!imageResponse.IsSuccessStatusCode)
+        {
+            errors.Add(new PartnerCommunicator.Abstractions.Models.Error()
+            {
+                Description = imageResponse.StatusCode.ToString(),
+                ErrorType = PartnerCommunicator.Abstractions.Models.Error.Type.Error
+            });
+        }
+        else
+        {
+            var json = await imageResponse.Content.ReadAsStringAsync();
+            var img = System.Text.Json.JsonSerializer.Deserialize<Image>(json);
+
+            imagesIds.Add(img.Id);
         }
     }
+
+    return (imagesIds, errors);
 }
+
+Cómo quedarían los tests?
