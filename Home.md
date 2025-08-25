@@ -1,170 +1,133 @@
+Tengo esto:
+
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
-using System.Net;
+using System.Linq;
+using System.Net.Http.Headers;
 using System.Net.Http;
-using System.Text;
-using System.Text.Json;
-using System.Threading;
 using System.Threading.Tasks;
 using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Models;
-using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services;
-using FluentAssertions;
-using Moq;
-using Moq.Protected;
-using Xunit;
 
-namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests
+namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services
 {
-    [Trait("Level", "L0")]
-    [ExcludeFromCodeCoverage]
-    public class ModelsServiceTest_L0 : BaseTest
+    public class ImagesService : IImagesService
     {
-        private static HttpClient CreateHttpClient(Mock<HttpMessageHandler> handlerMock)
-            => new HttpClient(handlerMock.Object) { BaseAddress = new Uri("http://localhost/") };
+		private const string IMAGE_CONTENTTYPE = "image/jpeg";
 
-        [Fact]
-        public async Task GetModels_WhenOk_NoMakeId_ShouldReturnList_AndNoErrors()
+        public async Task<(List<Guid>, List<PartnerCommunicator.Abstractions.Models.Error>)> GetListingImages(HttpClient client, string baseUrl, string listingId, AutoscoutListing requestObject)
         {
-            // arrange
-            var baseUrl = "https://api.example.com";
-            var expectedUrl = $"{baseUrl}/makes";
+            if (string.IsNullOrEmpty(baseUrl)) throw new ArgumentNullException(nameof(baseUrl));
+            if (string.IsNullOrEmpty(listingId)) throw new ArgumentNullException(nameof(listingId));
+            if (requestObject is null) throw new ArgumentNullException(nameof(requestObject));
+            if (client is null) throw new ArgumentNullException(nameof(client));
 
-            // JSON válido (lista de objetos vacíos es suficiente para contar)
-            var json = "[{},{}]";
+            List<PartnerCommunicator.Abstractions.Models.Error> errors = new();
 
-            var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
-            handler.Protected()
-                .Setup<Task<HttpResponseMessage>>(
-                    "SendAsync",
-                    ItExpr.Is<HttpRequestMessage>(r =>
-                        r.Method == HttpMethod.Get &&
-                        r.RequestUri!.ToString() == expectedUrl),
-                    ItExpr.IsAny<CancellationToken>())
-                .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
+            var requestUri = $"{baseUrl}/{listingId}";
+            HttpResponseMessage httpResponse = null;
+            try
+            {
+                httpResponse = await client.GetAsync(requestUri);
+            }
+            catch (Exception ex)
+            {
+                errors.Add(new PartnerCommunicator.Abstractions.Models.Error()
                 {
-                    Content = new StringContent(json, Encoding.UTF8, "application/json")
+                    Description = ex.Message,
+                    ErrorType = PartnerCommunicator.Abstractions.Models.Error.Type.Error
                 });
 
-            var client = CreateHttpClient(handler);
-            var sut = new ModelsService();
+                return ([], errors);
+            }
 
-            // act
-            var (makes, errors) = await sut.GetModels(client, baseUrl);
+            if (httpResponse.IsSuccessStatusCode)
+            {
+                var responseString = await httpResponse.Content.ReadAsStringAsync();
 
-            // assert
-            makes.Should().NotBeNull();
-            makes.Should().HaveCount(2, "the JSON contains two items");
-            errors.Should().BeEmpty("on 200 + valid JSON there should be no errors");
-        }
+                AutoscoutListing autoscoutListing = new();
 
-        [Fact]
-        public async Task GetModels_WhenOk_WithMakeId_ShouldCallUrlWithQuery_AndReturnList()
-        {
-            // arrange
-            var baseUrl = "https://api.example.com";
-            var makeId = "42";
-            var expectedUrl = $"{baseUrl}/makes?makeId={makeId}";
-            var json = "[{}]";
-
-            var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
-            handler.Protected()
-                .Setup<Task<HttpResponseMessage>>(
-                    "SendAsync",
-                    ItExpr.Is<HttpRequestMessage>(r =>
-                        r.Method == HttpMethod.Get &&
-                        r.RequestUri!.ToString() == expectedUrl),
-                    ItExpr.IsAny<CancellationToken>())
-                .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
+                try
                 {
-                    Content = new StringContent(json, Encoding.UTF8, "application/json")
-                });
-
-            var client = CreateHttpClient(handler);
-            var sut = new ModelsService();
-
-            // act
-            var (makes, errors) = await sut.GetModels(client, baseUrl, makeId);
-
-            // assert
-            makes.Should().HaveCount(1);
-            errors.Should().BeEmpty();
-        }
-
-        [Fact]
-        public async Task GetModels_WhenOk_ButInvalidJson_ShouldReturnEmptyList_AndOneError()
-        {
-            // arrange
-            var baseUrl = "https://api.example.com";
-            var expectedUrl = $"{baseUrl}/makes";
-            var invalidJson = "{ not-json";
-
-            var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
-            handler.Protected()
-                .Setup<Task<HttpResponseMessage>>(
-                    "SendAsync",
-                    ItExpr.Is<HttpRequestMessage>(r =>
-                        r.Method == HttpMethod.Get &&
-                        r.RequestUri!.ToString() == expectedUrl),
-                    ItExpr.IsAny<CancellationToken>())
-                .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
+                    autoscoutListing = System.Text.Json.JsonSerializer.Deserialize<AutoscoutListing>(responseString);
+                }
+                catch (Exception ex)
                 {
-                    Content = new StringContent(invalidJson, Encoding.UTF8, "application/json")
+                    errors.Add(new PartnerCommunicator.Abstractions.Models.Error()
+                    {
+                        Description = ex.Message,
+                        ErrorType = PartnerCommunicator.Abstractions.Models.Error.Type.Error
+                    });
+                }
+
+                return (autoscoutListing?.Images ?? [], errors);
+            }
+            else
+            {
+                errors.Add(new PartnerCommunicator.Abstractions.Models.Error()
+                {
+                    Description = httpResponse.StatusCode.ToString(),
+                    ErrorType = PartnerCommunicator.Abstractions.Models.Error.Type.Error
                 });
+            }
 
-            var client = CreateHttpClient(handler);
-            var sut = new ModelsService();
-
-            // act
-            var (makes, errors) = await sut.GetModels(client, baseUrl);
-
-            // assert
-            makes.Should().NotBeNull().And.BeEmpty("invalid JSON cannot be deserialized to List<Make>");
-            errors.Should().HaveCount(1, "a deserialization error should be reported");
-            errors[0].ErrorType.Should().Be(Error.Type.Error);
+            return ([], errors);
         }
 
-        [Fact]
-        public async Task GetModels_WhenTransportThrows_ShouldReturnEmptyList_AndOneError()
+        public async Task<Dictionary<string, Guid>> SendImages(HttpClient client, string campaignId, string sellerId, string listingId, string baseUrl, IEnumerable<Uri> imageUris)
         {
-            // arrange
-            var baseUrl = "https://api.example.com";
-            var expectedUrl = $"{baseUrl}/makes";
+            Dictionary<string, Guid> imagesIds = new Dictionary<string, Guid>();
 
-            var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
-            handler.Protected()
-                .Setup<Task<HttpResponseMessage>>(
-                    "SendAsync",
-                    ItExpr.IsAny<HttpRequestMessage>(),
-                    ItExpr.IsAny<CancellationToken>())
-                .ThrowsAsync(new InvalidOperationException("boom"));
 
-            var client = CreateHttpClient(handler);
-            var sut = new ModelsService();
+            if (imageUris?.Count() == 0)
+            {
+                return null;
+            }
+            ArgumentNullException.ThrowIfNull(client);
 
-            // act
-            var (makes, errors) = await sut.GetModels(client, baseUrl);
+            if (string.IsNullOrWhiteSpace(campaignId))
+            {
+                throw new ArgumentException($"'{nameof(campaignId)}' cannot be null or whitespace.", nameof(campaignId));
+            }
 
-            // assert
-            makes.Should().NotBeNull().And.BeEmpty("transport failure returns empty list");
-            errors.Should().HaveCount(1, "transport errors are collected in the error list");
-            errors[0].Description.Should().Contain("boom");
-        }
+            if (string.IsNullOrWhiteSpace(sellerId))
+            {
+                throw new ArgumentException($"'{nameof(sellerId)}' cannot be null or whitespace.", nameof(sellerId));
+            }
+            client.DefaultRequestHeaders.Add("X-Autoscout-Insertion-Request-Id", campaignId);
 
-        [Fact]
-        public async Task GetModels_WhenBaseUrlIsEmpty_ShouldThrowArgumentNullException()
-        {
-            var sut = new ModelsService();
-            await Assert.ThrowsAsync<ArgumentNullException>(() =>
-                sut.GetModels(new HttpClient(), "", ""));
-        }
+            using var provider = new ImagesProvider();
+            var data = provider.ConvertUrisToStream(imageUris);
 
-        [Fact]
-        public async Task GetModels_WhenClientIsNull_ShouldThrowArgumentNullException()
-        {
-            var sut = new ModelsService();
-            await Assert.ThrowsAsync<ArgumentNullException>(() =>
-                sut.GetModels(null, "https://api.example.com", ""));
+            await foreach (var d in data)
+            {
+                var imageContent = new MultipartFormDataContent();
+                var streamContent = new StreamContent(d.data);
+                streamContent.Headers.ContentType = new MediaTypeHeaderValue(IMAGE_CONTENTTYPE);
+                imageContent.Add(streamContent, "file", d.fileName);
+
+                var requestUri = baseUrl;
+                if (requestUri.Contains("{0}") && requestUri.Contains("{1}"))
+                {
+                    requestUri = string.Format(requestUri, sellerId, listingId);
+                }
+
+                var imageResponse = await client.PostAsync(requestUri, imageContent);
+                if (!imageResponse.IsSuccessStatusCode)
+                {
+                    imagesIds.Add(d.fileName, Guid.Empty);
+                }
+                else
+                {
+                    var json = await imageResponse.Content.ReadAsStringAsync();
+                    var img = System.Text.Json.JsonSerializer.Deserialize<Image>(json);
+
+                    imagesIds.Add(d.fileName, img.Id);
+                }
+            }
+
+            return imagesIds;
         }
     }
 }
+
+Y necesito comprobar que las imágenes que me llegan son jpg o png
