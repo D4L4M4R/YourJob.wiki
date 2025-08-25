@@ -1,116 +1,45 @@
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.Hosting;
-using Moq;
-using Moq.Protected;
-using System.Text;
-using System.Text.Json;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
 
-// ...
-
-[Fact]
-public async Task SendImages_WithJpgAndPng_ShouldReturnIds_AndNoErrors()
+namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services
 {
-    // TestServer para los GET del ImagesProvider
-    var host = await new HostBuilder()
-        .ConfigureWebHost(b => b.UseTestServer().Configure(app =>
+    public class ImagesProvider : IDisposable
+    {
+        private readonly HttpClient _httpClient;
+        private readonly List<Stream> _imageStreams;
+        private bool _disposed;
+
+        public ImagesProvider()
         {
-            app.MapGet("/front.jpg", async ctx =>
+            _httpClient = new HttpClient();
+            _imageStreams = new List<Stream>();
+        }
+        public async IAsyncEnumerable<(Stream data, string fileName)> ConvertUrisToStream(IEnumerable<Uri> imageUris)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            if (imageUris?.Count() > 0)
             {
-                ctx.Response.ContentType = "image/jpeg";
-                await ctx.Response.Body.WriteAsync(Encoding.UTF8.GetBytes("jpg-bytes"));
-            });
-            app.MapGet("/rear.png", async ctx =>
+                foreach (var uri in imageUris)
+                {
+                    var stream = await _httpClient.GetStreamAsync(uri);
+                    var fileName = Path.GetFileName(uri.LocalPath);
+                    yield return (stream, fileName);
+                }
+            }
+        }
+        public void Dispose()
+        {
+            if (_disposed) return;
+            foreach (var s in _imageStreams)
             {
-                ctx.Response.ContentType = "image/png";
-                await ctx.Response.Body.WriteAsync(Encoding.UTF8.GetBytes("png-bytes"));
-            });
-        }))
-        .StartAsync();
-    using var _ = host;
-
-    var baseAddr = host.GetTestServer().BaseAddress.ToString().TrimEnd('/');
-
-    // Mock POST (el HttpClient que pasamos al SUT)
-    var handlerMock = new Mock<HttpMessageHandler>(MockBehavior.Strict);
-    handlerMock.Protected()
-        .Setup<Task<HttpResponseMessage>>("SendAsync",
-            ItExpr.Is<HttpRequestMessage>(r => r.Method == HttpMethod.Post),
-            ItExpr.IsAny<CancellationToken>())
-        .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new StringContent(JsonSerializer.Serialize(new Image { Id = Guid.NewGuid() }),
-                                        Encoding.UTF8, "application/json")
-        });
-
-    // Usa tu helper
-    var client = CreateHttpClient(handlerMock);
-
-    var sut = new ImagesService();
-
-    var (ids, errors) = await sut.SendImages(
-        client,
-        campaignId: "CAMP-1",
-        sellerId: "SELL-1",
-        listingId: "LIST-1",
-        baseUrl: "https://upload.example.com/sellers/{0}/ads/{1}/images",
-        imageUris: new[]
-        {
-            new Uri($"{baseAddr}/front.jpg"),
-            new Uri($"{baseAddr}/rear.png")
-        });
-
-    ids.Should().HaveCount(2);
-    errors.Should().BeEmpty();
-}
-
-[Fact]
-public async Task SendImages_WithUnsupportedGif_ShouldSkip_AndAddError()
-{
-    // TestServer para servir el .gif que será descartado por extensión
-    var host = await new HostBuilder()
-        .ConfigureWebHost(b => b.UseTestServer().Configure(app =>
-        {
-            app.MapGet("/weird.gif", async ctx =>
-            {
-                ctx.Response.ContentType = "image/gif";
-                await ctx.Response.Body.WriteAsync(Encoding.UTF8.GetBytes("gif-bytes"));
-            });
-        }))
-        .StartAsync();
-    using var _ = host;
-
-    var baseAddr = host.GetTestServer().BaseAddress.ToString().TrimEnd('/');
-
-    // Mock POST (no debería ni usarse en este caso, pero lo dejamos Loose)
-    var handlerMock = new Mock<HttpMessageHandler>(MockBehavior.Loose);
-    handlerMock.Protected()
-        .Setup<Task<HttpResponseMessage>>("SendAsync",
-            ItExpr.IsAny<HttpRequestMessage>(),
-            ItExpr.IsAny<CancellationToken>())
-        .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new StringContent(JsonSerializer.Serialize(new Image { Id = Guid.NewGuid() }),
-                                        Encoding.UTF8, "application/json")
-        });
-
-    // Usa tu helper
-    var client = CreateHttpClient(handlerMock);
-
-    var sut = new ImagesService();
-
-    var (ids, errors) = await sut.SendImages(
-        client,
-        campaignId: "CAMP-2",
-        sellerId: "SELL-2",
-        listingId: "LIST-2",
-        baseUrl: "https://upload.example.com/sellers/{0}/ads/{1}/images",
-        imageUris: new[]
-        {
-            new Uri($"{baseAddr}/weird.gif")
-        });
-
-    ids.Should().BeEmpty("unsupported extensions are skipped");
-    errors.Should().ContainSingle(e => e.Description.Contains(".gif", StringComparison.OrdinalIgnoreCase));
+                s.Dispose();
+            }
+            _httpClient.Dispose();
+            _disposed = true;
+        }
+    }
 }
