@@ -1,657 +1,292 @@
-Tengo esta clase:
-
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Json;
-using System.Net.NetworkInformation;
-using System.Threading.Tasks;
-using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Mapper;
-using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Models;
-using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services;
-using Newtonsoft.Json;
-using Omega.Business.Validation;
-using PartnerCommunicator.Abstractions.Exceptions;
-using PartnerCommunicator.Abstractions.Extensions;
-using PartnerCommunicator.Abstractions.Models;
-using PartnerCommunicator.Abstractions.Operations;
-using PartnerCommunicator.Abstractions.Settings;
-
-namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout
-{
-    public class AutoscoutSubmitCampaign : SubmitCampaignBase
-    {
-        private Campaign _campaign;
-        internal IImagesService _imagesService;
-        internal IModelsService _modelsService;
-        internal ILeasingService _leasingService;
-        private readonly IAutoscoutMapper _mapper;
-
-        private string RequestUri { get; set; }
-
-        private readonly UrlSettings _urlSettings;
-        private readonly AutoscoutSettings _settings;
-
-        internal AutoscoutListing RequestObject { get; set; }
-
-        private IEnumerable<string> ErrorValidationList { get; set; } = [];
-        private bool WarningsAsErrors { get; set; } = false;
-
-        public AutoscoutSubmitCampaign(
-            string url,
-            UrlSettings urlSettings,
-            HttpClient httpClient,
-            AutoscoutSettings settings,
-            MappingDictionary dictionary = null)
-            : base(url, dictionary: dictionary, httpClient: httpClient)
-        {
-            _urlSettings = urlSettings;
-            _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-            _mapper = new AutoscoutMapper();
-            _imagesService = new ImagesService();
-            _leasingService = new LeasingService();
-            _modelsService = new ModelsService();
-        }
-
-        public override void SetComponentSettings()
-        {
-            RequestUri = _url;
-
-            if (RequestUri.Contains("{0}"))
-            {
-                RequestUri = string.Format(RequestUri, _settings.SellerId);
-            }
-        }
-
-        public override async Task<bool> SendCampaign(Campaign campaign)
-        {
-            CheckParameters(campaign);
-            _campaign = campaign;
-
-            SetComponentSettings();
-
-            return await ReadInformation().ConfigureAwait(false)
-                && await SendRequestToMarketplaceAsync().ConfigureAwait(false)
-                && await ProcessResult().ConfigureAwait(false);
-        }
-
-        private static void CheckParameters(Campaign campaign)
-        {
-            if (campaign?.I18NItems == null || campaign.I18NItems.Count == 0 || campaign.I18NItems[0].Car == null)
-            {
-                throw new ArgumentNullException(nameof(campaign));
-            }
-        }
-
-        internal bool ApplyDictionary(bool manualMapping, Campaign campaign, params FieldType[] fieldArray)
-        {
-            var keepOriginalValues = true;
-
-            var warningsMainFields = ApplyingDictionary(
-                campaign,
-                keepOriginalValues,
-                fieldArray
-               );
-            ProcessWarningsMaintenance(campaign);
-            ProcessWarnings(warningsMainFields);
-            if (manualMapping)
-            {
-                ManualMapping(campaign);
-            }
-            //With warnings we don't continue
-            return !(WarningsAsErrors && warningsMainFields.Any());
-        }
-
-        /// <summary>
-		/// Map models?
-		/// </summary>
-		/// <param name="campaign"></param>
-		internal virtual protected void ManualMapping(Campaign campaign)
-        {
-            //TODO:: Call API to get models and store in cache?
-            var model = campaign.I18NItems.FirstOrDefault().Car.ModelName;
-            switch (model)
-            {
-                case "-":
-                    break;
-
-            }
-        }
-
-        private void ProcessWarnings(List<string> warnings)
-        {
-            if (warnings.Any())
-            {
-                foreach (var w in warnings)
-                {
-                    Errors.Add(new Error()
-                    {
-                        Description = w,
-                        ErrorType = Error.Type.Warning
-                    });
-                }
-            }
-        }
-
-        /// <summary>
-        /// Generate warnings if some maintenance with zero was sent
-        /// </summary>
-        internal void ProcessWarningsMaintenance(Campaign campaign)
-        {
-            var car = campaign?.I18NItems?.FirstOrDefault()?.Car;
-            var maintenance = car?.ConditionMaintenanceInfo?.MaintenanceInfo;
-            if (maintenance != null)
-            {
-                var maintenanceWithZeroMileage = maintenance.Where(p => p.Mileage <= 0).ToList();
-                maintenanceWithZeroMileage.ForEach(p => Errors.Add(new Error()
-                {
-                    Description = $"Wrong maintenance mileage. {p.Supplier} - {p.DateIn}",
-                    ErrorType = Error.Type.Warning
-                }));
-            }
-
-        }
-
-        private string GetAttribute(string name, IEnumerable<PartnerCommunicator.Abstractions.Models.CustomAttribute> attributes)
-            => attributes
-                ?.FirstOrDefault(a => string.Equals(a.Key, name, StringComparison.InvariantCultureIgnoreCase))
-                ?.Value ?? string.Empty;
-
-        public override async Task<bool> ReadInformation()
-        {
-            //Map only the ones needed
-            var result = ApplyDictionary(true, _campaign,
-                FieldType.body_style,
-                FieldType.brand,
-                FieldType.color_map,
-                FieldType.currency,
-                FieldType.drive_system,
-                FieldType.environmentalDescription,
-                FieldType.fuel_type,
-                FieldType.interior_color_map,
-                FieldType.offering_condition,
-                FieldType.offering_subcondition,
-                FieldType.transmission_type
-                );
-
-            if (!result)
-            {
-                return false;
-            }
-
-            var models = await CallAutoScoutToGetModels(_campaign.I18NItems[0].Car.Brand);
-
-            RequestObject = _mapper.ToAutoscoutListing(_campaign, models);
-            if (ErrorValidationList.Any())
-            {
-                foreach (var e in ErrorValidationList)
-                {
-                    Errors.Add(new Error
-                    {
-                        Description = e,
-                        ErrorType = WarningsAsErrors ? Error.Type.Error : Error.Type.Warning
-                    });
-                }
-                return false;
-            }
-
-            return true;
-        }
-
-        internal protected virtual async Task<List<Model>> CallAutoScoutToGetModels(string brand)
-        {
-            var (brandsWithModels, errors) = await _modelsService.GetModels(_httpClient, RequestUri, brand);
-
-            //if (errors.Any()) Errors.AddRange(errors);
-
-            if (brandsWithModels.Count == 0)
-            {
-                return [];
-            }
-            else
-            {
-                return brandsWithModels.First().Models;
-            }
-        }
-
-        public override async Task<bool> SendRequestToMarketplaceAsync()
-        {
-            bool result = false;
-
-            if (RequestObject == null || ErrorValidationList.Any())
-            {
-                return await Task.FromResult(false);
-            }
-
-            (bool needModification, string listingId) = await SendListing(_campaign, RequestObject);
-            if (needModification)
-            {
-                result = await ModifyListing(listingId);
-            }
-            else
-            {
-                result = !string.IsNullOrWhiteSpace(listingId);
-            }
-
-            return result;
-        }
-
-        internal protected virtual async Task<bool> ModifyListing(string listingId)
-        {
-            var requestUri = $"{RequestUri}/{listingId}";
-            var (listingImages, errors) = await _imagesService.GetListingImages(_httpClient, requestUri, listingId, RequestObject);
-
-            if (errors?.Count > 0)
-            {
-                Errors.AddRange(errors);
-                return false;
-            }
-
-            RequestObject.Images = listingImages;
-
-            var requestModificationUri = $"{RequestUri}/{listingId}";
-            HttpResponseMessage httpResponse = null;
-            try
-            {
-                var request = new HttpRequestMessage(HttpMethod.Put, requestModificationUri)
-                {
-                    Content = JsonContent.Create(RequestObject)
-                };
-                httpResponse = await _httpClient.SendAsync(request);
-            }
-            catch (Exception ex)
-            {
-                WriteLog(RequestObject?.CrossReferenceId, "ERROR Sending Autoscout campaign", $"Calling {RequestUri} to SubmitCampaign", exceptionMessage: JsonConvert.SerializeObject(ex));
-                throw new CommunicationException(HttpStatusCode.InternalServerError, $"Error calling {RequestUri}", $"Error sending put {RequestUri} " + ex.Message);
-            }
-            //Already exists so we need to modify
-            if (httpResponse.IsSuccessStatusCode)
-            {
-                return true;
-            }
-            else
-            {
-                switch (httpResponse.StatusCode)
-                {
-                    case HttpStatusCode.BadRequest:
-                        var errorArray = await httpResponse.Content.ReadAsStringAsync();
-
-                        try
-                        {
-                            var errorObject = System.Text.Json.JsonSerializer.Deserialize<AutoscoutErrorResponse>(errorArray);
-                            var errorMessages = errorObject.Errors.Select(error =>
-                            {
-                                return $"{error.Code} -> {error.Message}";
-                            });
-
-                            foreach (var e in errorMessages)
-                            {
-                                Errors.Add(new Error()
-                                {
-                                    Description = e,
-                                    ErrorType = Error.Type.Error
-                                });
-                            }
-                        }
-                        catch
-                        {
-                            var content = httpResponse.ContentAsJson();
-                            Errors.Add(new Error()
-                            {
-                                Description = content,
-                                ErrorType = Error.Type.Error
-                            });
-                        }
-                        throw new CommunicationException(httpResponse.StatusCode, httpResponse.ReasonPhrase, $"Error calling to {_url} with campaignId {RequestObject?.CrossReferenceId}");
-                }
-            }
-            throw new CommunicationException(httpResponse.StatusCode, httpResponse.ReasonPhrase, $"Error calling to {_url} with campaignId {RequestObject?.CrossReferenceId}");
-        }
-
-        /// <summary>
-		/// Return the listing from the response
-		/// If the response when we are creating the adv is 303
-		/// </summary>
-		/// <returns>Returns if the operation needs modification</returns>
-		/// <exception cref="CommunicationException"></exception>
-		internal protected virtual async Task<(bool, string)> SendListing(Campaign campaign, AutoscoutListing requestObject)
-        {
-            var carData = campaign.I18NItems?.FirstOrDefault().Car;
-            var listingId = GetAttribute(Constants.ListingId, carData?.CustomAttributes);
-            if (!string.IsNullOrWhiteSpace(listingId))
-            {
-                return (true, listingId);
-            }
-
-            var (images, errors) = await ManageImages(ExternalId, carData, _campaign);
-
-            ///TODO: When some image does not have the correct extension, continue or treat as error?
-            if (errors.Count > 0)
-            {
-                Errors.AddRange(errors);
-                return (false, null);
-            }
-
-            if (images != null)
-            {
-                requestObject.Images = images;
-            }
-
-            HttpResponseMessage httpResponse = await DoCreateCall(campaign, requestObject);
-
-            //Already exists so we need to modify
-            if (httpResponse.IsSuccessStatusCode)
-            {
-                try
-                {
-                    listingId = (httpResponse.ContentAsType<dynamic>()).id;
-                }
-                catch (Exception ex)
-                {
-                    WriteLog(RequestObject?.CrossReferenceId, "Sending sending campaign", $"ExternalID:{ExternalId} after SubmitingCampaign", exceptionMessage: $"{ex.Message} - httpResponse couldn't be processed to get the id with a successcode {httpResponse.StatusCode}");
-                }
-
-                if (string.IsNullOrWhiteSpace(listingId))
-                {
-                    WriteLog(requestObject?.CrossReferenceId, "ERROR sending campaign", $"Calling {RequestUri} to SubmitCampaign no id available");
-                    throw new CommunicationException(httpResponse.StatusCode, $"Error calling {RequestUri} no id was gotten", $"Error sending put {RequestUri}");
-                }
-                ExternalId = listingId;
-                return (false, listingId);
-            }
-            else
-            {
-                switch (httpResponse.StatusCode)
-                {
-                    case HttpStatusCode.BadRequest:
-                        var errorArray = await httpResponse.Content.ReadAsStringAsync();
-
-                        try
-                        {
-                            var errorObject = System.Text.Json.JsonSerializer.Deserialize<AutoscoutErrorResponse>(errorArray);
-                            var errorMessages = errorObject.Errors.Select(error =>
-                            {
-                                return $"{error.Code} -> {error.Message}";
-                            });
-
-                            foreach (var e in errorMessages)
-                            {
-                                Errors.Add(new Error()
-                                {
-                                    Description = e,
-                                    ErrorType = Error.Type.Error
-                                });
-                            }
-                        }
-                        catch
-                        {
-                            var content = httpResponse.ContentAsJson();
-                            Errors.Add(new Error()
-                            {
-                                Description = content,
-                                ErrorType = Error.Type.Error
-                            });
-                        }
-                        return (false, null);
-                    default:
-                        throw new CommunicationException(httpResponse.StatusCode, httpResponse.ReasonPhrase, $"Error calling to {_url} with campaignId {requestObject?.CrossReferenceId}");
-                }
-            }
-            throw new CommunicationException(httpResponse.StatusCode, httpResponse.ReasonPhrase, $"Error calling to {_url} with campaignId {requestObject?.CrossReferenceId}");
-        }
-
-        internal protected virtual async Task<(List<Guid>, List<Error>)> ManageImages(string id, Car car, Campaign campaignParam)
-        {
-            var images = _mapper.GetImages(car);
-            var results = await _imagesService.SendImages(_httpClient, campaignParam.CampaignId, _settings.SellerId, id, _urlSettings.SubmitImagesUrl, images);
-
-            return results;
-        }
-
-        internal protected virtual async Task<bool> ManagePricings(string id, Campaign campaignParam)
-        {
-            var leasing = _mapper.GetPricings(campaignParam, _settings.Lender);
-            var (resultPricing, responsePricing) = await _leasingService.SendLeasingPricing(_httpClient, campaignParam.CampaignId, _settings.SellerId, id, _urlSettings.SubmitPricesUrl, leasing);
-
-            if (!resultPricing)
-            {
-                if (!responsePricing.IsSuccessStatusCode)
-                {
-                    switch (responsePricing.StatusCode)
-                    {
-                        case HttpStatusCode.BadRequest:
-                            var content = responsePricing.ContentAsJson();
-                            Errors.Add(new Error()
-                            {
-                                Description = content,
-                                ErrorType = Error.Type.Warning
-                            });
-                            break;
-                        default:
-                            Errors.Add(new Error()
-                            {
-                                Description = $"The leasing pricing for the ad {id}, campaign {campaignParam.CampaignId} cannot be sent StatusCode:{responsePricing.StatusCode}",
-                                ErrorType = Error.Type.Warning
-                            });
-                            break;
-                    }
-                    return false;
-                }
-                return false;
-            }
-            return true;
-        }
-
-        internal virtual protected async Task<HttpResponseMessage> DoCreateCall(Campaign campaign, AutoscoutListing listing)
-        {
-            HttpResponseMessage httpResponse;
-            try
-            {
-                var request = new HttpRequestMessage(HttpMethod.Post, RequestUri)
-                {
-                    Content = JsonContent.Create(listing)
-                };
-                request.Headers.Add(Constants.XMobileInsertionRequestId, campaign.CampaignId);
-                httpResponse = await _httpClient.SendAsync(request);
-            }
-            catch (Exception ex)
-            {
-                WriteLog(listing?.CrossReferenceId, "ERROR Sending Autoscout campaign", $"Calling {RequestUri} to SubmitCampaign", exceptionMessage: JsonConvert.SerializeObject(ex));
-                throw new CommunicationException(HttpStatusCode.InternalServerError, $"Error calling {RequestUri}", $"Error sending put {RequestUri} " + ex.Message);
-            }
-
-            return httpResponse;
-        }
-
-        public override async Task<bool> ProcessResult()
-        {
-            return WarningsAsErrors
-                ? Errors?.Count > 0
-                    ? await Task.FromResult(false)
-                    : await Task.FromResult(true)
-                : Errors?.Count(p => p.ErrorType == Error.Type.Error) > 0
-                   ? await Task.FromResult(false)
-                   : await Task.FromResult(true);
-        }
-    }
-}
-
-
-Y ya tengo estos tests que funcionan correctamente:
-
-using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Models;
-using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services;
-using AutoFixture;
-using FluentAssertions;
+using System.Text;
+using System.Threading;
 using Moq;
-using Omega.Business.Validation;
-using PartnerCommunicator.Abstractions.Enums;
+using Moq.Protected;
+using FluentAssertions;
+using Xunit;
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using System.Text.Json;
 using PartnerCommunicator.Abstractions.Models;
 using PartnerCommunicator.Abstractions.Settings;
-using System;
-using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
-using System.Linq;
-using System.Net.Http;
-using System.Threading.Tasks;
-using Xunit;
+using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services;
+using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Models;
 
 namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests
 {
-    [Trait("Level", "L0")]
-    [ExcludeFromCodeCoverage]
-    public class AutoscoutSubmitCampaignTests_L0 : BaseTest
+    public partial class AutoscoutSubmitCampaignTests_L0
     {
-        internal Fixture _fixture;
-        private readonly AutoscoutSubmitCampaign createCampaignOperation;
+        private static HttpClient CreateHttpClient(Mock<HttpMessageHandler> handlerMock)
+            => new HttpClient(handlerMock.Object) { BaseAddress = new Uri("http://localhost/") };
 
-        public AutoscoutSubmitCampaignTests_L0()
-        {
-            _fixture = new Fixture();
-            createCampaignOperation = TestHelper.ConfigureAndCreateOperation<AutoscoutSubmitCampaign>(OperationTypeEnum.SubmitCampaign, _httpClient);
-        }
+        // -------------------------
+        // SendListing tests
+        // -------------------------
 
         [Fact]
-        public void ApplyDictionary_WithACampaign_ShouldApplyCorrectly()
+        public async Task SendListing_WhenListingIdExists_ShouldReturnNeedsModificationTrue_AndSkipManageImagesAndDoCreateCall()
         {
+            // arrange
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Loose);
+            var client  = CreateHttpClient(handler);
+
+            var sut = new Mock<AutoscoutSubmitCampaign>(
+                "https://api.example.com/customers/{0}/listings",
+                new UrlSettings(),
+                client,
+                new AutoscoutSettings(),
+                TestHelper.GetMappingDictionary())
+            { CallBase = true };
+
             var campaign = TestHelper.FillCampaign("myCampaign");
-            var applyDictionaryResult = ApplyDictionaryResult(campaign, false);
-
-            //assert
-            applyDictionaryResult.Should().BeTrue();
-            campaign.I18NItems.FirstOrDefault().Car.Brand.Should().Be(TestHelper.MAPPED_BRAND);
-            campaign.I18NItems.FirstOrDefault().Car.ColorMap.Should().Be(TestHelper.MAPPED_COLOR);
-            campaign.I18NItems.FirstOrDefault().Car.InteriorColor.Should().Be(TestHelper.MAPPED_INTERIOR_COLOR);
-            campaign.I18NItems.FirstOrDefault().Car.DriveSystem.Should().Be(TestHelper.MAPPED_DRIVE_SYSTEM);
-            campaign.I18NItems.FirstOrDefault().Car.EnvironmentalDescription.Should().Be(TestHelper.MAPPED_ENVIRONMENTAL_DESCRIPTION);
-            campaign.I18NItems.FirstOrDefault().Car.FuelType.Should().Be(TestHelper.MAPPED_FUEL);
-            campaign.I18NItems.FirstOrDefault().Car.TransmissionType.Should().Be(TestHelper.MAPPED_TRANSMISSION);
-            campaign.Currency.Should().Be(TestHelper.MAPPED_CURRENCY);
-        }
-
-        [Fact]
-        public void ApplyDictionary_WithNoManualMappingSet_ShouldNotUseManualMappingMethod()
-        {
-            //arrange
-            var autoscoutSubmitCampaign = new Mock<AutoscoutSubmitCampaign>("-", new UrlSettings(), new HttpClient(), new AutoscoutSettings(), TestHelper.GetMappingDictionary())
+            // Inyecta ListingId en los CustomAttributes para simular "ya existe"
+            var car = campaign.I18NItems.First().Car;
+            car.CustomAttributes ??= new List<PartnerCommunicator.Abstractions.Models.CustomAttribute>();
+            car.CustomAttributes.Add(new PartnerCommunicator.Abstractions.Models.CustomAttribute
             {
-                CallBase = true
-            };
-            var campaign = TestHelper.FillCampaign("myCampaign");
+                Key = Constants.ListingId,
+                Value = "ext1234"
+            });
 
-            //act
-            autoscoutSubmitCampaign.Object.ApplyDictionary(false, campaign, FieldType.body_style);
+            // act
+            var (needsModification, listingId) = await sut.Object.SendListing(campaign, new AutoscoutListing());
 
-            //assert
-            autoscoutSubmitCampaign.Verify(p => p.ManualMapping(It.IsAny<Campaign>()), Times.Never);
+            // assert
+            needsModification.Should().BeTrue();
+            listingId.Should().Be("ext1234");
 
-            //act
-            autoscoutSubmitCampaign.Object.ApplyDictionary(true, campaign, FieldType.body_style);
-
-            //assert
-            autoscoutSubmitCampaign.Verify(p => p.ManualMapping(It.IsAny<Campaign>()), Times.Once);
+            sut.Verify(x => x.ManageImages(It.IsAny<string>(), It.IsAny<Car>(), It.IsAny<Campaign>()), Times.Never);
+            sut.Verify(x => x.DoCreateCall(It.IsAny<Campaign>(), It.IsAny<AutoscoutListing>()), Times.Never);
         }
 
         [Fact]
-        public async Task ReadInformation_WhenApplyDictionaryAndCallAutoScoutToGetModelsAreOK_ReturnTrue()
+        public async Task SendListing_WhenCreatingNewListing_AndCreateOk_ShouldReturnListingId_AndCallManageImagesAndDoCreateCall()
         {
-            //arrange
-            var sut = new Mock<AutoscoutSubmitCampaign>("-", new UrlSettings(), new HttpClient(), new AutoscoutSettings(), TestHelper.GetMappingDictionary())
-            {
-                CallBase = true
-            };
+            // arrange
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Loose);
+            var client  = CreateHttpClient(handler);
+
+            var sut = new Mock<AutoscoutSubmitCampaign>(
+                "https://api.example.com/customers/{0}/listings",
+                new UrlSettings(),
+                client,
+                new AutoscoutSettings(),
+                TestHelper.GetMappingDictionary())
+            { CallBase = true };
+
             var campaign = TestHelper.FillCampaign("myCampaign");
+            // Asegúrate de que NO hay ListingId
+            campaign.I18NItems.First().Car.CustomAttributes?.RemoveAll(a => a.Key == Constants.ListingId);
 
-            //we set private _campaign value
-            typeof(AutoscoutSubmitCampaign)
-                .GetField("_campaign", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                .SetValue(sut.Object, campaign);
+            // Evita llamadas a modelos
+            sut.Setup(x => x.CallAutoScoutToGetModels(It.IsAny<string>()))
+               .ReturnsAsync(new List<Model>());
 
-            sut.Setup(x => x.CallAutoScoutToGetModels(It.IsAny<string>())).ReturnsAsync(TestHelper.FillModels());
+            // Stub de ManageImages -> devuelve imágenes y sin errores
+            sut.Setup(x => x.ManageImages(It.IsAny<string>(), It.IsAny<Car>(), It.IsAny<Campaign>()))
+               .ReturnsAsync((new List<Guid> { Guid.NewGuid() }, new List<Error>()));
 
-            //act
-            var result = await sut.Object.ReadInformation();
+            // Stub de DoCreateCall -> 200 OK con { "id": "ext1234" }
+            var okResponse = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"id\":\"ext1234\"}", Encoding.UTF8, "application/json")
+            };
+            sut.Setup(x => x.DoCreateCall(It.IsAny<Campaign>(), It.IsAny<AutoscoutListing>()))
+               .ReturnsAsync(okResponse);
 
-            //assert
+            // act
+            var (needsModification, listingId) = await sut.Object.SendListing(campaign, new AutoscoutListing());
+
+            // assert
+            needsModification.Should().BeFalse();
+            listingId.Should().Be("ext1234");
+
+            sut.Verify(x => x.ManageImages(It.IsAny<string>(), It.IsAny<Car>(), It.IsAny<Campaign>()), Times.Once);
+            sut.Verify(x => x.DoCreateCall(It.IsAny<Campaign>(), It.IsAny<AutoscoutListing>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task SendListing_WhenCreatingNewListing_AndCreateReturnsBadRequest_ShouldReturnNull_AndAddErrors()
+        {
+            // arrange
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Loose);
+            var client  = CreateHttpClient(handler);
+
+            var sut = new Mock<AutoscoutSubmitCampaign>(
+                "https://api.example.com/customers/{0}/listings",
+                new UrlSettings(),
+                client,
+                new AutoscoutSettings(),
+                TestHelper.GetMappingDictionary())
+            { CallBase = true };
+
+            var campaign = TestHelper.FillCampaign("myCampaign");
+            campaign.I18NItems.First().Car.CustomAttributes?.RemoveAll(a => a.Key == Constants.ListingId);
+
+            sut.Setup(x => x.CallAutoScoutToGetModels(It.IsAny<string>()))
+               .ReturnsAsync(new List<Model>());
+
+            // ManageImages sin errores
+            sut.Setup(x => x.ManageImages(It.IsAny<string>(), It.IsAny<Car>(), It.IsAny<Campaign>()))
+               .ReturnsAsync((new List<Guid>(), new List<Error>()));
+
+            // DoCreateCall -> 400
+            var badResponse = new HttpResponseMessage(HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent("{\"errors\":[{\"code\":\"E001\",\"message\":\"Bad data\"}]}", Encoding.UTF8, "application/json")
+            };
+            sut.Setup(x => x.DoCreateCall(It.IsAny<Campaign>(), It.IsAny<AutoscoutListing>()))
+               .ReturnsAsync(badResponse);
+
+            // act
+            var (needsModification, listingId) = await sut.Object.SendListing(campaign, new AutoscoutListing());
+
+            // assert
+            needsModification.Should().BeFalse();
+            listingId.Should().BeNull();
+
+            sut.Object.Errors.Should().NotBeEmpty("errors should be appended on 400");
+        }
+
+        // -------------------------
+        // ModifyListing tests
+        // -------------------------
+
+        [Fact]
+        public async Task ModifyListing_WhenImagesOk_AndPutOk_ShouldReturnTrue()
+        {
+            // arrange
+            var sellerId = "SELL-1";
+            var baseUrl  = "https://api.example.com/customers/{0}/listings";
+            var listingId = "ext1234";
+            var expectedPutUrl = $"https://api.example.com/customers/{sellerId}/listings/{listingId}";
+
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
+
+            // PUT success
+            handler.Protected()
+                   .Setup<Task<HttpResponseMessage>>("SendAsync",
+                       ItExpr.Is<HttpRequestMessage>(r =>
+                           r.Method == HttpMethod.Put &&
+                           r.RequestUri!.ToString() == expectedPutUrl),
+                       ItExpr.IsAny<CancellationToken>())
+                   .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK));
+
+            var client = CreateHttpClient(handler);
+
+            var settings = new AutoscoutSettings { SellerId = sellerId };
+            var urlSettings = new UrlSettings();
+
+            var sut = new Mock<AutoscoutSubmitCampaign>(
+                baseUrl, urlSettings, client, settings, TestHelper.GetMappingDictionary())
+            { CallBase = true };
+
+            // Prepara RequestUri (SetComponentSettings) y RequestObject
+            sut.Object.SetComponentSettings();
+            sut.Object.RequestObject = new AutoscoutListing { CrossReferenceId = "XREF-1" };
+
+            // Mock del servicio de imágenes -> devuelve imágenes y sin errores
+            var imgsService = new Mock<IImagesService>(MockBehavior.Strict);
+            imgsService.Setup(s => s.GetListingImages(client, $"{string.Format(baseUrl, sellerId)}/{listingId}", listingId, sut.Object.RequestObject))
+                       .ReturnsAsync((new List<Guid> { Guid.NewGuid() }, new List<Error>()));
+            sut.Object._imagesService = imgsService.Object;
+
+            // act
+            var result = await sut.Object.ModifyListing(listingId);
+
+            // assert
             result.Should().BeTrue();
-            sut.Object.Errors.Should().BeEmpty();
+            handler.Protected().Verify(
+                "SendAsync",
+                Times.Once(),
+                ItExpr.Is<HttpRequestMessage>(r => r.Method == HttpMethod.Put && r.RequestUri!.ToString() == expectedPutUrl),
+                ItExpr.IsAny<CancellationToken>());
         }
 
-        [Theory]
-        [InlineData(false, true)]
-        [InlineData(true, true)]
-        public async Task SendCampaign_WithExistingListing_ShouldCallModify(bool needsModification, bool expectedResult)
+        [Fact]
+        public async Task ModifyListing_WhenGetListingImagesReturnsErrors_ShouldReturnFalse_AndNotCallPut()
         {
-            //arrange
-            var mockService = new Mock<IImagesService>(MockBehavior.Strict);
-            mockService.Setup(p => p.SendImages(It.IsAny<HttpClient>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IEnumerable<Uri>>())).ReturnsAsync((new List<Guid> { Guid.NewGuid(), Guid.NewGuid() }, new List<Error>()));
+            // arrange
+            var sellerId = "SELL-2";
+            var baseUrl  = "https://api.example.com/customers/{0}/listings";
+            var listingId = "ext9999";
 
-            //var mockServiceLeasing = new Mock<ILeasingService>(MockBehavior.Strict);
-            //mockServiceLeasing.Setup(p => p.SendLeasingPricing(It.IsAny<HttpClient>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Leasing>())).ReturnsAsync((true, new HttpResponseMessage()));
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
+            var client  = CreateHttpClient(handler);
 
-            var submitCampaignMocked = new Mock<AutoscoutSubmitCampaign>("-", new UrlSettings(), new HttpClient(), new AutoscoutSettings(), TestHelper.GetMappingDictionary())
-            {
-                CallBase = true
-            };
+            var settings = new AutoscoutSettings { SellerId = sellerId };
+            var urlSettings = new UrlSettings();
 
-            var campaign = TestHelper.FillCampaign("myCampaign");
+            var sut = new Mock<AutoscoutSubmitCampaign>(
+                baseUrl, urlSettings, client, settings, TestHelper.GetMappingDictionary())
+            { CallBase = true };
 
-            submitCampaignMocked.Setup(x => x.CallAutoScoutToGetModels(It.IsAny<string>())).ReturnsAsync(TestHelper.FillModels());
+            sut.Object.SetComponentSettings();
+            sut.Object.RequestObject = new AutoscoutListing { CrossReferenceId = "XREF-2" };
 
-            var externalId = "ext1234";
+            var imgsService = new Mock<IImagesService>(MockBehavior.Strict);
+            imgsService.Setup(s => s.GetListingImages(client, $"{string.Format(baseUrl, sellerId)}/{listingId}", listingId, sut.Object.RequestObject))
+                       .ReturnsAsync((new List<Guid>(), new List<Error> { new Error { Description = "fail", ErrorType = Error.Type.Error } }));
+            sut.Object._imagesService = imgsService.Object;
 
-            submitCampaignMocked.Setup(p => p.SendListing(It.IsAny<Campaign>(), It.IsAny<AutoscoutListing>())).ReturnsAsync((needsModification, externalId));
-            submitCampaignMocked.Setup(p => p.ModifyListing(It.IsAny<string>())).ReturnsAsync(true);
+            // act
+            var result = await sut.Object.ModifyListing(listingId);
 
-            submitCampaignMocked.Object._imagesService = mockService.Object;
-            //submitCampaignMocked.Object._leasingService = mockServiceLeasing.Object;
-
-            //act
-            var result = await submitCampaignMocked.Object.SendCampaign(campaign);
-
-            //assert
-            submitCampaignMocked.Verify(p => p.ReadInformation(), Times.Once);
-            submitCampaignMocked.Verify(p => p.SendRequestToMarketplaceAsync(), Times.Once);
-
-            submitCampaignMocked.Verify(p => p.SendListing(It.IsAny<Campaign>(), It.IsAny<AutoscoutListing>()), Times.Once);
-
-            if (needsModification)
-            {
-                submitCampaignMocked.Verify(p => p.ModifyListing(It.Is<string>(v => v == externalId)), Times.Once, "ModifyListing was called with the externalId returned by the add");
-            }
-            else
-            {
-                submitCampaignMocked.Verify(p => p.ProcessResult(), Times.Once);
-                submitCampaignMocked.Verify(p => p.ModifyListing(It.IsAny<string>()), Times.Never, "ModifyListing wasn't called no modification was needed");
-            }
-
-            result.Should().Be(expectedResult);
+            // assert
+            result.Should().BeFalse("when listing images returns errors, method should stop before PUT");
+            handler.Protected().Verify(
+                "SendAsync",
+                Times.Never(),
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>());
         }
 
-        //SendListing
-
-        //ModifyListing
-
-        private bool ApplyDictionaryResult(Campaign campaign, bool manualMapping)
+        [Fact]
+        public async Task ModifyListing_WhenPutReturnsBadRequest_ShouldThrowCommunicationException()
         {
-            var applyDictionaryResult = createCampaignOperation.ApplyDictionary(manualMapping, campaign, FieldType.body_style,
-                FieldType.brand,
-                FieldType.color_map,
-                FieldType.currency,
-                FieldType.drive_system,
-                FieldType.environmentalDescription,
-                FieldType.fuel_type,
-                FieldType.interior_color_map,
-                FieldType.offering_condition,
-                FieldType.offering_subcondition,
-                FieldType.transmission_type);
+            // arrange
+            var sellerId = "SELL-3";
+            var baseUrl  = "https://api.example.com/customers/{0}/listings";
+            var listingId = "ext777";
+            var expectedPutUrl = $"https://api.example.com/customers/{sellerId}/listings/{listingId}";
 
-            return applyDictionaryResult;
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
+
+            // PUT 400
+            handler.Protected()
+                   .Setup<Task<HttpResponseMessage>>("SendAsync",
+                       ItExpr.Is<HttpRequestMessage>(r =>
+                           r.Method == HttpMethod.Put &&
+                           r.RequestUri!.ToString() == expectedPutUrl),
+                       ItExpr.IsAny<CancellationToken>())
+                   .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.BadRequest)
+                   {
+                       Content = new StringContent("{\"errors\":[{\"code\":\"E001\",\"message\":\"Bad data\"}]}", Encoding.UTF8, "application/json")
+                   });
+
+            var client = CreateHttpClient(handler);
+
+            var settings = new AutoscoutSettings { SellerId = sellerId };
+            var urlSettings = new UrlSettings();
+
+            var sut = new Mock<AutoscoutSubmitCampaign>(
+                baseUrl, urlSettings, client, settings, TestHelper.GetMappingDictionary())
+            { CallBase = true };
+
+            sut.Object.SetComponentSettings();
+            sut.Object.RequestObject = new AutoscoutListing { CrossReferenceId = "XREF-3" };
+
+            var imgsService = new Mock<IImagesService>(MockBehavior.Strict);
+            imgsService.Setup(s => s.GetListingImages(client, $"{string.Format(baseUrl, sellerId)}/{listingId}", listingId, sut.Object.RequestObject))
+                       .ReturnsAsync((new List<Guid> { Guid.NewGuid() }, new List<Error>()));
+            sut.Object._imagesService = imgsService.Object;
+
+            // act + assert
+            await Assert.ThrowsAsync<PartnerCommunicator.Abstractions.Exceptions.CommunicationException>(
+                () => sut.Object.ModifyListing(listingId));
         }
     }
 }
-
-
-Necesito tests para los métodos SendListing y ModifyListing siguiendo el mismo patrón que los que ya hay
