@@ -479,86 +479,179 @@ namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout
 }
 
 
-Y estoy haciendo este test:
+Y ya tengo estos tests que funcionan correctamente:
 
-[Fact]
-public async Task SendCampaign_WithExistingListing_ShouldCallModify()//bool needsModification, bool creationOk, bool modificationOk, bool expectedResult)
+using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Models;
+using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services;
+using AutoFixture;
+using FluentAssertions;
+using Moq;
+using Omega.Business.Validation;
+using PartnerCommunicator.Abstractions.Enums;
+using PartnerCommunicator.Abstractions.Models;
+using PartnerCommunicator.Abstractions.Settings;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Net.Http;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests
 {
-    bool expectedResult = true;
-    bool modificationOk = true;
-    bool creationOk = true;
-    bool needsModification = false;
-
-    //arrange
-    var mockService = new Mock<IImagesService>(MockBehavior.Strict);
-    mockService.Setup(p => p.SendImages(It.IsAny<HttpClient>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IEnumerable<Uri>>())).ReturnsAsync((new List<Guid> { Guid.NewGuid(), Guid.NewGuid() }, new List<Error>()));
-
-    //var mockServiceLeasing = new Mock<ILeasingService>(MockBehavior.Strict);
-    //mockServiceLeasing.Setup(p => p.SendLeasingPricing(It.IsAny<HttpClient>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Leasing>())).ReturnsAsync((true, new HttpResponseMessage()));
-
-    var submitCampaignMocked = new Mock<AutoscoutSubmitCampaign>("-", new UrlSettings(), new HttpClient(), new AutoscoutSettings(), TestHelper.GetMappingDictionary())
+    [Trait("Level", "L0")]
+    [ExcludeFromCodeCoverage]
+    public class AutoscoutSubmitCampaignTests_L0 : BaseTest
     {
-        CallBase = true
-    };
-    var externalId = "ext1234";
-    if (!creationOk)
-    {
-        externalId = null;
+        internal Fixture _fixture;
+        private readonly AutoscoutSubmitCampaign createCampaignOperation;
+
+        public AutoscoutSubmitCampaignTests_L0()
+        {
+            _fixture = new Fixture();
+            createCampaignOperation = TestHelper.ConfigureAndCreateOperation<AutoscoutSubmitCampaign>(OperationTypeEnum.SubmitCampaign, _httpClient);
+        }
+
+        [Fact]
+        public void ApplyDictionary_WithACampaign_ShouldApplyCorrectly()
+        {
+            var campaign = TestHelper.FillCampaign("myCampaign");
+            var applyDictionaryResult = ApplyDictionaryResult(campaign, false);
+
+            //assert
+            applyDictionaryResult.Should().BeTrue();
+            campaign.I18NItems.FirstOrDefault().Car.Brand.Should().Be(TestHelper.MAPPED_BRAND);
+            campaign.I18NItems.FirstOrDefault().Car.ColorMap.Should().Be(TestHelper.MAPPED_COLOR);
+            campaign.I18NItems.FirstOrDefault().Car.InteriorColor.Should().Be(TestHelper.MAPPED_INTERIOR_COLOR);
+            campaign.I18NItems.FirstOrDefault().Car.DriveSystem.Should().Be(TestHelper.MAPPED_DRIVE_SYSTEM);
+            campaign.I18NItems.FirstOrDefault().Car.EnvironmentalDescription.Should().Be(TestHelper.MAPPED_ENVIRONMENTAL_DESCRIPTION);
+            campaign.I18NItems.FirstOrDefault().Car.FuelType.Should().Be(TestHelper.MAPPED_FUEL);
+            campaign.I18NItems.FirstOrDefault().Car.TransmissionType.Should().Be(TestHelper.MAPPED_TRANSMISSION);
+            campaign.Currency.Should().Be(TestHelper.MAPPED_CURRENCY);
+        }
+
+        [Fact]
+        public void ApplyDictionary_WithNoManualMappingSet_ShouldNotUseManualMappingMethod()
+        {
+            //arrange
+            var autoscoutSubmitCampaign = new Mock<AutoscoutSubmitCampaign>("-", new UrlSettings(), new HttpClient(), new AutoscoutSettings(), TestHelper.GetMappingDictionary())
+            {
+                CallBase = true
+            };
+            var campaign = TestHelper.FillCampaign("myCampaign");
+
+            //act
+            autoscoutSubmitCampaign.Object.ApplyDictionary(false, campaign, FieldType.body_style);
+
+            //assert
+            autoscoutSubmitCampaign.Verify(p => p.ManualMapping(It.IsAny<Campaign>()), Times.Never);
+
+            //act
+            autoscoutSubmitCampaign.Object.ApplyDictionary(true, campaign, FieldType.body_style);
+
+            //assert
+            autoscoutSubmitCampaign.Verify(p => p.ManualMapping(It.IsAny<Campaign>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task ReadInformation_WhenApplyDictionaryAndCallAutoScoutToGetModelsAreOK_ReturnTrue()
+        {
+            //arrange
+            var sut = new Mock<AutoscoutSubmitCampaign>("-", new UrlSettings(), new HttpClient(), new AutoscoutSettings(), TestHelper.GetMappingDictionary())
+            {
+                CallBase = true
+            };
+            var campaign = TestHelper.FillCampaign("myCampaign");
+
+            //we set private _campaign value
+            typeof(AutoscoutSubmitCampaign)
+                .GetField("_campaign", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(sut.Object, campaign);
+
+            sut.Setup(x => x.CallAutoScoutToGetModels(It.IsAny<string>())).ReturnsAsync(TestHelper.FillModels());
+
+            //act
+            var result = await sut.Object.ReadInformation();
+
+            //assert
+            result.Should().BeTrue();
+            sut.Object.Errors.Should().BeEmpty();
+        }
+
+        [Theory]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        public async Task SendCampaign_WithExistingListing_ShouldCallModify(bool needsModification, bool expectedResult)
+        {
+            //arrange
+            var mockService = new Mock<IImagesService>(MockBehavior.Strict);
+            mockService.Setup(p => p.SendImages(It.IsAny<HttpClient>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IEnumerable<Uri>>())).ReturnsAsync((new List<Guid> { Guid.NewGuid(), Guid.NewGuid() }, new List<Error>()));
+
+            //var mockServiceLeasing = new Mock<ILeasingService>(MockBehavior.Strict);
+            //mockServiceLeasing.Setup(p => p.SendLeasingPricing(It.IsAny<HttpClient>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Leasing>())).ReturnsAsync((true, new HttpResponseMessage()));
+
+            var submitCampaignMocked = new Mock<AutoscoutSubmitCampaign>("-", new UrlSettings(), new HttpClient(), new AutoscoutSettings(), TestHelper.GetMappingDictionary())
+            {
+                CallBase = true
+            };
+
+            var campaign = TestHelper.FillCampaign("myCampaign");
+
+            submitCampaignMocked.Setup(x => x.CallAutoScoutToGetModels(It.IsAny<string>())).ReturnsAsync(TestHelper.FillModels());
+
+            var externalId = "ext1234";
+
+            submitCampaignMocked.Setup(p => p.SendListing(It.IsAny<Campaign>(), It.IsAny<AutoscoutListing>())).ReturnsAsync((needsModification, externalId));
+            submitCampaignMocked.Setup(p => p.ModifyListing(It.IsAny<string>())).ReturnsAsync(true);
+
+            submitCampaignMocked.Object._imagesService = mockService.Object;
+            //submitCampaignMocked.Object._leasingService = mockServiceLeasing.Object;
+
+            //act
+            var result = await submitCampaignMocked.Object.SendCampaign(campaign);
+
+            //assert
+            submitCampaignMocked.Verify(p => p.ReadInformation(), Times.Once);
+            submitCampaignMocked.Verify(p => p.SendRequestToMarketplaceAsync(), Times.Once);
+
+            submitCampaignMocked.Verify(p => p.SendListing(It.IsAny<Campaign>(), It.IsAny<AutoscoutListing>()), Times.Once);
+
+            if (needsModification)
+            {
+                submitCampaignMocked.Verify(p => p.ModifyListing(It.Is<string>(v => v == externalId)), Times.Once, "ModifyListing was called with the externalId returned by the add");
+            }
+            else
+            {
+                submitCampaignMocked.Verify(p => p.ProcessResult(), Times.Once);
+                submitCampaignMocked.Verify(p => p.ModifyListing(It.IsAny<string>()), Times.Never, "ModifyListing wasn't called no modification was needed");
+            }
+
+            result.Should().Be(expectedResult);
+        }
+
+        //SendListing
+
+        //ModifyListing
+
+        private bool ApplyDictionaryResult(Campaign campaign, bool manualMapping)
+        {
+            var applyDictionaryResult = createCampaignOperation.ApplyDictionary(manualMapping, campaign, FieldType.body_style,
+                FieldType.brand,
+                FieldType.color_map,
+                FieldType.currency,
+                FieldType.drive_system,
+                FieldType.environmentalDescription,
+                FieldType.fuel_type,
+                FieldType.interior_color_map,
+                FieldType.offering_condition,
+                FieldType.offering_subcondition,
+                FieldType.transmission_type);
+
+            return applyDictionaryResult;
+        }
     }
-
-    submitCampaignMocked.Setup(p => p.SendListing(It.IsAny<Campaign>(), It.IsAny<AutoscoutListing>())).ReturnsAsync((needsModification, externalId));
-
-    submitCampaignMocked.Object._imagesService = mockService.Object;
-    //submitCampaignMocked.Object._leasingService = mockServiceLeasing.Object;
-
-    var campaign = TestHelper.FillCampaign("myCampaign");
-
-    //act
-    var result = await submitCampaignMocked.Object.SendCampaign(campaign);
-
-    //assert
-    submitCampaignMocked.Verify(p => p.ReadInformation(), Times.Once);
-    submitCampaignMocked.Verify(p => p.SendRequestToMarketplaceAsync(), Times.Once);
-    if ((creationOk && !needsModification) || (needsModification && modificationOk))
-    {
-        submitCampaignMocked.Verify(p => p.ProcessResult(), Times.Once);
-        submitCampaignMocked.Verify(p => p.ManageImages(It.IsIn("ext1234"), It.IsAny<Car>(), It.IsAny<Campaign>()), Times.Once);
-        //submitCampaignMocked.Verify(p => p.ManagePricings(It.Is<string>(p => p == "ext1234"), It.IsAny<Campaign>()), Times.Once);
-    }
-    else
-    {
-        submitCampaignMocked.Verify(p => p.ProcessResult(), Times.Never);
-        submitCampaignMocked.Verify(p => p.ManageImages(It.IsAny<string>(), It.IsAny<Car>(), It.IsAny<Campaign>()), Times.Never);
-        //submitCampaignMocked.Verify(p => p.ManagePricings(It.IsAny<string>(), It.IsAny<Campaign>()), Times.Never);
-    }
-
-    submitCampaignMocked.Verify(p => p.SendListing(It.IsAny<Campaign>(), It.IsAny<AutoscoutListing>()), Times.Once);
-    if (needsModification)
-    {
-        submitCampaignMocked.Verify(p => p.ModifyListing(It.Is<string>(v => v == externalId)), Times.Once, "ModifyListing was called with the externalId returned by the add");
-    }
-    else
-    {
-        submitCampaignMocked.Verify(p => p.ModifyListing(It.Is<string>(v => v == externalId)), Times.Never, "ModifyListing wasn't called no modification was needed");
-    }
-    result.Should().Be(expectedResult);
 }
 
-Pero me da este error:
 
-Message: 
-Moq.MockException : 
-Expected invocation on the mock once, but was 0 times: p => p.ManageImages(It.IsIn<string>(["ext1234"]), It.IsAny<Car>(), It.IsAny<Campaign>())
-
-Performed invocations:
-
-   Mock<AutoscoutSubmitCampaign:1> (p):
-
-      AutoscoutSubmitCampaign.SendCampaign(Campaign)
-      AutoscoutSubmitCampaign.SetComponentSettings()
-      AutoscoutSubmitCampaign.ReadInformation()
-      AutoscoutSubmitCampaign.ManualMapping(Campaign)
-      AutoscoutSubmitCampaign.CallAutoScoutToGetModels("ALFA ROMEO")
-      AutoscoutSubmitCampaign.SendRequestToMarketplaceAsync()
-      AutoscoutSubmitCampaign.SendListing(Campaign, AutoscoutListing)
-      AutoscoutSubmitCampaign.ProcessResult()
+Necesito tests para los métodos SendListing y ModifyListing siguiendo el mismo patrón que los que ya hay
