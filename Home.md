@@ -479,30 +479,86 @@ namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout
 }
 
 
+Y estoy haciendo este test:
 
-Y estoy intentando hacer este test:
+[Fact]
+public async Task SendCampaign_WithExistingListing_ShouldCallModify()//bool needsModification, bool creationOk, bool modificationOk, bool expectedResult)
+{
+    bool expectedResult = true;
+    bool modificationOk = true;
+    bool creationOk = true;
+    bool needsModification = false;
 
-        [Fact]
-        public async Task ReadInformation_WhenApplyDictionaryAndCallAutoScoutToGetModelsAreOK_ReturnTrue()
-        {
-            //arrange
-            var autoscoutSubmitCampaign = new Mock<AutoscoutSubmitCampaign>("-", new UrlSettings(), new HttpClient(), new AutoscoutSettings(), TestHelper.GetMappingDictionary())
-            {
-                CallBase = true
-            };
-            var campaign = TestHelper.FillCampaign("myCampaign");
+    //arrange
+    var mockService = new Mock<IImagesService>(MockBehavior.Strict);
+    mockService.Setup(p => p.SendImages(It.IsAny<HttpClient>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IEnumerable<Uri>>())).ReturnsAsync((new List<Guid> { Guid.NewGuid(), Guid.NewGuid() }, new List<Error>()));
 
-            autoscoutSubmitCampaign.Setup(x=> x.CallAutoScoutToGetModels(It.IsAny<string>())).ReturnsAsync(TestHelper.FillModels());
+    //var mockServiceLeasing = new Mock<ILeasingService>(MockBehavior.Strict);
+    //mockServiceLeasing.Setup(p => p.SendLeasingPricing(It.IsAny<HttpClient>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Leasing>())).ReturnsAsync((true, new HttpResponseMessage()));
 
-            //act
-            var applyDictionaryResult = autoscoutSubmitCampaign.Object.ApplyDictionary(false, campaign, FieldType.body_style);
-            applyDictionaryResult.Should().BeTrue();
+    var submitCampaignMocked = new Mock<AutoscoutSubmitCampaign>("-", new UrlSettings(), new HttpClient(), new AutoscoutSettings(), TestHelper.GetMappingDictionary())
+    {
+        CallBase = true
+    };
+    var externalId = "ext1234";
+    if (!creationOk)
+    {
+        externalId = null;
+    }
 
-            var result = await autoscoutSubmitCampaign.Object.ReadInformation();
+    submitCampaignMocked.Setup(p => p.SendListing(It.IsAny<Campaign>(), It.IsAny<AutoscoutListing>())).ReturnsAsync((needsModification, externalId));
 
-            //assert
-            result.Should().BeTrue();
-            autoscoutSubmitCampaign.Object.Errors.Should().BeEmpty();
-        }
+    submitCampaignMocked.Object._imagesService = mockService.Object;
+    //submitCampaignMocked.Object._leasingService = mockServiceLeasing.Object;
 
-Pero me da error porque _campaign es nulo y no sé cómo hacer para darle valor
+    var campaign = TestHelper.FillCampaign("myCampaign");
+
+    //act
+    var result = await submitCampaignMocked.Object.SendCampaign(campaign);
+
+    //assert
+    submitCampaignMocked.Verify(p => p.ReadInformation(), Times.Once);
+    submitCampaignMocked.Verify(p => p.SendRequestToMarketplaceAsync(), Times.Once);
+    if ((creationOk && !needsModification) || (needsModification && modificationOk))
+    {
+        submitCampaignMocked.Verify(p => p.ProcessResult(), Times.Once);
+        submitCampaignMocked.Verify(p => p.ManageImages(It.IsIn("ext1234"), It.IsAny<Car>(), It.IsAny<Campaign>()), Times.Once);
+        //submitCampaignMocked.Verify(p => p.ManagePricings(It.Is<string>(p => p == "ext1234"), It.IsAny<Campaign>()), Times.Once);
+    }
+    else
+    {
+        submitCampaignMocked.Verify(p => p.ProcessResult(), Times.Never);
+        submitCampaignMocked.Verify(p => p.ManageImages(It.IsAny<string>(), It.IsAny<Car>(), It.IsAny<Campaign>()), Times.Never);
+        //submitCampaignMocked.Verify(p => p.ManagePricings(It.IsAny<string>(), It.IsAny<Campaign>()), Times.Never);
+    }
+
+    submitCampaignMocked.Verify(p => p.SendListing(It.IsAny<Campaign>(), It.IsAny<AutoscoutListing>()), Times.Once);
+    if (needsModification)
+    {
+        submitCampaignMocked.Verify(p => p.ModifyListing(It.Is<string>(v => v == externalId)), Times.Once, "ModifyListing was called with the externalId returned by the add");
+    }
+    else
+    {
+        submitCampaignMocked.Verify(p => p.ModifyListing(It.Is<string>(v => v == externalId)), Times.Never, "ModifyListing wasn't called no modification was needed");
+    }
+    result.Should().Be(expectedResult);
+}
+
+Pero me da este error:
+
+Message: 
+Moq.MockException : 
+Expected invocation on the mock once, but was 0 times: p => p.ManageImages(It.IsIn<string>(["ext1234"]), It.IsAny<Car>(), It.IsAny<Campaign>())
+
+Performed invocations:
+
+   Mock<AutoscoutSubmitCampaign:1> (p):
+
+      AutoscoutSubmitCampaign.SendCampaign(Campaign)
+      AutoscoutSubmitCampaign.SetComponentSettings()
+      AutoscoutSubmitCampaign.ReadInformation()
+      AutoscoutSubmitCampaign.ManualMapping(Campaign)
+      AutoscoutSubmitCampaign.CallAutoScoutToGetModels("ALFA ROMEO")
+      AutoscoutSubmitCampaign.SendRequestToMarketplaceAsync()
+      AutoscoutSubmitCampaign.SendListing(Campaign, AutoscoutListing)
+      AutoscoutSubmitCampaign.ProcessResult()
