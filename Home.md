@@ -1,4 +1,4 @@
-Ahora necesito saber por qué en este:
+Ahora esto:
 
 [Fact]
 public async Task ModifyListing_WhenPutReturnsBadRequest_ShouldThrowCommunicationException()
@@ -42,6 +42,7 @@ public async Task ModifyListing_WhenPutReturnsBadRequest_ShouldThrowCommunicatio
     campaignService.Setup(s => s.GetListing(client, $"{string.Format(baseUrl, sellerId)}/{listingId}", listingId, sut.Object.RequestObject))
                .ReturnsAsync((new AutoscoutListing { Images = [Guid.NewGuid()] }, []));
 
+    sut.Object._campaignService = campaignService.Object;
     sut.Object._imagesService = imagesService.Object;
 
     // act + assert
@@ -49,12 +50,22 @@ public async Task ModifyListing_WhenPutReturnsBadRequest_ShouldThrowCommunicatio
         () => sut.Object.ModifyListing(listingId));
 }
 
-Me devuelve este error:
+Me dice esto:
 
 Message: 
-Assert.Throws() Failure: No exception was thrown
+Assert.Throws() Failure: Exception type was not an exact match
 Expected: typeof(PartnerCommunicator.Abstractions.Exceptions.CommunicationException)
+Actual:   typeof(Moq.MockException)
+---- Moq.MockException : ICampaignService.GetPutPayload(AutoscoutListing, AutoscoutListing, True) invocation failed with mock behavior Strict.
+All invocations on the mock must have a corresponding setup.
 
   Stack Trace: 
-AutoscoutSubmitCampaignTests_L0.ModifyListing_WhenPutReturnsBadRequest_ShouldThrowCommunicationException() line 437
+AutoscoutSubmitCampaignTests_L0.ModifyListing_WhenPutReturnsBadRequest_ShouldThrowCommunicationException() line 438
 --- End of stack trace from previous location ---
+----- Inner Stack Trace -----
+FailForStrictMock.Handle(Invocation invocation, Mock mock) line 182
+IInterceptor.Intercept(Invocation invocation) line 27
+Interceptor.Intercept(IInvocation underlying) line 107
+AbstractInvocation.Proceed()
+ICampaignServiceProxy.GetPutPayload(AutoscoutListing omegaEntity, AutoscoutListing remoteEntity, Boolean completePut)
+AutoscoutSubmitCampaign.ModifyListing(String listingId) line 262
