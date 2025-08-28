@@ -1,33 +1,64 @@
-Tengo estas entidades, así que he usado las mías en vez de los Dto que me has pasado tú:
-
+// Usa tus entidades existentes
+using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Models;
+using FluentAssertions;
+using System;
 using System.Collections.Generic;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Xunit;
 
-namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Models
+namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests
 {
-    /// <summary>
-    /// Brand
-    /// </summary>
-    public class Make
+    [Trait("Level", "L2")]
+    public class ModelsServiceTest_L2 : BaseTest
     {
-        public int Id { get; set; }
-        public string Name { get; set; }
-        public List<Model> Models { get; set; }
-    }
+        private static readonly JsonSerializerOptions JsonOpts = new()
+        {
+            PropertyNameCaseInsensitive = true // "makes", "id", ...
+        };
 
-    public class Model
-    {
-        public int Id { get; set; }
-        public string Name { get; set; }
+        // Wrapper mínimo para el payload real
+        private sealed class MakesEnvelope
+        {
+            public List<Make> Makes { get; set; }
+        }
+
+        [Fact(Timeout = 30_000)]
+        public async Task GetMakes_DeDE_ForMakeId14_ShouldReturnAtLeastOneMakeAndModel()
+        {
+            // arrange
+            var url = "https://listing-creation.api.autoscout24.com/makes?makeId=14&culture=de-DE&marketplace=de";
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+
+            // act
+            using var resp = await _httpClient.GetAsync(url, cts.Token);
+
+            // assert: status
+            resp.IsSuccessStatusCode.Should().BeTrue($"GET {url} should return 2xx, but was {(int)resp.StatusCode} {resp.StatusCode}");
+
+            var json = await resp.Content.ReadAsStringAsync(cts.Token);
+            json.Should().NotBeNullOrWhiteSpace("response must contain JSON");
+
+            MakesEnvelope envelope = null;
+            try
+            {
+                envelope = JsonSerializer.Deserialize<MakesEnvelope>(json, JsonOpts);
+            }
+            catch (Exception ex)
+            {
+                throw new Xunit.Sdk.XunitException($"Failed to deserialize payload. Error: {ex.Message}\nPayload (first 500 chars): {json[..Math.Min(500, json.Length)]}");
+            }
+
+            envelope.Should().NotBeNull();
+            envelope!.Makes.Should().NotBeNull();
+            envelope.Makes.Should().NotBeEmpty();
+
+            var make14 = envelope.Makes.Find(m => m.Id == 14);
+            make14.Should().NotBeNull("makeId=14 should be present");
+            make14!.Models.Should().NotBeNull();
+            make14.Models.Should().NotBeEmpty("make 14 should have at least one model");
+        }
     }
 }
-
-
-Y me da este error:
-
-  Message: 
-Failed to deserialize payload. Error: The JSON value could not be converted to System.Collections.Generic.List`1[Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Models.Make]. Path: $ | LineNumber: 0 | BytePositionInLine: 1.
-Payload (first 500 chars): {"makes":[{"id":14,"name":"Alpina","vehicleTypes":["C"],"models":[{"id":15130,"name":"B3","vehicleType":"C"},{"id":15131,"name":"B10","vehicleType":"C"},{"id":15132,"name":"B12","vehicleType":"C"},{"id":15682,"name":"B6","vehicleType":"C"},{"id":15711,"name":"B8","vehicleType":"C"},{"id":16435,"name":"D10","vehicleType":"C"},{"id":18346,"name":"B7","vehicleType":"C"},{"id":18544,"name":"Roadster S","vehicleType":"C"},{"id":18601,"name":"B5","vehicleType":"C"},{"id":18717,"name":"D3","vehicleType
-
-  Stack Trace: 
-ModelsServiceTest_L2.GetMakes_DeDE_ForMakeId14_ShouldReturnAtLeastOneMakeAndModel() line 43
---- End of stack trace from previous location ---
