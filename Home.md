@@ -1,71 +1,58 @@
-Ahora esto:
+Necesito un test L2 para
+https://listing-creation.api.autoscout24.com/makes?makeId=14&culture=de-DE&marketplace=de
 
-[Fact]
-public async Task ModifyListing_WhenPutReturnsBadRequest_ShouldThrowCommunicationException()
+Esto es lo que tengo:
+
+using System.Diagnostics.CodeAnalysis;
+using System.Threading.Tasks;
+using Xunit;
+
+namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests
 {
-    // arrange
-    var sellerId = "SELL-3";
-    var baseUrl = "https://api.example.com/customers/{0}/listings";
-    var listingId = "ext777";
-    var expectedPutUrl = $"https://api.example.com/customers/{sellerId}/listings/{listingId}";
-
-    var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
-
-    // PUT 400
-    handler.Protected()
-           .Setup<Task<HttpResponseMessage>>("SendAsync",
-               ItExpr.Is<HttpRequestMessage>(r =>
-                   r.Method == HttpMethod.Put &&
-                   r.RequestUri!.ToString() == expectedPutUrl),
-               ItExpr.IsAny<CancellationToken>())
-           .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.BadRequest)
-           {
-               Content = new StringContent("{\"errors\":[{\"code\":\"E001\",\"message\":\"Bad data\"}]}", Encoding.UTF8, "application/json")
-           });
-
-    var client = CreateHttpClient(handler);
-
-    var settings = new AutoscoutSettings { SellerId = sellerId };
-    var urlSettings = new UrlSettings();
-
-    var sut = new Mock<AutoscoutSubmitCampaign>(baseUrl, urlSettings, client, settings, TestHelper.GetMappingDictionary())
+    [Trait("Level", "L2")]
+    [ExcludeFromCodeCoverage]
+    public class ModelsServiceTest_L2BaseTest: BaseTest
     {
-        CallBase = true
-    };
+        public ModelsServiceTest_L2BaseTest() : base()
+        {
+        }
 
-    sut.Object.SetComponentSettings();
-    sut.Object.RequestObject = new AutoscoutListing { CrossReferenceId = "XREF-3" };
+        [Fact]
+        public async Task CloseOperationCampaign_WithExistingListing_ShouldWork()
+        {
 
-    var imagesService = new Mock<IImagesService>(MockBehavior.Strict);
-    var campaignService = new Mock<ICampaignService>(MockBehavior.Strict);
-
-    campaignService.Setup(s => s.GetListing(client, $"{string.Format(baseUrl, sellerId)}/{listingId}", listingId, sut.Object.RequestObject))
-               .ReturnsAsync((new AutoscoutListing { Images = [Guid.NewGuid()] }, []));
-
-    sut.Object._campaignService = campaignService.Object;
-    sut.Object._imagesService = imagesService.Object;
-
-    // act + assert
-    await Assert.ThrowsAsync<PartnerCommunicator.Abstractions.Exceptions.CommunicationException>(
-        () => sut.Object.ModifyListing(listingId));
+        }
+    }
 }
 
-Me dice esto:
 
-Message: 
-Assert.Throws() Failure: Exception type was not an exact match
-Expected: typeof(PartnerCommunicator.Abstractions.Exceptions.CommunicationException)
-Actual:   typeof(Moq.MockException)
----- Moq.MockException : ICampaignService.GetPutPayload(AutoscoutListing, AutoscoutListing, True) invocation failed with mock behavior Strict.
-All invocations on the mock must have a corresponding setup.
+using Microsoft.Extensions.Configuration;
+using System;
+using System.Net.Http;
+using System.Text;
 
-  Stack Trace: 
-AutoscoutSubmitCampaignTests_L0.ModifyListing_WhenPutReturnsBadRequest_ShouldThrowCommunicationException() line 438
---- End of stack trace from previous location ---
------ Inner Stack Trace -----
-FailForStrictMock.Handle(Invocation invocation, Mock mock) line 182
-IInterceptor.Intercept(Invocation invocation) line 27
-Interceptor.Intercept(IInvocation underlying) line 107
-AbstractInvocation.Proceed()
-ICampaignServiceProxy.GetPutPayload(AutoscoutListing omegaEntity, AutoscoutListing remoteEntity, Boolean completePut)
-AutoscoutSubmitCampaign.ModifyListing(String listingId) line 262
+namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests
+{
+    public class BaseTest
+    {
+        protected readonly HttpClient _httpClient;
+        public string UserName { get; internal set; }
+        public string Password { get; internal set; }
+
+        private string Credentials { get; set; }
+        public BaseTest()
+        {
+            var configuration = new ConfigurationBuilder()
+               .AddUserSecrets<BaseTest>()
+               .AddJsonFile("appsettings.json", optional: true, reloadOnChange: true)
+               .Build();
+
+            UserName = configuration["AutoscoutDe:Username"];
+            Password = configuration["AutoscoutDe:Password"];
+
+            Credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{UserName}:{Password}"));
+            _httpClient = new HttpClient();
+            _httpClient.DefaultRequestHeaders.Add("Authorization", $"Basic {Credentials}");
+        }
+    }
+}
