@@ -1,78 +1,181 @@
-Por qué en este test:
+Siguiendo la misma estructura de la anterior clase, necesito cubrir esta:
 
- [Fact]
- public async Task SendRequestToMarketplaceAsync_WhenManageImagesReturnsErrors_ShouldReturnFalse_AndAddErrors_AndNotCallDoPatch()
- {
-     // arrange
-     var sellerId = "SELLER_1";
-     var listingId = "LIST_123";
-     var expectedUrl = "https://upload.example.com/sellers/{0}/ads/{1}/images";
-     var http = new HttpClient();
-     var settings = new AutoscoutSettings { SellerId = sellerId };
-     var urlSettings = new UrlSettings();
+using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Mapper;
+using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Models;
+using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services;
+using Newtonsoft.Json;
+using Omega.Business.Validation;
+using PartnerCommunicator.Abstractions.Exceptions;
+using PartnerCommunicator.Abstractions.Extensions;
+using PartnerCommunicator.Abstractions.Models;
+using PartnerCommunicator.Abstractions.Operations;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Threading.Tasks;
 
-     var sut = new Mock<AutoscoutSubmitImages>("-", http, settings, urlSettings, TestHelper.GetMappingDictionary())
-     {
-         CallBase = true 
-     };
+namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout
+{
+    public class AutoscoutSubmitPrices : SubmitPricesBase
+    {
+        private readonly AutoscoutSettings _settings;
+        private Campaign _campaign;
+        private readonly IAutoscoutMapper _mapper;
+        internal ICampaignService _campaignService;
 
-     // campaign with ListingId to avoid nulls
-     var campaign = TestHelper.FillCampaign("myCampaign");
-     var car = campaign.I18NItems.First().Car;
-     car.CustomAttributes ??= new List<CustomAttribute>();
-     car.CustomAttributes.Add(new CustomAttribute { Key = Constants.ListingId, Value = "LIST_123" });
-     sut.Object._campaign = campaign;
+        private IEnumerable<string> ErrorValidationList { get; set; } = [];
+        internal ILeasingService _leasingService;
 
-     // ManageImages returns error
-     var errors = new List<Error> { new Error { Description = "bad img", ErrorType = Error.Type.Error } };
-     //sut.Setup(x => x.ManageImages("LIST_123", It.IsAny<Car>(), campaign))
-     //   .ReturnsAsync((new List<Guid>(), errors));
+        private AutoscoutListing RequestObject { get; set; }
 
-     // mock ImagesService
-     (List<Guid>, List<Error>) returned = (
-     [
-         Guid.NewGuid(),
-         Guid.NewGuid()
-     ],
-     errors);
+        public AutoscoutSubmitPrices(string url, HttpClient httpClient, AutoscoutSettings settings, MappingDictionary dictionary)
+            : base(url, dictionary: dictionary, httpClient: httpClient)
+        {
+            _settings = settings;
+            _mapper = new AutoscoutMapper();
+            _leasingService = new LeasingService();
+            _campaignService = new CampaignService();
+        }
 
-     var imagesServiceMock = new Mock<IImagesService>();
-     imagesServiceMock
-         .Setup(s => s.SendImages(
-             It.IsAny<HttpClient>(),
-             campaign.CampaignId,
-             sellerId,
-             listingId,
-             expectedUrl,
-             It.IsAny<IEnumerable<Uri>>()))
-         .ReturnsAsync(returned)
-         .Verifiable();
+        public override async Task<bool> SendPrices(Campaign campaign)
+        {
+            CheckParameters(campaign.I18NItems?.FirstOrDefault()?.Car?.CustomAttributes);
 
-     sut.Object._imagesService = imagesServiceMock.Object;
+            _campaign = campaign;
 
-     // DoPatchCall not called
-     sut.Setup(x => x.DoPatchCall(It.IsAny<List<Guid>>(), It.IsAny<string>()))
-        .Throws(new Exception("Should not be called"));
+            SetComponentSettings();
+           
+            return await ReadInformation().ConfigureAwait(false)
+                && await SendRequestToMarketplaceAsync().ConfigureAwait(false)
+                && await ProcessResult().ConfigureAwait(false);
+        }
 
-     // act
-     var ok = await sut.Object.SendRequestToMarketplaceAsync();
+        public override async Task<bool> ReadInformation()
+        {
+            var carData = _campaign.I18NItems?.FirstOrDefault().Car;
+            var listingId = GetAttribute(Constants.ListingId, carData?.CustomAttributes);
 
-     // assert
-     ok.Should().BeFalse("there were image errors");
-     sut.Object.Errors.Should().ContainSingle()
-         .Which.Description.Should().Be("bad img");
-     sut.Verify(x => x.ManageImages("LIST_123", It.IsAny<Car>(), campaign), Times.Once);
-     sut.Verify(x => x.DoPatchCall(It.IsAny<List<Guid>>(), It.IsAny<string>()), Times.Never);
- }
+            List<Error> errors;
+            (var mappedEntity, errors) = _mapper.ToAutoscoutListing(_campaign, []);
+			if (errors?.Count > 0)
+			{
+				Errors.AddRange(errors);
+				if (errors.Any(p => p.ErrorType == Error.Type.Error))
+					return false;
+			}
 
-Me da este mensaje de error:
+			(var remoteListing, errors) = await _campaignService.GetListing(_httpClient, RequestUrl, listingId, RequestObject);
 
-Message: 
-System.NullReferenceException : Object reference not set to an instance of an object.
+            if (errors?.Count > 0)
+            {
+                Errors.AddRange(errors);
+				if (errors.Any(p => p.ErrorType == Error.Type.Error))
+					return false;
+			}            
+            RequestObject = _campaignService.GetPutPayload(mappedEntity, remoteListing, false);
+            return RequestObject != null;          
+        }
 
-En la función ManageImages, la línea
-var results = await _imagesService.SendImages(_httpClient, campaignParam.CampaignId, _settings.SellerId, id, _urlSettings.SubmitImagesUrl, images);
+        public override async Task<bool> SendRequestToMarketplaceAsync()
+        {
+            var carData = _campaign.I18NItems?.FirstOrDefault().Car;
+            var listingId = GetAttribute(Constants.ListingId, carData?.CustomAttributes);
 
-devuelve (null, null)
+            return await ModifyListing(listingId);
+        }
 
-por qué si lo he configurado en el test con la variable imagesServiceMock?
+        internal protected virtual async Task<bool> ModifyListing(string listingId)
+        {
+            var requestModificationUri = $"{RequestUrl}/{listingId}";
+            HttpResponseMessage httpResponse = null;
+            try
+            {
+                var request = new HttpRequestMessage(HttpMethod.Put, requestModificationUri)
+                {
+                    Content = JsonContent.Create(RequestObject)
+                };
+                httpResponse = await _httpClient.SendAsync(request);
+            }
+            catch (Exception ex)
+            {
+                WriteLog(RequestObject?.CrossReferenceId, "ERROR Sending Autoscout campaign", $"Calling {RequestUrl} to SubmitCampaign", exceptionMessage: JsonConvert.SerializeObject(ex));
+                throw new CommunicationException(HttpStatusCode.InternalServerError, $"Error calling {RequestUrl}", $"Error sending put {RequestUrl} " + ex.Message);
+            }
+
+            if (httpResponse.IsSuccessStatusCode)
+            {
+                return true;
+            }
+            else
+            {
+                switch (httpResponse.StatusCode)
+                {
+                    case HttpStatusCode.BadRequest:
+                        var errorArray = await httpResponse.Content.ReadAsStringAsync();
+
+                        try
+                        {
+                            var errorObject = System.Text.Json.JsonSerializer.Deserialize<AutoscoutErrorResponse>(errorArray);
+                            var errorMessages = errorObject.Errors.Select(error =>
+                            {
+                                return $"{error.Code} -> {error.Message}";
+                            });
+
+                            foreach (var e in errorMessages)
+                            {
+                                Errors.Add(new Error()
+                                {
+                                    Description = e,
+                                    ErrorType = Error.Type.Error
+                                });
+                            }
+                        }
+                        catch
+                        {
+                            var content = httpResponse.ContentAsJson();
+                            Errors.Add(new Error()
+                            {
+                                Description = content,
+                                ErrorType = Error.Type.Error
+                            });
+                        }
+                        throw new CommunicationException(httpResponse.StatusCode, httpResponse.ReasonPhrase, $"Error calling to {_url} with campaignId {RequestObject?.CrossReferenceId}");
+                }
+            }
+            throw new CommunicationException(httpResponse.StatusCode, httpResponse.ReasonPhrase, $"Error calling to {_url} with campaignId {RequestObject?.CrossReferenceId}");
+        }
+
+        public override void SetComponentSettings()
+        {
+            RequestUrl = _url;
+        }
+
+        public override async Task<bool> ProcessResult()
+        {
+            return Errors?.Count > 0
+                       ? await Task.FromResult(false)
+                       : await Task.FromResult(true);
+        }
+
+        internal void CheckParameters(List<CustomAttribute> customAttributes)
+        {
+            if (!customAttributes.Any(c => c.Key == Constants.ListingId))
+                throw new ArgumentNullException(nameof(Constants.ListingId));
+
+            var listingId = GetAttribute(Constants.ListingId, customAttributes);
+            if (string.IsNullOrWhiteSpace(listingId))
+            {
+                throw new ArgumentNullException(nameof(Constants.ListingId));
+            }
+        }
+
+        private string GetAttribute(string name, IEnumerable<CustomAttribute> attributes)
+            => attributes
+                ?.FirstOrDefault(a => string.Equals(a.Key, name, StringComparison.InvariantCultureIgnoreCase))
+                ?.Value ?? string.Empty;
+    }
+}
+
