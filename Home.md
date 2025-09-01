@@ -1,105 +1,78 @@
-[Fact]
-public async Task SendRequestToMarketplaceAsync_WhenManageImagesReturnsErrors_ShouldReturnFalse_AndAddErrors_AndNotCallDoPatch()
-{
-    // arrange
-    var http = new HttpClient();
-    var settings = new AutoscoutSettings();
-    var urlSettings = new UrlSettings();
+Por qué en este test:
 
-    var sut = new Mock<AutoscoutSubmitImages>("-", http, settings, urlSettings, TestHelper.GetMappingDictionary())
-    { CallBase = true };
+ [Fact]
+ public async Task SendRequestToMarketplaceAsync_WhenManageImagesReturnsErrors_ShouldReturnFalse_AndAddErrors_AndNotCallDoPatch()
+ {
+     // arrange
+     var sellerId = "SELLER_1";
+     var listingId = "LIST_123";
+     var expectedUrl = "https://upload.example.com/sellers/{0}/ads/{1}/images";
+     var http = new HttpClient();
+     var settings = new AutoscoutSettings { SellerId = sellerId };
+     var urlSettings = new UrlSettings();
 
-    // campaña con ListingId para evitar nulls
-    var campaign = TestHelper.FillCampaign("myCampaign");
-    var car = campaign.I18NItems.First().Car;
-    car.CustomAttributes ??= new List<CustomAttribute>();
-    car.CustomAttributes.Add(new CustomAttribute { Key = Constants.ListingId, Value = "LIST_123" });
-    sut.Object._campaign = campaign;
+     var sut = new Mock<AutoscoutSubmitImages>("-", http, settings, urlSettings, TestHelper.GetMappingDictionary())
+     {
+         CallBase = true 
+     };
 
-    // ManageImages devuelve error
-    var errors = new List<Error> { new Error { Description = "bad img", ErrorType = Error.Type.Error } };
-    sut.Setup(x => x.ManageImages("LIST_123", It.IsAny<Car>(), campaign))
-       .ReturnsAsync((new List<Guid>(), errors));
+     // campaign with ListingId to avoid nulls
+     var campaign = TestHelper.FillCampaign("myCampaign");
+     var car = campaign.I18NItems.First().Car;
+     car.CustomAttributes ??= new List<CustomAttribute>();
+     car.CustomAttributes.Add(new CustomAttribute { Key = Constants.ListingId, Value = "LIST_123" });
+     sut.Object._campaign = campaign;
 
-    // DoPatchCall NO debe llamarse
-    sut.Setup(x => x.DoPatchCall(It.IsAny<List<Guid>>(), It.IsAny<string>()))
-       .Throws(new Exception("Should not be called"));
+     // ManageImages returns error
+     var errors = new List<Error> { new Error { Description = "bad img", ErrorType = Error.Type.Error } };
+     //sut.Setup(x => x.ManageImages("LIST_123", It.IsAny<Car>(), campaign))
+     //   .ReturnsAsync((new List<Guid>(), errors));
 
-    // act
-    var ok = await sut.Object.SendRequestToMarketplaceAsync();
+     // mock ImagesService
+     (List<Guid>, List<Error>) returned = (
+     [
+         Guid.NewGuid(),
+         Guid.NewGuid()
+     ],
+     errors);
 
-    // assert
-    ok.Should().BeFalse("there were image errors");
-    sut.Object.Errors.Should().ContainSingle()
-        .Which.Description.Should().Be("bad img");
-    sut.Verify(x => x.ManageImages("LIST_123", It.IsAny<Car>(), campaign), Times.Once);
-    sut.Verify(x => x.DoPatchCall(It.IsAny<List<Guid>>(), It.IsAny<string>()), Times.Never);
-}
+     var imagesServiceMock = new Mock<IImagesService>();
+     imagesServiceMock
+         .Setup(s => s.SendImages(
+             It.IsAny<HttpClient>(),
+             campaign.CampaignId,
+             sellerId,
+             listingId,
+             expectedUrl,
+             It.IsAny<IEnumerable<Uri>>()))
+         .ReturnsAsync(returned)
+         .Verifiable();
 
-[Fact]
-public async Task SendRequestToMarketplaceAsync_WhenManageImagesOk_AndDoPatchReturnsTrue_ShouldReturnTrue()
-{
-    // arrange
-    var http = new HttpClient();
-    var settings = new AutoscoutSettings();
-    var urlSettings = new UrlSettings();
+     sut.Object._imagesService = imagesServiceMock.Object;
 
-    var sut = new Mock<AutoscoutSubmitImages>("-", http, settings, urlSettings, TestHelper.GetMappingDictionary())
-    { CallBase = true };
+     // DoPatchCall not called
+     sut.Setup(x => x.DoPatchCall(It.IsAny<List<Guid>>(), It.IsAny<string>()))
+        .Throws(new Exception("Should not be called"));
 
-    var campaign = TestHelper.FillCampaign("myCampaign");
-    var car = campaign.I18NItems.First().Car;
-    car.CustomAttributes ??= new List<CustomAttribute>();
-    car.CustomAttributes.Add(new CustomAttribute { Key = Constants.ListingId, Value = "LIST_OK" });
-    sut.Object._campaign = campaign;
+     // act
+     var ok = await sut.Object.SendRequestToMarketplaceAsync();
 
-    var imageIds = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
-    sut.Setup(x => x.ManageImages("LIST_OK", It.IsAny<Car>(), campaign))
-       .ReturnsAsync((imageIds, new List<Error>()));
+     // assert
+     ok.Should().BeFalse("there were image errors");
+     sut.Object.Errors.Should().ContainSingle()
+         .Which.Description.Should().Be("bad img");
+     sut.Verify(x => x.ManageImages("LIST_123", It.IsAny<Car>(), campaign), Times.Once);
+     sut.Verify(x => x.DoPatchCall(It.IsAny<List<Guid>>(), It.IsAny<string>()), Times.Never);
+ }
 
-    sut.Setup(x => x.DoPatchCall(imageIds, "LIST_OK"))
-       .ReturnsAsync(true);
+Me da este mensaje de error:
 
-    // act
-    var ok = await sut.Object.SendRequestToMarketplaceAsync();
+Message: 
+System.NullReferenceException : Object reference not set to an instance of an object.
 
-    // assert
-    ok.Should().BeTrue();
-    sut.Object.Errors.Should().BeEmpty();
-    sut.Verify(x => x.ManageImages("LIST_OK", It.IsAny<Car>(), campaign), Times.Once);
-    sut.Verify(x => x.DoPatchCall(imageIds, "LIST_OK"), Times.Once);
-}
+En la función ManageImages, la línea
+var results = await _imagesService.SendImages(_httpClient, campaignParam.CampaignId, _settings.SellerId, id, _urlSettings.SubmitImagesUrl, images);
 
-[Fact]
-public async Task SendRequestToMarketplaceAsync_WhenManageImagesOk_AndDoPatchReturnsFalse_ShouldReturnFalse()
-{
-    // arrange
-    var http = new HttpClient();
-    var settings = new AutoscoutSettings();
-    var urlSettings = new UrlSettings();
+devuelve (null, null)
 
-    var sut = new Mock<AutoscoutSubmitImages>("-", http, settings, urlSettings, TestHelper.GetMappingDictionary())
-    { CallBase = true };
-
-    var campaign = TestHelper.FillCampaign("myCampaign");
-    var car = campaign.I18NItems.First().Car;
-    car.CustomAttributes ??= new List<CustomAttribute>();
-    car.CustomAttributes.Add(new CustomAttribute { Key = Constants.ListingId, Value = "LIST_FAIL" });
-    sut.Object._campaign = campaign;
-
-    var imageIds = new List<Guid> { Guid.NewGuid() };
-    sut.Setup(x => x.ManageImages("LIST_FAIL", It.IsAny<Car>(), campaign))
-       .ReturnsAsync((imageIds, new List<Error>()));
-
-    sut.Setup(x => x.DoPatchCall(imageIds, "LIST_FAIL"))
-       .ReturnsAsync(false);
-
-    // act
-    var ok = await sut.Object.SendRequestToMarketplaceAsync();
-
-    // assert
-    ok.Should().BeFalse("DoPatchCall returned false");
-    sut.Object.Errors.Should().BeEmpty("no image errors were returned by ManageImages");
-    sut.Verify(x => x.ManageImages("LIST_FAIL", It.IsAny<Car>(), campaign), Times.Once);
-    sut.Verify(x => x.DoPatchCall(imageIds, "LIST_FAIL"), Times.Once);
-}
+por qué si lo he configurado en el test con la variable imagesServiceMock?
