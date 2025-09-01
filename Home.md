@@ -1,181 +1,280 @@
-Siguiendo la misma estructura de la anterior clase, necesito cubrir esta:
-
-using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Mapper;
+using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout;
 using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Models;
 using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services;
-using Newtonsoft.Json;
-using Omega.Business.Validation;
-using PartnerCommunicator.Abstractions.Exceptions;
-using PartnerCommunicator.Abstractions.Extensions;
+using FluentAssertions;
+using Moq;
+using Moq.Protected;
 using PartnerCommunicator.Abstractions.Models;
-using PartnerCommunicator.Abstractions.Operations;
+using PartnerCommunicator.Abstractions.Settings;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
+using Xunit;
 
-namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout
+namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests
 {
-    public class AutoscoutSubmitPrices : SubmitPricesBase
+    [Trait("Level", "L0")]
+    public class AutoscoutSubmitPricesTests_L0 : BaseTest
     {
-        private readonly AutoscoutSettings _settings;
-        private Campaign _campaign;
-        private readonly IAutoscoutMapper _mapper;
-        internal ICampaignService _campaignService;
+        private static HttpClient CreateHttpClient(Mock<HttpMessageHandler> handlerMock)
+            => new HttpClient(handlerMock.Object) { BaseAddress = new Uri("http://localhost/") };
 
-        private IEnumerable<string> ErrorValidationList { get; set; } = [];
-        internal ILeasingService _leasingService;
-
-        private AutoscoutListing RequestObject { get; set; }
-
-        public AutoscoutSubmitPrices(string url, HttpClient httpClient, AutoscoutSettings settings, MappingDictionary dictionary)
-            : base(url, dictionary: dictionary, httpClient: httpClient)
+        private static Campaign MakeCampaignWithListingId(string listingId = "LIST_123")
         {
-            _settings = settings;
-            _mapper = new AutoscoutMapper();
-            _leasingService = new LeasingService();
-            _campaignService = new CampaignService();
-        }
-
-        public override async Task<bool> SendPrices(Campaign campaign)
-        {
-            CheckParameters(campaign.I18NItems?.FirstOrDefault()?.Car?.CustomAttributes);
-
-            _campaign = campaign;
-
-            SetComponentSettings();
-           
-            return await ReadInformation().ConfigureAwait(false)
-                && await SendRequestToMarketplaceAsync().ConfigureAwait(false)
-                && await ProcessResult().ConfigureAwait(false);
-        }
-
-        public override async Task<bool> ReadInformation()
-        {
-            var carData = _campaign.I18NItems?.FirstOrDefault().Car;
-            var listingId = GetAttribute(Constants.ListingId, carData?.CustomAttributes);
-
-            List<Error> errors;
-            (var mappedEntity, errors) = _mapper.ToAutoscoutListing(_campaign, []);
-			if (errors?.Count > 0)
-			{
-				Errors.AddRange(errors);
-				if (errors.Any(p => p.ErrorType == Error.Type.Error))
-					return false;
-			}
-
-			(var remoteListing, errors) = await _campaignService.GetListing(_httpClient, RequestUrl, listingId, RequestObject);
-
-            if (errors?.Count > 0)
-            {
-                Errors.AddRange(errors);
-				if (errors.Any(p => p.ErrorType == Error.Type.Error))
-					return false;
-			}            
-            RequestObject = _campaignService.GetPutPayload(mappedEntity, remoteListing, false);
-            return RequestObject != null;          
-        }
-
-        public override async Task<bool> SendRequestToMarketplaceAsync()
-        {
-            var carData = _campaign.I18NItems?.FirstOrDefault().Car;
-            var listingId = GetAttribute(Constants.ListingId, carData?.CustomAttributes);
-
-            return await ModifyListing(listingId);
-        }
-
-        internal protected virtual async Task<bool> ModifyListing(string listingId)
-        {
-            var requestModificationUri = $"{RequestUrl}/{listingId}";
-            HttpResponseMessage httpResponse = null;
-            try
-            {
-                var request = new HttpRequestMessage(HttpMethod.Put, requestModificationUri)
-                {
-                    Content = JsonContent.Create(RequestObject)
-                };
-                httpResponse = await _httpClient.SendAsync(request);
-            }
-            catch (Exception ex)
-            {
-                WriteLog(RequestObject?.CrossReferenceId, "ERROR Sending Autoscout campaign", $"Calling {RequestUrl} to SubmitCampaign", exceptionMessage: JsonConvert.SerializeObject(ex));
-                throw new CommunicationException(HttpStatusCode.InternalServerError, $"Error calling {RequestUrl}", $"Error sending put {RequestUrl} " + ex.Message);
-            }
-
-            if (httpResponse.IsSuccessStatusCode)
-            {
-                return true;
-            }
+            var c = TestHelper.FillCampaign("cmp");
+            var car = c.I18NItems.First().Car;
+            car.CustomAttributes ??= new List<CustomAttribute>();
+            var existing = car.CustomAttributes.FirstOrDefault(a => a.Key == Constants.ListingId);
+            if (existing == null)
+                car.CustomAttributes.Add(new CustomAttribute { Key = Constants.ListingId, Value = listingId });
             else
+                existing.Value = listingId;
+            return c;
+        }
+
+        [Fact]
+        public async Task ReadInformation_WhenGetListingReturnsError_ShouldAddErrorsAndReturnFalse()
+        {
+            // arrange
+            var baseUrl = "https://api.example.com/customers/SELL1/listings";
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Loose);
+            var client = CreateHttpClient(handler);
+
+            var settings = new AutoscoutSettings();
+            var sut = new Mock<AutoscoutSubmitPrices>(baseUrl, client, settings, TestHelper.GetMappingDictionary()) { CallBase = true };
+            sut.Object.SetComponentSettings();
+
+            var campaign = MakeCampaignWithListingId("L-ERR");
+            // set private _campaign (o invoca SendPrices; aquí lo hacemos directo por simplicidad)
+            typeof(AutoscoutSubmitPrices)
+                .GetField("_campaign", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(sut.Object, campaign);
+
+            var errorList = new List<Error> { new Error { Description = "boom", ErrorType = Error.Type.Error } };
+            var cs = new Mock<ICampaignService>(MockBehavior.Strict);
+            // devuelve error en GetListing
+            cs.Setup(s => s.GetListing(client, baseUrl, "L-ERR", It.IsAny<AutoscoutListing>()))
+              .ReturnsAsync((null, errorList));
+
+            sut.Object._campaignService = cs.Object;
+
+            // act
+            var ok = await sut.Object.ReadInformation();
+
+            // assert
+            ok.Should().BeFalse();
+            sut.Object.Errors.Should().ContainSingle(e => e.Description == "boom" && e.ErrorType == Error.Type.Error);
+        }
+
+        [Fact]
+        public async Task ReadInformation_WhenMappingOk_AndGetListingOk_ShouldReturnTrueAndBuildRequestObject()
+        {
+            // arrange
+            var baseUrl = "https://api.example.com/customers/SELL1/listings";
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Loose);
+            var client = CreateHttpClient(handler);
+
+            var settings = new AutoscoutSettings();
+            var sut = new Mock<AutoscoutSubmitPrices>(baseUrl, client, settings, TestHelper.GetMappingDictionary()) { CallBase = true };
+            sut.Object.SetComponentSettings();
+
+            var campaign = MakeCampaignWithListingId("L-OK");
+            typeof(AutoscoutSubmitPrices)
+                .GetField("_campaign", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(sut.Object, campaign);
+
+            var remoteListing = new AutoscoutListing { Images = new List<Guid> { Guid.NewGuid() } };
+            var cs = new Mock<ICampaignService>(MockBehavior.Strict);
+            cs.Setup(s => s.GetListing(client, baseUrl, "L-OK", It.IsAny<AutoscoutListing>()))
+              .ReturnsAsync((remoteListing, new List<Error>()));
+            // devolvemos el payload final (rama completePut=false del servicio)
+            cs.Setup(s => s.GetPutPayload(It.IsAny<AutoscoutListing>(), remoteListing, false))
+              .Returns(new AutoscoutListing { CrossReferenceId = "X", Prices = new object(), LeasingOffers = new object() });
+
+            sut.Object._campaignService = cs.Object;
+
+            // act
+            var ok = await sut.Object.ReadInformation();
+
+            // assert
+            ok.Should().BeTrue();
+            // RequestObject no es accesible (private), pero si ReadInformation devuelve true es que no es null.
+            sut.Object.Errors.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task SendRequestToMarketplaceAsync_ShouldCallModifyListingWithListingId_AndReturnResult()
+        {
+            // arrange
+            var baseUrl = "https://api.example.com/customers/SELL1/listings";
+            var client = new HttpClient();
+            var settings = new AutoscoutSettings();
+            var sut = new Mock<AutoscoutSubmitPrices>(baseUrl, client, settings, TestHelper.GetMappingDictionary()) { CallBase = true };
+            sut.Object.SetComponentSettings();
+
+            var campaign = MakeCampaignWithListingId("LIST_777");
+            typeof(AutoscoutSubmitPrices)
+                .GetField("_campaign", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(sut.Object, campaign);
+
+            // Forzamos que SendRequestToMarketplaceAsync pase a ModifyListing y este devuelva true
+            sut.Setup(x => x.ModifyListing("LIST_777")).ReturnsAsync(true);
+
+            // act
+            var ok = await sut.Object.SendRequestToMarketplaceAsync();
+
+            // assert
+            ok.Should().BeTrue();
+            sut.Verify(x => x.ModifyListing("LIST_777"), Times.Once);
+        }
+
+        [Fact]
+        public async Task ModifyListing_WhenPutReturnsOk_ShouldReturnTrue()
+        {
+            // arrange
+            var sellerBaseUrl = "https://api.example.com/customers/SELL1/listings";
+            var listingId = "EXT-1";
+            var expectedPutUrl = $"{sellerBaseUrl}/{listingId}";
+
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
+            // PUT 200
+            handler.Protected()
+                   .Setup<Task<HttpResponseMessage>>("SendAsync",
+                       ItExpr.Is<HttpRequestMessage>(r =>
+                           r.Method == HttpMethod.Put &&
+                           r.RequestUri!.ToString() == expectedPutUrl),
+                       ItExpr.IsAny<CancellationToken>())
+                   .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK));
+
+            var client = CreateHttpClient(handler);
+            var settings = new AutoscoutSettings();
+            var sut = new Mock<AutoscoutSubmitPrices>(sellerBaseUrl, client, settings, TestHelper.GetMappingDictionary()) { CallBase = true };
+            sut.Object.SetComponentSettings();
+
+            // RequestObject requerido en el PUT
+            typeof(AutoscoutSubmitPrices)
+                .GetProperty("RequestUrl", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            // Podemos setear RequestObject mediante reflexión si fuese private,
+            // pero como solo se usa para el Content, con un objeto vacío basta:
+            var reqObjField = typeof(AutoscoutSubmitPrices).GetField("<RequestObject>k__BackingField", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            reqObjField?.SetValue(sut.Object, new AutoscoutListing { CrossReferenceId = "XREF" });
+
+            // mock campaignService.GetListing y GetPutPayload (ambos se usan antes del PUT)
+            var cs = new Mock<ICampaignService>(MockBehavior.Strict);
+            cs.Setup(s => s.GetListing(client, sellerBaseUrl, listingId, It.IsAny<AutoscoutListing>()))
+              .ReturnsAsync((new AutoscoutListing(), new List<Error>()));
+            cs.Setup(s => s.GetPutPayload(It.IsAny<AutoscoutListing>(), It.IsAny<AutoscoutListing>(), true))
+              .Returns(new AutoscoutListing()); // el PUT usará este objeto
+
+            sut.Object._campaignService = cs.Object;
+
+            // act
+            var ok = await sut.Object.ModifyListing(listingId);
+
+            // assert
+            ok.Should().BeTrue();
+        }
+
+        [Fact]
+        public async Task ModifyListing_WhenPutReturnsBadRequest_ShouldThrowCommunicationException()
+        {
+            // arrange
+            var sellerBaseUrl = "https://api.example.com/customers/SELL1/listings";
+            var listingId = "EXT-2";
+            var expectedPutUrl = $"{sellerBaseUrl}/{listingId}";
+
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
+            // PUT 400
+            handler.Protected()
+                   .Setup<Task<HttpResponseMessage>>("SendAsync",
+                       ItExpr.Is<HttpRequestMessage>(r =>
+                           r.Method == HttpMethod.Put &&
+                           r.RequestUri!.ToString() == expectedPutUrl),
+                       ItExpr.IsAny<CancellationToken>())
+                   .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.BadRequest)
+                   {
+                       Content = new StringContent("{\"errors\":[{\"code\":\"E001\",\"message\":\"Bad data\"}]}", Encoding.UTF8, "application/json")
+                   });
+
+            var client = CreateHttpClient(handler);
+            var settings = new AutoscoutSettings();
+            var sut = new Mock<AutoscoutSubmitPrices>(sellerBaseUrl, client, settings, TestHelper.GetMappingDictionary()) { CallBase = true };
+            sut.Object.SetComponentSettings();
+
+            // RequestObject para logging y payload
+            var reqObjField = typeof(AutoscoutSubmitPrices).GetField("<RequestObject>k__BackingField", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            reqObjField?.SetValue(sut.Object, new AutoscoutListing { CrossReferenceId = "XREF-3" });
+
+            // mock campaignService previos al PUT
+            var cs = new Mock<ICampaignService>(MockBehavior.Strict);
+            cs.Setup(s => s.GetListing(client, sellerBaseUrl, listingId, It.IsAny<AutoscoutListing>()))
+              .ReturnsAsync((new AutoscoutListing(), new List<Error>()));
+            cs.Setup(s => s.GetPutPayload(It.IsAny<AutoscoutListing>(), It.IsAny<AutoscoutListing>(), true))
+              .Returns(new AutoscoutListing());
+
+            sut.Object._campaignService = cs.Object;
+
+            // act + assert
+            await Assert.ThrowsAsync<PartnerCommunicator.Abstractions.Exceptions.CommunicationException>(
+                () => sut.Object.ModifyListing(listingId));
+        }
+
+        [Fact]
+        public void CheckParameters_WhenMissingListingIdKey_ShouldThrow()
+        {
+            // arrange
+            var client = new HttpClient();
+            var sut = new AutoscoutSubmitPrices("-", client, new AutoscoutSettings(), TestHelper.GetMappingDictionary());
+
+            var attrs = new List<CustomAttribute> // sin ListingId
             {
-                switch (httpResponse.StatusCode)
-                {
-                    case HttpStatusCode.BadRequest:
-                        var errorArray = await httpResponse.Content.ReadAsStringAsync();
+                new CustomAttribute{ Key="OTHER", Value="X" }
+            };
 
-                        try
-                        {
-                            var errorObject = System.Text.Json.JsonSerializer.Deserialize<AutoscoutErrorResponse>(errorArray);
-                            var errorMessages = errorObject.Errors.Select(error =>
-                            {
-                                return $"{error.Code} -> {error.Message}";
-                            });
-
-                            foreach (var e in errorMessages)
-                            {
-                                Errors.Add(new Error()
-                                {
-                                    Description = e,
-                                    ErrorType = Error.Type.Error
-                                });
-                            }
-                        }
-                        catch
-                        {
-                            var content = httpResponse.ContentAsJson();
-                            Errors.Add(new Error()
-                            {
-                                Description = content,
-                                ErrorType = Error.Type.Error
-                            });
-                        }
-                        throw new CommunicationException(httpResponse.StatusCode, httpResponse.ReasonPhrase, $"Error calling to {_url} with campaignId {RequestObject?.CrossReferenceId}");
-                }
-            }
-            throw new CommunicationException(httpResponse.StatusCode, httpResponse.ReasonPhrase, $"Error calling to {_url} with campaignId {RequestObject?.CrossReferenceId}");
+            // act + assert
+            Assert.Throws<ArgumentNullException>(() => sut.CheckParameters(attrs));
         }
 
-        public override void SetComponentSettings()
+        [Fact]
+        public void CheckParameters_WhenListingIdEmpty_ShouldThrow()
         {
-            RequestUrl = _url;
-        }
+            // arrange
+            var client = new HttpClient();
+            var sut = new AutoscoutSubmitPrices("-", client, new AutoscoutSettings(), TestHelper.GetMappingDictionary());
 
-        public override async Task<bool> ProcessResult()
-        {
-            return Errors?.Count > 0
-                       ? await Task.FromResult(false)
-                       : await Task.FromResult(true);
-        }
-
-        internal void CheckParameters(List<CustomAttribute> customAttributes)
-        {
-            if (!customAttributes.Any(c => c.Key == Constants.ListingId))
-                throw new ArgumentNullException(nameof(Constants.ListingId));
-
-            var listingId = GetAttribute(Constants.ListingId, customAttributes);
-            if (string.IsNullOrWhiteSpace(listingId))
+            var attrs = new List<CustomAttribute>
             {
-                throw new ArgumentNullException(nameof(Constants.ListingId));
-            }
+                new CustomAttribute{ Key=Constants.ListingId, Value="" }
+            };
+
+            // act + assert
+            Assert.Throws<ArgumentNullException>(() => sut.CheckParameters(attrs));
         }
 
-        private string GetAttribute(string name, IEnumerable<CustomAttribute> attributes)
-            => attributes
-                ?.FirstOrDefault(a => string.Equals(a.Key, name, StringComparison.InvariantCultureIgnoreCase))
-                ?.Value ?? string.Empty;
+        [Theory]
+        [InlineData(0, false)]
+        [InlineData(2, false)]
+        [InlineData(0, true)]
+        public async Task ProcessResult_ShouldReturnFalse_WhenThereAreErrors(int errorCount, bool warningsOnly)
+        {
+            var client = new HttpClient();
+            var sut = new AutoscoutSubmitPrices("-", client, new AutoscoutSettings(), TestHelper.GetMappingDictionary());
+            // simulamos errores
+            for (int i = 0; i < errorCount; i++)
+            {
+                sut.Errors.Add(new Error { Description = "e", ErrorType = warningsOnly ? Error.Type.Warning : Error.Type.Error });
+            }
+
+            var ok = await sut.ProcessResult();
+
+            // En esta clase ProcessResult devuelve false si hay cualquier error/warning registrado.
+            (errorCount > 0 ? ok.Should().BeFalse() : ok.Should().BeTrue());
+        }
     }
 }
-
