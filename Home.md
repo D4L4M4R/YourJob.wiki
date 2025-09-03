@@ -1,74 +1,73 @@
-    [ExcludeFromCodeCoverage]
-    public class CountryDelegationInsertCommand : CountryDelegationUpdateCommand
-    {            
+using FluentValidation;
 
-        public CountryDelegationInsertCommand(bool isAmz, string awsAccessKeyId, string secretKey, string mWSAuthToken, string sellerId, 
-            string amzPayAwsAccessKeyId, string amzPaySecretKey, string amzPaySellerId, string amzPayClientId, bool active, bool canAcceptDenied, 
-            bool readOrders, string countryMarketplaceId, string marketplaceDelegationId, bool sendRequest) 
-            : base(isAmz, awsAccessKeyId, secretKey, mWSAuthToken, 
-                sellerId, amzPayAwsAccessKeyId, amzPaySecretKey, amzPaySellerId, amzPayClientId, active, canAcceptDenied, readOrders, 
-                countryMarketplaceId, sendRequest)
-        {
-            MarketplaceDelegationId = marketplaceDelegationId;
-        }
-        public string MarketplaceDelegationId { get; internal set; }
-    }
-
-[ExcludeFromCodeCoverage]
-public class CountryDelegationUpdateCommand: CommandEncryptedBase
+// 1) Validador base con TODAS las reglas comunes (AMZ)
+public abstract class CountryDelegationCommonValidator<T> : AbstractValidator<T>
+    where T : CountryDelegationUpdateCommand
 {
-    internal protected CountryDelegationUpdateCommand()
+    protected CountryDelegationCommonValidator()
     {
+        RuleFor(c => c.AwsAccessKeyId)
+            .NotEmpty().When(p => p.IsAmz)
+            .WithErrorCode("AwsAccessKeyId")
+            .WithMessage("AwsAccessKeyId mandatory with amz type");
 
+        RuleFor(c => c.MWSAuthToken)
+            .NotEmpty().When(p => p.IsAmz)
+            .WithErrorCode("MWSAuthToken")
+            .WithMessage("MWSAuthToken mandatory with amz type");
+
+        RuleFor(c => c.SellerId)
+            .NotEmpty().When(p => p.IsAmz)
+            .WithErrorCode("SellerId")
+            .WithMessage("SellerId mandatory with amz type");
+
+        RuleFor(c => c.SecretKey)
+            .NotEmpty().When(p => p.IsAmz)
+            .WithErrorCode("SecretKey")
+            .WithMessage("SecretKey mandatory with amz type");
+
+        RuleFor(c => c.AmzPayAwsAccessKeyId)
+            .NotEmpty().When(p => p.IsAmz)
+            .WithErrorCode("AmzPayAwsAccessKeyId")
+            .WithMessage("AmzPayAwsAccessKeyId mandatory with amz type");
+
+        RuleFor(c => c.AmzPayClientId)
+            .NotEmpty().When(p => p.IsAmz)
+            .WithErrorCode("AmzPayClientId")
+            .WithMessage("AmzPayClientId mandatory with amz type");
+
+        RuleFor(c => c.AmzPaySellerId)
+            .NotEmpty().When(p => p.IsAmz)
+            .WithErrorCode("AmzPaySellerId")
+            .WithMessage("AmzPaySellerId mandatory with amz type");
+
+        RuleFor(c => c.AmzPaySecretKey)
+            .NotEmpty().When(p => p.IsAmz)
+            .WithErrorCode("AmzPaySecretKey")
+            .WithMessage("AmzPaySecretKey mandatory with amz type");
     }
-      
-    public CountryDelegationUpdateCommand(bool isAmz, string awsAccessKeyId, string secretKey, string mWSAuthToken, string sellerId, string amzPayAwsAccessKeyId, 
-        string amzPaySecretKey, string amzPaySellerId, string amzPayClientId, bool active, bool canAcceptDenied, bool readOrders, string countryMarketplaceId, bool sendRequest):this()
+}
+
+// 2) UPDATE: hereda del base (no añade nada más)
+public class CountryDelegationUpdateCommandValidator
+    : CountryDelegationCommonValidator<CountryDelegationUpdateCommand>
+{
+    public CountryDelegationUpdateCommandValidator() : base() { }
+}
+
+// 3) INSERT: hereda del base y añade su campo extra
+public class CountryDelegationInsertCommandValidator
+    : CountryDelegationCommonValidator<CountryDelegationInsertCommand>
+{
+    public CountryDelegationInsertCommandValidator()
     {
-        IsAmz = isAmz;
-        AwsAccessKeyId = awsAccessKeyId;
-        SecretKey = secretKey;
-        MWSAuthToken = mWSAuthToken;
-        SellerId = sellerId;
-        AmzPayAwsAccessKeyId = amzPayAwsAccessKeyId;
-        AmzPaySecretKey = amzPaySecretKey;
-        AmzPaySellerId = amzPaySellerId;
-        AmzPayClientId = amzPayClientId;
-        Active = active;
-        CanAcceptDenied = canAcceptDenied;
-        ReadOrders = readOrders;
-        CountryMarketplaceId = countryMarketplaceId;
-        SendRequest = sendRequest;
-        Encrypt();
-    }
-
-    public string MWSAuthToken { get; internal set; }
-    public string SellerId { get; internal set; }
-    public string AmzPayAwsAccessKeyId { get; internal set; }
-    public string AmzPaySecretKey { get; internal set; }
-    public string AmzPaySellerId { get; internal set; }
-    public string AmzPayClientId { get; internal set; }
-    public bool Active { get; internal set; }
-    public bool CanAcceptDenied { get; internal set; }
-    public bool ReadOrders { get; internal set; }
-    public string CountryMarketplaceId { get; internal set; }
-    public bool IsAmz { get; internal set; }
-    public string AwsAccessKeyId { get; internal set; }
-    public string SecretKey { get; internal set; }
-    public bool SendRequest { get; internal set; }
-
-
-    private void Encrypt()
-    {
-        EncryptValues(
-            (nameof(AwsAccessKeyId)),
-            (nameof(SecretKey)),
-            (nameof(MWSAuthToken)),
-            (nameof(SellerId)),
-            (nameof(AmzPayAwsAccessKeyId)),
-            (nameof(AmzPaySecretKey)),
-            (nameof(AmzPaySellerId)),
-            (nameof(AmzPayClientId))
-            );
+        RuleFor(c => c.MarketplaceDelegationId)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty()
+                .WithErrorCode("MarketplaceDelegationId")
+                .WithMessage("MarketplaceDelegationId mandatory")
+            .Must(x => int.TryParse(x, out var val) && val > 0)
+                .WithErrorCode("MarketplaceDelegationId")
+                .WithMessage("MarketplaceDelegationId invalid value");
     }
 }
