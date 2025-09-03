@@ -1,52 +1,166 @@
-Con ese cambio hay un test que me ha dejado de funcionar:
+Ahora tengo estas dos clases que tienen la función BuildExcel repetida:
 
-        [Theory]
-        [MemberData(nameof(GetPricingCreateCommand.GetPricingCommandIndex), MemberType = typeof(GetPricingCreateCommand))]
-        public void ValidatePricingCreateCommand(int i)
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using CsvHelper;
+using CsvHelper.Configuration;
+
+namespace Infraestructure.Reports
+{
+    /// <summary>
+    /// ExcelGenerator
+    /// </summary>
+    public class ExcelGenerator
+    {
+        private CsvConfiguration CsvConfig;
+
+        /// <summary>
+        /// Constructor
+        /// </summary>
+        public ExcelGenerator()
         {
-            //Arrange
-            var input = GetPricingCreateCommand.PricingCommandsUsesCases[i];
-            var pricingCreateCommand = (PricingCreateCommand)input[0];
-            var resultIsValidexpected = (bool)input[1];
-            var errorCodeListExpected = (List<string>)input[2];
-            var errorMessageListExpected = (List<string>)input[3];
-
-            //Act
-            var result = _pricingCreateCommandValidator.TestValidate(pricingCreateCommand);
-
-            //Assert                     
-            Assert.Equal(resultIsValidexpected, result.IsValid);
-            if (result.Errors?.Any() ?? false)
+            CsvConfig = new CsvConfiguration(CultureInfo.CurrentCulture)
             {
-                for (int index = 0; index < errorMessageListExpected.Count; index++)
-                {
-                    Assert.Equal(result.Errors[index].ErrorCode, errorCodeListExpected[index].ToString());
-                    Assert.Equal(result.Errors[index].ErrorMessage, errorMessageListExpected[index].ToString());
-                }
-            }
+                HasHeaderRecord = true,
+                Delimiter = ";"
+            };
         }
 
-            public static IEnumerable<object[]> GetPricingCommandIndex
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="lines"></param>
+        /// <returns></returns>
+        public MemoryStream BuildExcel<T>(List<T> lines)
+        {
+            var memoryStream = new MemoryStream();
+            var writer = new StreamWriter(memoryStream);
+            var csvWriter = new CsvWriter(writer, CsvConfig);
+
+            var displayNames = TypeDescriptor.GetProperties(typeof(T))
+                .Cast<PropertyDescriptor>()
+                .ToDictionary(p => p.Name, p => p.DisplayName);
+
+            foreach (var name in displayNames.Values)
             {
-                get
+                csvWriter.WriteField(name);
+            }
+            csvWriter.NextRecord();
+
+            var properties = typeof(T).GetProperties();
+            foreach (var line in lines)
+            {
+                if (line != null)
                 {
-                    List<object[]> tmp = new List<object[]>();
-                    for (int i = 0; i < PricingCommandsUsesCases.Count; i++)
-                        tmp.Add(new object[] { i });
-                    return tmp;
+                    //Add a new line
+                    foreach (var prop in properties)
+                    {
+                        try
+                        {
+                            csvWriter.WriteField(prop.GetValue(line));
+                        }
+                        catch (Exception ex)
+                        {
+                            throw new Exception($"Prop {prop.Name} " + ex.InnerException?.Message);
+                        }
+                    }
+                    csvWriter.NextRecord();
                 }
             }
+            writer.Flush();
+            memoryStream.Position = 0;
+            return memoryStream;
+        }
 
-Este es el error:
+    }
+}
 
-Message: 
-Assert.Equal() Failure: Strings differ
-                       ↓ (pos 12)
-Expected: "Sale prices Type cannot be duplicated."
-Actual:   "Sale prices type cannot be duplicated."
-                       ↑ (pos 12)
 
-  Stack Trace: 
-PricingCreateCommandValidatorTest_L0.ValidatePricingCreateCommand(Int32 i) line 169
-InvokeStub_PricingCreateCommandValidatorTest_L0.ValidatePricingCreateCommand(Object, Span`1)
-MethodBaseInvoker.InvokeWithOneArg(Object obj, BindingFlags invokeAttr, Binder binder, Object[] parameters, CultureInfo culture)
+using CsvHelper;
+using CsvHelper.Configuration;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace Infraestructure.Reports
+{
+    /// <summary>
+    /// Excel reports generator
+    /// </summary>
+    /// <typeparam name="T"></typeparam>
+    public class GenericExcelReportGenerator<T> where T : class
+    {
+		private CsvConfiguration CsvConfig;
+
+		/// <summary>
+		/// Constructor
+		/// </summary>
+		public GenericExcelReportGenerator()
+		{
+			CsvConfig = new CsvConfiguration(CultureInfo.InvariantCulture)
+			{
+				HasHeaderRecord = true,
+				Delimiter = ";"
+			};
+		}
+
+		/// <summary>
+		/// Build excel
+		/// </summary>
+		/// <param name="lines"></param>
+		/// <returns></returns>
+		public MemoryStream BuildExcel(List<T> lines)
+		{
+			var memoryStream = new MemoryStream();
+			var writer = new StreamWriter(memoryStream, Encoding.UTF8);
+
+            writer.Write("\uFEFF");
+
+            var csvWriter = new CsvWriter(writer, CsvConfig);
+
+			var displayNames = TypeDescriptor.GetProperties(typeof(T))
+				.Cast<PropertyDescriptor>()
+				.ToDictionary(p => p.Name, p => p.DisplayName);
+
+			foreach (var name in displayNames.Values)
+			{
+				csvWriter.WriteField(name);
+			}
+			csvWriter.NextRecord();
+
+			var properties = typeof(T).GetProperties();
+			foreach (var line in lines)
+			{
+				if (line != null)
+				{
+					//Add a new line
+					foreach (var prop in properties)
+					{
+						try
+						{
+							csvWriter.WriteField(prop.GetValue(line));
+						}
+						catch (Exception ex)
+						{
+							throw new Exception($"Prop {prop.Name} " + ex.InnerException?.Message);
+						}
+					}
+					csvWriter.NextRecord();
+				}
+			}
+			writer.Flush();
+			memoryStream.Position = 0;
+			return memoryStream;
+		}
+	}
+}
+
+Cómo puedo refactorizarlas para quitar el código repetido?
