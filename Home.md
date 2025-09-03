@@ -1,73 +1,156 @@
-using FluentValidation;
+Necesito hacer lo mismo para estos dos validators:
 
-// 1) Validador base con TODAS las reglas comunes (AMZ)
-public abstract class CountryDelegationCommonValidator<T> : AbstractValidator<T>
-    where T : CountryDelegationUpdateCommand
-{
-    protected CountryDelegationCommonValidator()
+    public class DeleteMarketplaceMetadataCommandValidator : AbstractValidator<DeleteMarketplaceMetadataCommand>
     {
-        RuleFor(c => c.AwsAccessKeyId)
-            .NotEmpty().When(p => p.IsAmz)
-            .WithErrorCode("AwsAccessKeyId")
-            .WithMessage("AwsAccessKeyId mandatory with amz type");
+        /// <summary>
+        /// Constructor
+        /// </summary>        
+        public DeleteMarketplaceMetadataCommandValidator()
+        {
+            RuleFor(i => i.CampaignGroupId)
+                .NotNull()
+                .WithErrorCode("CampaignGroupId")
+                .WithMessage("CampaignGroupId must be included");
+            RuleFor(i => i.CampaignId)
+                .NotNull()
+                .WithErrorCode("CampaignId")
+                .WithMessage("CampaignId must be included");
+            RuleFor(i => i.OmegaId)
+                .NotNull()
+                .WithErrorCode("OmegaId")
+                .WithMessage("OmegaId must be included");
+            RuleFor(i => i.OwnerCountryCode)
+                .NotNull()
+                .WithErrorCode("OwnerCountryCode")
+                .WithMessage("OwnerCountryCode must be included");
 
-        RuleFor(c => c.MWSAuthToken)
-            .NotEmpty().When(p => p.IsAmz)
-            .WithErrorCode("MWSAuthToken")
-            .WithMessage("MWSAuthToken mandatory with amz type");
+            RuleFor(i => i.MarketplaceId)
+                .NotNull()
+                .WithErrorCode("MarketplaceId")
+                .WithMessage("MarketplaceId must be included");
 
-        RuleFor(c => c.SellerId)
-            .NotEmpty().When(p => p.IsAmz)
-            .WithErrorCode("SellerId")
-            .WithMessage("SellerId mandatory with amz type");
-
-        RuleFor(c => c.SecretKey)
-            .NotEmpty().When(p => p.IsAmz)
-            .WithErrorCode("SecretKey")
-            .WithMessage("SecretKey mandatory with amz type");
-
-        RuleFor(c => c.AmzPayAwsAccessKeyId)
-            .NotEmpty().When(p => p.IsAmz)
-            .WithErrorCode("AmzPayAwsAccessKeyId")
-            .WithMessage("AmzPayAwsAccessKeyId mandatory with amz type");
-
-        RuleFor(c => c.AmzPayClientId)
-            .NotEmpty().When(p => p.IsAmz)
-            .WithErrorCode("AmzPayClientId")
-            .WithMessage("AmzPayClientId mandatory with amz type");
-
-        RuleFor(c => c.AmzPaySellerId)
-            .NotEmpty().When(p => p.IsAmz)
-            .WithErrorCode("AmzPaySellerId")
-            .WithMessage("AmzPaySellerId mandatory with amz type");
-
-        RuleFor(c => c.AmzPaySecretKey)
-            .NotEmpty().When(p => p.IsAmz)
-            .WithErrorCode("AmzPaySecretKey")
-            .WithMessage("AmzPaySecretKey mandatory with amz type");
+        }
     }
-}
 
-// 2) UPDATE: hereda del base (no añade nada más)
-public class CountryDelegationUpdateCommandValidator
-    : CountryDelegationCommonValidator<CountryDelegationUpdateCommand>
-{
-    public CountryDelegationUpdateCommandValidator() : base() { }
-}
 
-// 3) INSERT: hereda del base y añade su campo extra
-public class CountryDelegationInsertCommandValidator
-    : CountryDelegationCommonValidator<CountryDelegationInsertCommand>
-{
-    public CountryDelegationInsertCommandValidator()
+    public class UpdateMarketplaceMetadataCommandValidator : AbstractValidator<UpdateMarketplaceMetadataCommand>
     {
-        RuleFor(c => c.MarketplaceDelegationId)
-            .Cascade(CascadeMode.Stop)
-            .NotEmpty()
-                .WithErrorCode("MarketplaceDelegationId")
-                .WithMessage("MarketplaceDelegationId mandatory")
-            .Must(x => int.TryParse(x, out var val) && val > 0)
-                .WithErrorCode("MarketplaceDelegationId")
-                .WithMessage("MarketplaceDelegationId invalid value");
+        public UpdateMarketplaceMetadataCommandValidator()
+        {
+            RuleFor(i => i.CampaignGroupId)
+                .NotNull()
+                .WithErrorCode("CampaignGroupId")
+                .WithMessage("CampaignGroupId must be included");
+            RuleFor(i => i.CampaignId)
+                .NotNull()
+                .WithErrorCode("CampaignId")
+                .WithMessage("CampaignId must be included");
+            RuleFor(i => i.OmegaId)
+                .NotNull()
+                .WithErrorCode("OmegaId")
+                .WithMessage("OmegaId must be included");
+            RuleFor(i => i.OwnerCountryCode)
+                .NotNull()
+                .WithErrorCode("OwnerCountryCode")
+                .WithMessage("OwnerCountryCode must be included");
+
+            RuleFor(i => i.MarketplaceId)
+                .NotNull()
+                .WithErrorCode("MarketplaceId")
+                .WithMessage("MarketplaceId must be included");
+
+            RuleFor(i => i.MetadataCustomization)
+                .NotNull()
+                .WithErrorCode("MetadataDictionary")
+                .WithMessage("MetadataDictionary must be included");
+
+            RuleFor(i => i.MetadataCustomization)
+				.Must(x=> x?.Count>0)
+			    .When(p => p != null)
+				.WithErrorCode("MetadataDictionary")
+                .WithMessage("MetadataDictionary should be almost one");
+
+            RuleForEach(i => i.MetadataCustomization)
+                .Must(p => Enum.IsDefined(typeof(MetadataModificationProperty.MetadataProperty), p.Key))
+                .When(p=>p!=null)
+                .WithErrorCode("MetadataDictionary")
+                .WithMessage("Metadata property key must be exists in dictionary");
+        }
     }
-}
+
+Estas son las clases que usan:
+
+    public class DeleteMarketplaceMetadataCommand : IRequest<CommandResult<UpdateMarketplaceMetadataResult>>
+    {
+        public DeleteMarketplaceMetadataCommand(
+            string marketplaceId,
+            int campaignId,
+            int campaignGroupId,
+            string ownerCountryCode,
+            string omegaId,
+            string user,
+            bool draft)
+        {
+            MarketplaceId = marketplaceId;
+            CampaignGroupId = campaignGroupId;
+            CampaignId = campaignId;
+            OwnerCountryCode = ownerCountryCode;
+            OmegaId = omegaId;
+            User = user;
+            Draft = draft;
+        }
+        public string MarketplaceId { get; set; }
+        public bool Draft { get; set; }
+        public int CampaignGroupId { get; set; }
+        public int CampaignId { get; set; }
+        public string OmegaId { get; set; }
+        public string OwnerCountryCode { get; set; }
+        public string User { get; set; }
+    }
+
+y
+
+    public record UpdateMarketplaceMetadataResult(UpdateResult Result, Dictionary<string, List<int>> OperationIds);
+
+    public class UpdateMarketplaceMetadataCommand : IRequest<CommandResult<UpdateMarketplaceMetadataResult>>
+    {
+        public UpdateMarketplaceMetadataCommand(
+            string marketplaceId,
+            Campaign campaignCosmos,
+            int campaignId,
+            int campaignGroupId,
+            string ownerCountryCode,
+            string omegaId,
+            List<MetadataModificationProperty> metadataCustomization,
+            List<MetadataModificationProperty> currentModel,
+            string user=null,
+            bool draft=false)
+        {
+            MarketplaceId = marketplaceId;
+            MetadataCustomization = metadataCustomization;
+            CampaignGroupId = campaignGroupId;
+            CampaignId = campaignId;
+            OwnerCountryCode = ownerCountryCode;
+            OmegaId = omegaId;
+            CampaignCosmos = campaignCosmos;
+            CurrentModel = currentModel;
+            User = user;
+            Draft = draft;
+        }
+        public string MarketplaceId { get; set; }
+
+        public List<MetadataModificationProperty> MetadataCustomization { get; set; }
+
+        public List<MetadataModificationProperty> CurrentModel { get; set; }
+
+        public int CampaignGroupId { get; set; }
+        public int CampaignId { get; set; }
+        public string OmegaId { get; set; }
+        public string OwnerCountryCode { get; set; }
+        public string User { get; set; }
+        public Campaign CampaignCosmos { get; set; }
+
+        public bool Draft { get; set; }
+        
+        
+    }
