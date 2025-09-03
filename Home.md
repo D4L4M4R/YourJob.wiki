@@ -1,97 +1,58 @@
-using FluentValidation;
+MarketplaceMetadataCommonValidator<T> : AbstractValidator<T> where T : DeleteMarketplaceMetadataCommand
 
-// Base para DELETE
-public abstract class DeleteMarketplaceMetadataCommonValidatorBase
-    : AbstractValidator<DeleteMarketplaceMetadataCommand>
+// QUEDA IGUAL
+public class DeleteMarketplaceMetadataCommand : IRequest<CommandResult<UpdateMarketplaceMetadataResult>>
 {
-    protected DeleteMarketplaceMetadataCommonValidatorBase()
+    public DeleteMarketplaceMetadataCommand(
+        string marketplaceId,
+        int campaignId,
+        int campaignGroupId,
+        string ownerCountryCode,
+        string omegaId,
+        string user,
+        bool draft)
     {
-        RuleFor(i => i.CampaignGroupId)
-            .GreaterThan(0)
-            .WithErrorCode("CampaignGroupId")
-            .WithMessage("CampaignGroupId must be included");
-
-        RuleFor(i => i.CampaignId)
-            .GreaterThan(0)
-            .WithErrorCode("CampaignId")
-            .WithMessage("CampaignId must be included");
-
-        RuleFor(i => i.OmegaId)
-            .NotEmpty()
-            .WithErrorCode("OmegaId")
-            .WithMessage("OmegaId must be included");
-
-        RuleFor(i => i.OwnerCountryCode)
-            .NotEmpty()
-            .WithErrorCode("OwnerCountryCode")
-            .WithMessage("OwnerCountryCode must be included");
-
-        RuleFor(i => i.MarketplaceId)
-            .NotEmpty()
-            .WithErrorCode("MarketplaceId")
-            .WithMessage("MarketplaceId must be included");
+        MarketplaceId = marketplaceId;
+        CampaignGroupId = campaignGroupId;
+        CampaignId = campaignId;
+        OwnerCountryCode = ownerCountryCode;
+        OmegaId = omegaId;
+        User = user;
+        Draft = draft;
     }
+
+    public string MarketplaceId { get; set; }
+    public bool Draft { get; set; }
+    public int CampaignGroupId { get; set; }
+    public int CampaignId { get; set; }
+    public string OmegaId { get; set; }
+    public string OwnerCountryCode { get; set; }
+    public string User { get; set; }
 }
 
-public class DeleteMarketplaceMetadataCommandValidator
-    : DeleteMarketplaceMetadataCommonValidatorBase
+// 👉 UPDATE AHORA HEREDA DE DELETE
+public class UpdateMarketplaceMetadataCommand
+    : DeleteMarketplaceMetadataCommand, IRequest<CommandResult<UpdateMarketplaceMetadataResult>>
 {
-    public DeleteMarketplaceMetadataCommandValidator() { }
-}
-
-// Base para UPDATE
-public abstract class UpdateMarketplaceMetadataCommonValidatorBase
-    : AbstractValidator<UpdateMarketplaceMetadataCommand>
-{
-    protected UpdateMarketplaceMetadataCommonValidatorBase()
+    public UpdateMarketplaceMetadataCommand(
+        string marketplaceId,
+        Campaign campaignCosmos,
+        int campaignId,
+        int campaignGroupId,
+        string ownerCountryCode,
+        string omegaId,
+        List<MetadataModificationProperty> metadataCustomization,
+        List<MetadataModificationProperty> currentModel,
+        string user = null,
+        bool draft = false)
+        : base(marketplaceId, campaignId, campaignGroupId, ownerCountryCode, omegaId, user, draft)
     {
-        RuleFor(i => i.CampaignGroupId)
-            .GreaterThan(0)
-            .WithErrorCode("CampaignGroupId")
-            .WithMessage("CampaignGroupId must be included");
-
-        RuleFor(i => i.CampaignId)
-            .GreaterThan(0)
-            .WithErrorCode("CampaignId")
-            .WithMessage("CampaignId must be included");
-
-        RuleFor(i => i.OmegaId)
-            .NotEmpty()
-            .WithErrorCode("OmegaId")
-            .WithMessage("OmegaId must be included");
-
-        RuleFor(i => i.OwnerCountryCode)
-            .NotEmpty()
-            .WithErrorCode("OwnerCountryCode")
-            .WithMessage("OwnerCountryCode must be included");
-
-        RuleFor(i => i.MarketplaceId)
-            .NotEmpty()
-            .WithErrorCode("MarketplaceId")
-            .WithMessage("MarketplaceId must be included");
+        CampaignCosmos = campaignCosmos;
+        MetadataCustomization = metadataCustomization;
+        CurrentModel = currentModel;
     }
-}
 
-public class UpdateMarketplaceMetadataCommandValidator
-    : UpdateMarketplaceMetadataCommonValidatorBase
-{
-    public UpdateMarketplaceMetadataCommandValidator()
-    {
-        RuleFor(i => i.MetadataCustomization)
-            .NotNull()
-            .WithErrorCode("MetadataDictionary")
-            .WithMessage("MetadataDictionary must be included");
-
-        RuleFor(i => i.MetadataCustomization)
-            .Must(x => x?.Count > 0)
-            .When(p => p != null)
-            .WithErrorCode("MetadataDictionary")
-            .WithMessage("MetadataDictionary should be almost one");
-
-        RuleForEach(i => i.MetadataCustomization)
-            .Must(p => Enum.IsDefined(typeof(MetadataModificationProperty.MetadataProperty), p.Key))
-            .When(p => p != null)
-            .WithErrorCode("MetadataDictionary")
-            .WithMessage("Metadata property key must be exists in dictionary");
-    }
+    public List<MetadataModificationProperty> MetadataCustomization { get; set; }
+    public List<MetadataModificationProperty> CurrentModel { get; set; }
+    public Campaign CampaignCosmos { get; set; }
 }
