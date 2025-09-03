@@ -1,29 +1,27 @@
-En este test:
+### 4.3.3 Metadata
 
-[Theory]
-[InlineData(0, false)]
-[InlineData(2, false)]
-[InlineData(0, true)]
-public async Task ProcessResult_ShouldReturnFalse_WhenThereAreErrors(int errorCount, bool warningsOnly)
-{
-    var client = new HttpClient();
-    var sut = new AutoscoutSubmitPrices("-", client, new AutoscoutSettings(), TestHelper.GetMappingDictionary());
-    // simulamos errores
-    for (int i = 0; i < errorCount; i++)
-    {
-        sut.Errors.Add(new Error { Description = "e", ErrorType = warningsOnly ? Error.Type.Warning : Error.Type.Error });
-    }
 
-    var ok = await sut.ProcessResult();
+:::mermaid
+sequenceDiagram
+    Note over DE,Omega: MarketplaceID AUT
 
-    // En esta clase ProcessResult devuelve false si hay cualquier error/warning registrado.
-    (errorCount > 0 ? ok.Should().BeFalse() : ok.Should().BeTrue());
-}
+    participant DE
+    participant Omega
+    participant autoscout24   
+    participant CMS
+    
+    DE->>+Omega: Update Campaign
+    Omega-->>-DE: OK
+   
+    Note over Omega,autoscout24: Campaign sent async.
+   
+    Omega->>+autoscout24: Get listing
+    autoscout24-->>-Omega : OK
 
-Me da error en la línea
-(errorCount > 0 ? ok.Should().BeFalse() : ok.Should().BeTrue());
+    Omega->>+CMS: Update campaign  
+    CMS-->>-Omega : OK
 
-y me dice esto:
+    Omega->>DE: Send SB message AUT publication result 
+    Omega->>DE: Send SB message CMS publication result 
 
-Severity	Code	Description	Project	File	Line	Suppression State
-Error (active)	CS0201	Only assignment, call, increment, decrement, await, and new object expressions can be used as a statement	Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests	C:\Projects\Conectors\omega-marketplaceconnector-autoscout\test\MarketplaceConnectors.Autoscout.Tests\AutoscoutSubmitPricesTest_L0.cs	251	
+:::
