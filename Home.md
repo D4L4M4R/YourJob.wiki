@@ -1,137 +1,177 @@
-import { HttpClient } from "@angular/common/http";
-import { Injectable } from "@angular/core";
-import { FormGroup } from "@angular/forms";
-import { catchError, Observable, of, Subject, switchMap, throwError } from "rxjs";
-import { EntityTrackerError } from "src/app/core/entityTrackerError";
-import { OmegaServiceBase } from "src/app/core/omegaServiceBase.service";
-import { environment } from "src/environments/environment";
-import { MasterData, MasterDataManagementTenantModel, MasterDataViewModel } from '../masterData';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { Subscription } from 'rxjs';
+import { MasterDataManagementService } from './masterData-management.service';
+import { FieldType } from 'src/app/enums/enumFieldType';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
+import { ComponentBase } from 'src/app/core/componentBase';
+import { MasterData, TenantCreateFields, TenantCreateViewModel } from '../masterData';
+import { ActivatedRoute, Router } from '@angular/router';
+import { FormArray, FormBuilder, FormGroup, Validators } from '@angular/forms';
 
-@Injectable({
-  providedIn: 'root'
+@Component({
+  selector: 'pm-create-masterData',
+  templateUrl: './create-masterData.component.html',
 })
 
-export class MasterDataManagementService extends OmegaServiceBase {
-  constructor(private http: HttpClient) {
-    super();
+export class CreateMasterDataComponent extends ComponentBase implements OnInit, OnDestroy {
+
+  sub: Subscription | undefined;
+  createSub: Subscription | undefined;
+  tenantCreateViewModel: TenantCreateViewModel = new TenantCreateViewModel();
+  masterDataForm!: FormGroup;
+
+  constructor(dialog: MatDialog,
+    private masterDataManagementService: MasterDataManagementService,
+    private route: ActivatedRoute,
+    private router: Router,
+    private fb: FormBuilder) {
+    super(dialog);
   }
 
-  private getTenantsSubject = new Subject<void>();
-  getTenantsAction$ = this.getTenantsSubject.asObservable();
-  getTenantsChanged(): void {
-    this.getTenantsSubject.next();
-  }
+  ngOnInit(): void {
 
-  getTenants$ = this.getTenantsAction$
-    .pipe
-    (
-      switchMap(() => {
+    let fieldType: string = this.route.snapshot.params['fieldType'];
+    let originTenant: string = this.route.snapshot.params['originTenant'];
+    let destinationTenant: string = this.route.snapshot.params['destinationTenant'];
 
-        let UrlPath = environment.omegaConsoleAPIUrl + "Masters/Tenants";
-
-        return this.http.get<string[]>(UrlPath)
-          .pipe(
-
-            catchError(err => this.handleHttpErrorDeclarative(err)))
-      })
+    this.masterDataForm = this.fb.group(
+      {
+        tenantName: ['', Validators.required],
+        fields: this.fb.array([this.buildFields()]),
+      }
     );
 
-  getMasterData(tenant: string, field: string, value: string): Observable<MasterDataManagementTenantModel[] | EntityTrackerError> {
+    let tenant = this.route.snapshot.paramMap.get('tenant');
+    let withValue = JSON.parse(this.route.snapshot.paramMap.get('withValue')!);
 
-    if (tenant != "") {
+    if (tenant == "New tenant with no fields") {
+      let tenantCreateFields = new TenantCreateFields();
+      tenantCreateFields.field = FieldType[FieldType.acceleration_unit_of_measure];
+      this.tenantCreateViewModel.tenantFields.push(tenantCreateFields);
 
-      let url = environment.omegaConsoleAPIUrl + "Masters/" + tenant + "?field=" + field + "&value=" + value;
-      return this.http.get<MasterDataManagementTenantModel[]>(url)
-        .pipe(
-          catchError(err => this.handleHttpError(err))
-        );
+      this.resetForm();
     }
+    else if (tenant == "New tenant") {
+      let fieldTypes = Object.values(FieldType).filter((f) => isNaN(Number(f))).sort();
+      fieldTypes.forEach(element => {
+        let tenantCreateFields = new TenantCreateFields();
+        tenantCreateFields.field = element.toString();
+        this.tenantCreateViewModel.tenantFields.push(tenantCreateFields);
+      });
 
-    else {
-      let masterDataTenantModel: MasterDataManagementTenantModel[] = [];
-      return of(masterDataTenantModel)
+      this.resetForm();
     }
-  }
-  getMastersList(field: string, tenantOrigin: string, tenantDestination: string): Observable<MasterDataViewModel[] | EntityTrackerError> {
+    else if (tenant != undefined) {
+      this.sub = this.masterDataManagementService.getMasterData(tenant, "", "").subscribe(
+        {
+          next: masterDataList => {
+            if (masterDataList instanceof EntityTrackerError) {
+              var error = <EntityTrackerError>masterDataList;
+              this.openDialog(error.friendlyMessage ?? 'Some error');
+            }
+            else {
+              masterDataList.forEach(element => {
+                let tenantCreateFields = new TenantCreateFields();
+                tenantCreateFields.field = element.field as unknown as keyof typeof FieldType;
+                tenantCreateFields.code = element.code;
+                tenantCreateFields.value = withValue ? element.value : "";
+                this.tenantCreateViewModel.tenantFields.push(tenantCreateFields);
+              });
 
-    if (field != "" && tenantOrigin != "" && tenantDestination != "") {
-
-      let url = environment.omegaConsoleAPIUrl + "MastersList/" + "?field=" + field + "&tenantOrigin=" + tenantOrigin + "&tenantDestination=" + tenantDestination;
-      return this.http.get<MasterDataViewModel[]>(url)
-        .pipe(
-          catchError(err => this.handleHttpError(err))
-        );
-    }
-
-    else {
-      let masterDataViewModel: MasterDataViewModel[] = [];
-      return of(masterDataViewModel)
-    }
-  }
-
-  updateMasterData(masterDataTenantModel: MasterDataManagementTenantModel): Observable<void | EntityTrackerError> {
-    let url = environment.omegaConsoleAPIUrl + "Masters/";
-    return this.http.put<void>(url, masterDataTenantModel)
-      .pipe(
-        catchError(err => this.handleHttpError(err))
+              this.resetForm();
+            }
+          },
+          error: (error: EntityTrackerError) => this.onSaveError(error)
+        }
       )
+    }
   }
 
-  deleteMasterData(masterDataTenantModel: MasterDataManagementTenantModel): Observable<void | EntityTrackerError> {
-    let url = `${environment.omegaConsoleAPIUrl}Masters/${masterDataTenantModel.tenant}/?field=${masterDataTenantModel.field}&code=${masterDataTenantModel.code}`;
-    return this.http.delete<void>(url)
-      .pipe(
-        catchError(err => this.handleHttpError(err))
-      )
-  }  
-  deleteMasterDataCode(masterDataTenantModel: MasterDataManagementTenantModel, code:string | undefined): Observable<void | EntityTrackerError> {
-    if(code===undefined || code==='')
+  private resetForm() {
+    this.masterDataForm.reset({
+      tenant: "",
+    });
+    this.masterDataForm.setControl('fields', this.fb.array(this.buildFieldsForMasterData(this.tenantCreateViewModel.tenantFields)));
+  }
+
+  buildFields(field: string = '', code: string = '', value: string = ''): FormGroup {
+    return this.fb.group({
+      field: [field, Validators.required],
+      code: [code, Validators.required],
+      value: [value, Validators.required]
+    });
+  }
+
+  addField(): void {
+    this.masterDataFields.push(this.buildFields());
+  }
+
+  onFieldDeleted(index: number) {
+    this.removeField(index);
+  }
+
+  private removeField(index: number): void {
+    this.masterDataFields.removeAt(index);
+  }
+
+  get masterDataFields(): FormArray {
+    return this.masterDataForm.get('fields') as FormArray;
+  }
+
+  getFormGroup(control: any): FormGroup {
+    return control as FormGroup;
+  }
+
+  buildFieldsForMasterData(fields: TenantCreateFields[]): FormGroup[] {
+    let formGroups: FormGroup[] = [];
+    if (fields) {
+      fields.forEach(element => {
+        formGroups.push(this.buildFields(element.field, element.code, element.value));
+      });
+    };
+    return formGroups;
+  }
+
+  onSubmit() {
+    if (this.masterDataForm.valid) {
+      let newMasterDataTenantModel: MasterData[] = [];
+
+      let fields = this.masterDataForm.value['fields'];
+      if (fields) {
+        fields.forEach((element: { field: string; code: string, value: string; }) => {
+          let masterData = new MasterData();
+          masterData.code = element.code;
+          masterData.field = element.field;
+          masterData.value = element.value;
+          masterData.tenant = this.masterDataForm.value['tenantName'];
+
+          newMasterDataTenantModel.push(masterData);
+        });
+      }
+      this.createSub = this.masterDataManagementService.createMasterData(newMasterDataTenantModel).subscribe(() => {
+        this.openDialog('Tenant created');
+        this.router.navigate(['masterDataManagement/'])
+      }
+      );
+
+    }
+    else {
+      this.openDialog('All parameters are required');
+    }
+  }
+
+  backToList(){
+    this.router.navigate(['masterDataManagement/'],
     {
-      return throwError(() => "code is mandatory");
-    }
-    let url = `${environment.omegaConsoleAPIUrl}Masters/${masterDataTenantModel.tenant}/?field=${masterDataTenantModel.field}&code=${masterDataTenantModel.code}`;
-    return this.http.delete<void>(url)
-      .pipe(
-        catchError(err => this.handleHttpError(err))
-      )
-  }  
-  createMasterData(newMasterDataTenantModel: MasterData[]) {
-    let url = environment.omegaConsoleAPIUrl + "Masters/";
-    return this.http.post<void>(url, newMasterDataTenantModel)
-      .pipe(
-        catchError(err => this.handleHttpError(err))
-      )
+        queryParamsHandling: "preserve"
+    });
   }
 
-  private reportRequestedSubject = new Subject<{masterDataForm: FormGroup, fieldType: string | undefined}>();
-  reportRequestedAction$ = this.reportRequestedSubject.asObservable();
-  reportRequested(masterDataForm: FormGroup, fieldType: string | undefined): void {
-    console.log('-- reportRequested() --');
-    this.reportRequestedSubject.next({masterDataForm: masterDataForm, fieldType: fieldType});
-  }
-
-  report$ = this.reportRequestedAction$
-    .pipe
-    (
-      switchMap(({masterDataForm, fieldType}) => {
-        let url = environment.omegaConsoleAPIUrl + "MasterDataReport/?field=" + fieldType + "&tenantOrigin=" + masterDataForm.value['originTenant'] + "&tenantDestination=" + masterDataForm.value['destinationTenant']
-        return this.http.get(url, { responseType: 'text', })
-          .pipe(
-            catchError(err => this.handleHttpErrorDeclarative(err))
-          )
-      })
-    );
-
-  uploadFile(uploadTenant: string, uploadFile: File, uploadDelete: Boolean, uploadDeleteField: string | undefined = undefined) {
-    let url = environment.omegaConsoleAPIUrl + "Masters/UploadMasterData/" + uploadTenant 
-              + "?deletePreviousData=" + uploadDelete
-              + (uploadDeleteField ? `&field=${uploadDeleteField}` : '');
-    let formData = new FormData();
-    formData.append('file', uploadFile);
-
-    return this.http.post<void>(url, formData)
-      .pipe(
-        catchError(err => this.handleHttpError(err))
-      )
+  ngOnDestroy(): void {
+    if (this.sub)
+      this.sub.unsubscribe();
+    if (this.createSub)
+      this.createSub.unsubscribe();
   }
 }
