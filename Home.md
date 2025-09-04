@@ -1,97 +1,320 @@
-using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Models;
-using Microsoft.Extensions.Caching.Memory;
-using PartnerCommunicator.Abstractions.Models;
-using System;
-using System.Collections.Generic;
-using System.Net.Http;
-using System.Threading.Tasks;
+Tengo este componente:
 
-namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services
-{
-    public class ModelsService : IModelsService
-    {
-        // Caché y TTL estáticos (compartidos por todas las instancias del servicio)
-        private static readonly IMemoryCache _cache = new MemoryCache(new MemoryCacheOptions());
-        private static TimeSpan _ttl = TimeSpan.FromMinutes(30);
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { Subscription } from 'rxjs';
+import { MasterDataManagementService } from './masterData-management.service';
+import { FieldType } from 'src/app/enums/enumFieldType';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
+import { ComponentBase } from 'src/app/core/componentBase';
+import { MasterData, TenantCreateFields, TenantCreateViewModel } from '../masterData';
+import { ActivatedRoute, Router } from '@angular/router';
+import { FormArray, FormBuilder, FormGroup, Validators } from '@angular/forms';
 
-        /// <summary>
-        /// Permite ajustar el TTL de la caché globalmente (opcional).
-        /// </summary>
-        public static void SetCacheTtl(TimeSpan ttl)
-        {
-            if (ttl <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(ttl));
-            _ttl = ttl;
-        }
+@Component({
+  selector: 'pm-create-masterData',
+  templateUrl: './create-masterData.component.html',
+})
 
-        /// <summary>
-        /// Limpia la caché (opcional, útil en tests).
-        /// </summary>
-        public static void ClearCache() => (_cache as MemoryCache)?.Compact(1.0);
+export class CreateMasterDataComponent extends ComponentBase implements OnInit, OnDestroy {
 
-        public virtual async Task<(List<Make>, List<Error>)> GetModels(HttpClient client, string baseUrl, string makeId = "")
-        {
-            if (string.IsNullOrEmpty(baseUrl)) throw new ArgumentNullException(nameof(baseUrl));
-            if (client is null) throw new ArgumentNullException(nameof(client));
+  sub: Subscription | undefined;
+  createSub: Subscription | undefined;
+  tenantCreateViewModel: TenantCreateViewModel = new TenantCreateViewModel();
+  masterDataForm!: FormGroup;
 
-            var errors = new List<Error>();
-            var cacheKey = BuildCacheKey(baseUrl, makeId);
+  constructor(dialog: MatDialog,
+    private masterDataManagementService: MasterDataManagementService,
+    private route: ActivatedRoute,
+    private router: Router,
+    private fb: FormBuilder) {
+    super(dialog);
+  }
 
-            // 1) Intentar cache
-            if (_cache.TryGetValue(cacheKey, out List<Make> cached))
-            {
-                return (cached, errors);
-            }
+  ngOnInit(): void {
 
-            // 2) No estaba en caché => llamada HTTP
-            var makesFilter = string.IsNullOrEmpty(makeId) ? "" : $"?makeId={makeId}";
-            var requestUri = $"{baseUrl}{makesFilter}";
-            HttpResponseMessage httpResponse = null;
+    let fieldType: string = this.route.snapshot.params['fieldType'];
+    let originTenant: string = this.route.snapshot.params['originTenant'];
+    let destinationTenant: string = this.route.snapshot.params['destinationTenant'];
 
-            try
-            {
-                httpResponse = await client.GetAsync(requestUri);
-            }
-            catch (Exception ex)
-            {
-                errors.Add(new Error
-                {
-                    Description = ex.Message,
-                    ErrorType = Error.Type.Warning
-                });
+    this.masterDataForm = this.fb.group(
+      {
+        tenantName: ['', Validators.required],
+        fields: this.fb.array([this.buildFields()]),
+      }
+    );
 
-                return (new List<Make>(), errors);
-            }
+    let tenant = this.route.snapshot.paramMap.get('tenant');
+    let withValue = JSON.parse(this.route.snapshot.paramMap.get('withValue')!);
 
-            if (httpResponse.IsSuccessStatusCode)
-            {
-                List<Make> brandsWithModels = new();
-                var responseString = await httpResponse.Content.ReadAsStringAsync();
+    if (tenant == "New tenant with no fields") {
+      let tenantCreateFields = new TenantCreateFields();
+      tenantCreateFields.field = FieldType[FieldType.acceleration_unit_of_measure];
+      this.tenantCreateViewModel.tenantFields.push(tenantCreateFields);
 
-                try
-                {
-                    var container = System.Text.Json.JsonSerializer.Deserialize<MakeContainer>(responseString);
-                    brandsWithModels = container?.Makes ?? new List<Make>();
-
-                    // 3) Guardar en caché si hay datos
-                    _cache.Set(cacheKey, brandsWithModels, _ttl);
-                }
-                catch (Exception ex)
-                {
-                    errors.Add(new Error
-                    {
-                        Description = ex.Message,
-                        ErrorType = Error.Type.Warning
-                    });
-                }
-
-                return (brandsWithModels, errors);
-            }
-
-            // No éxito HTTP => no cacheamos
-            return (new List<Make>(), errors);
-        }
-
-        private static string BuildCacheKey(string baseUrl, string makeId)
-            => $"makes::{baseUrl}::makeId={makeId ?? string.Empty}";
+      this.resetForm();
     }
+    else if (tenant == "New tenant") {
+      let fieldTypes = Object.values(FieldType).filter((f) => isNaN(Number(f))).sort();
+      fieldTypes.forEach(element => {
+        let tenantCreateFields = new TenantCreateFields();
+        tenantCreateFields.field = element.toString();
+        this.tenantCreateViewModel.tenantFields.push(tenantCreateFields);
+      });
+
+      this.resetForm();
+    }
+    else if (tenant != undefined) {
+      this.sub = this.masterDataManagementService.getMasterData(tenant, "", "").subscribe(
+        {
+          next: masterDataList => {
+            if (masterDataList instanceof EntityTrackerError) {
+              var error = <EntityTrackerError>masterDataList;
+              this.openDialog(error.friendlyMessage ?? 'Some error');
+            }
+            else {
+              masterDataList.forEach(element => {
+                let tenantCreateFields = new TenantCreateFields();
+                tenantCreateFields.field = element.field as unknown as keyof typeof FieldType;
+                tenantCreateFields.code = element.code;
+                tenantCreateFields.value = withValue ? element.value : "";
+                this.tenantCreateViewModel.tenantFields.push(tenantCreateFields);
+              });
+
+              this.resetForm();
+            }
+          },
+          error: (error: EntityTrackerError) => this.onSaveError(error)
+        }
+      )
+    }
+  }
+
+  private resetForm() {
+    this.masterDataForm.reset({
+      tenant: "",
+    });
+    this.masterDataForm.setControl('fields', this.fb.array(this.buildFieldsForMasterData(this.tenantCreateViewModel.tenantFields)));
+  }
+
+  buildFields(field: string = '', code: string = '', value: string = ''): FormGroup {
+    return this.fb.group({
+      field: [field, Validators.required],
+      code: [code, Validators.required],
+      value: [value, Validators.required]
+    });
+  }
+
+  addField(): void {
+    this.masterDataFields.push(this.buildFields());
+  }
+
+  onFieldDeleted(index: number) {
+    this.removeField(index);
+  }
+
+  private removeField(index: number): void {
+    this.masterDataFields.removeAt(index);
+  }
+
+  get masterDataFields(): FormArray {
+    return this.masterDataForm.get('fields') as FormArray;
+  }
+
+  getFormGroup(control: any): FormGroup {
+    return control as FormGroup;
+  }
+
+  buildFieldsForMasterData(fields: TenantCreateFields[]): FormGroup[] {
+    let formGroups: FormGroup[] = [];
+    if (fields) {
+      fields.forEach(element => {
+        formGroups.push(this.buildFields(element.field, element.code, element.value));
+      });
+    };
+    return formGroups;
+  }
+
+  onSubmit() {
+    if (this.masterDataForm.valid) {
+      let newMasterDataTenantModel: MasterData[] = [];
+
+      let fields = this.masterDataForm.value['fields'];
+      if (fields) {
+        fields.forEach((element: { field: string; code: string, value: string; }) => {
+          let masterData = new MasterData();
+          masterData.code = element.code;
+          masterData.field = element.field;
+          masterData.value = element.value;
+          masterData.tenant = this.masterDataForm.value['tenantName'];
+
+          newMasterDataTenantModel.push(masterData);
+        });
+      }
+      this.createSub = this.masterDataManagementService.createMasterData(newMasterDataTenantModel).subscribe(() => {
+        this.openDialog('Tenant created');
+        this.router.navigate(['masterDataManagement/'])
+      }
+      );
+
+    }
+    else {
+      this.openDialog('All parameters are required');
+    }
+  }
+
+  backToList(){
+    this.router.navigate(['masterDataManagement/'],
+    {
+        queryParamsHandling: "preserve"
+    });
+  }
+
+  ngOnDestroy(): void {
+    if (this.sub)
+      this.sub.unsubscribe();
+    if (this.createSub)
+      this.createSub.unsubscribe();
+  }
 }
+
+Con estos tests:
+
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DatePipe } from '@angular/common';
+import { ActivatedRoute } from '@angular/router';
+import { of } from 'rxjs';
+import { CreateMasterDataComponent } from './create-masterData.component';
+import { MasterDataManagementService } from './masterData-management.service';
+import { MasterDataManagementTenantModel } from '../masterData';
+import { FormArray } from '@angular/forms';
+import { ComponentTestBase } from 'src/app/testing/componentTestBase';
+import { MockAddTenantMasterDataComponent } from 'src/app/testing/mockComponents';
+
+describe('CreateMasterDataComponent with New tenant with no fields', () => {
+  let component: CreateMasterDataComponent;
+  let fixture: ComponentFixture<CreateMasterDataComponent>;
+
+  beforeEach(async () => {
+    
+    ComponentTestBase.configureTestingModule(
+      //Declarations
+      [CreateMasterDataComponent,MockAddTenantMasterDataComponent],
+      //Providers
+      [
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: {get: () => 'mockMarketplaceId'} ,
+            snapshot: {
+              paramMap: {get: (key:string) => {
+                if(key==='tenant') return "New tenant with no fields";
+                return null;
+              }} ,
+              params:{}
+            }
+          }
+        }       
+      ]
+    );     
+
+    fixture = TestBed.createComponent(CreateMasterDataComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });  
+});
+describe('CreateMasterDataComponent with New tenant', () => {
+  let component: CreateMasterDataComponent;
+  let fixture: ComponentFixture<CreateMasterDataComponent>;
+  beforeEach(async () => {
+
+
+    ComponentTestBase.configureTestingModule(
+      //Declarations
+      [CreateMasterDataComponent,MockAddTenantMasterDataComponent],
+      //Providers
+      [
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: {get: () => 'mockMarketplaceId'} ,
+            snapshot: {
+              paramMap: {get: (key:string) => {
+                if(key==='tenant') return "New tenant";
+                return null;
+              }} ,
+              params:{}
+            }
+          }
+        }
+      ]
+    );    
+
+    fixture = TestBed.createComponent(CreateMasterDataComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });  
+});
+
+describe('CreateMasterDataComponent with existing tenant', () => {
+  let component: CreateMasterDataComponent;
+  let fixture: ComponentFixture<CreateMasterDataComponent>;
+  let mockService: jasmine.SpyObj<MasterDataManagementService>;
+  beforeEach(async () => {
+    mockService = jasmine.createSpyObj('MasterDataManagementService', ['getMasterData','createMasterData']);
+    mockService.getMasterData.and.returnValue(of([{}] as MasterDataManagementTenantModel[])); 
+    mockService.createMasterData.and.returnValue(of()); 
+
+
+    ComponentTestBase.configureTestingModule(
+      //Declarations
+      [CreateMasterDataComponent,MockAddTenantMasterDataComponent],
+      //Providers
+      [
+        { provide: MasterDataManagementService, useValue: mockService },
+        DatePipe,     
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: {get: () => 'mockMarketplaceId'} ,
+            snapshot: {
+              paramMap: {get: (key:string) => {
+                if(key==='tenant') return "ES";
+                return null;
+              }} ,
+              params:{}
+            }
+          }
+        }
+      ]
+    );     
+
+    fixture = TestBed.createComponent(CreateMasterDataComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });  
+
+  it('should call service on submit', () => {
+
+    component.masterDataForm.controls['tenantName'].setValue('ES');
+    let items = component.masterDataForm.get('fields') as FormArray;
+    items.clear();
+    items.push(component.buildFields("field","code","value"))
+    component.onSubmit();
+    expect(mockService.createMasterData).toHaveBeenCalled();
+  }); 
+});
+
+Y necesito añadir tests para las funciones uploadMasterData, handleFileInput, deleteTenant, onPerformSearch y fillTenantsAdmin
