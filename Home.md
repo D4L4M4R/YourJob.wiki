@@ -95,4 +95,69 @@ describe('CreateMasterDataComponent behaviors', () => {
     expect(groups[1].get('code')?.value).toBe('X3');
   });
 
-  it('should return the same F
+  it('should return the same FormGroup from getFormGroup', () => {
+    setup('New tenant with no fields');
+    const g = component.buildFields('Brand', 'BMW', '');
+    expect(component.getFormGroup(g)).toBe(g);
+  });
+
+  it('should submit when form is valid, call service, open dialog and navigate', () => {
+    setup('New tenant with no fields');
+    spyOn<any>(component, 'openDialog').and.stub();
+
+    component.masterDataForm.get('tenantName')?.setValue('ES');
+    const arr = component.masterDataFields;
+    arr.clear();
+    arr.push(component.buildFields('Brand', 'BMW', 'B M W'));
+
+    component.onSubmit();
+
+    expect(service.createMasterData).toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledWith(['masterDataManagement/']);
+  });
+
+  it('should not submit when form is invalid and show error dialog', () => {
+    setup('New tenant with no fields');
+    spyOn<any>(component, 'openDialog').and.stub();
+
+    // tenantName is required; keep it empty to force invalid form
+    component.masterDataForm.get('tenantName')?.setValue('');
+
+    component.onSubmit();
+
+    expect(service.createMasterData).not.toHaveBeenCalled();
+    expect((component as any).openDialog).toHaveBeenCalledWith('All parameters are required');
+  });
+
+  it('should navigate back to list preserving query params when backToList is called', () => {
+    setup('New tenant');
+    component.backToList();
+    expect(router.navigate).toHaveBeenCalledWith(['masterDataManagement/'], { queryParamsHandling: 'preserve' });
+  });
+
+  it('should unsubscribe sub and createSub on ngOnDestroy if present', () => {
+    setup('ES', 'false', of([]));
+    // force subscriptions so we can assert unsubscribe
+    (component as any).sub = service.getMasterData('ES', '', '').subscribe();
+    (component as any).createSub = service.createMasterData([] as any).subscribe();
+    const s1 = (component as any).sub;
+    const s2 = (component as any).createSub;
+    spyOn(s1, 'unsubscribe').and.callThrough();
+    spyOn(s2, 'unsubscribe').and.callThrough();
+
+    component.ngOnDestroy();
+
+    expect(s1.unsubscribe).toHaveBeenCalled();
+    expect(s2.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('should show friendly error dialog when service returns EntityTrackerError on init', () => {
+    const err = new EntityTrackerError();
+    err.friendlyMessage = 'Some error';
+    setup('ES', 'false', of(err as any));
+    const spyOpen = spyOn<any>(component, 'openDialog').and.stub();
+
+    // ngOnInit already ran in setup via detectChanges()
+    expect(spyOpen).toHaveBeenCalledWith('Some error');
+  });
+});
