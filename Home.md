@@ -1,461 +1,3 @@
-De este componente:
-
-import { Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges } from '@angular/core';
-import { PricingService } from '../../pricing-modification.service';
-import { FormArray, FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
-import { MatDialog } from '@angular/material/dialog';
-import { ComponentBase } from 'src/app/core/componentBase';
-import { Observable, Subscription } from 'rxjs';
-import { ConfirmDialogSimplyComponent } from 'src/app/shared/confirm-dialog-simply/confirm-dialog-simply.component';
-import { MasterData } from 'src/app/masterData/masterData';
-import { EditingPricingData, FormStatusByType, LoanDetail, PricingDetail, PricingDetailBase, SalePriceDetail } from '../../../campaign-detail';
-import { FormStatus } from 'src/app/images-modification/ImagesModificationEntity';
-import { PricingType } from 'src/app/enums/pricingType';
-
-@Component({
-  selector: 'pm-pricing-edit',
-  templateUrl: './pricing-edit.component.html',
-  styleUrls: ['./pricing-edit.component.css']
-})
-export class PricingEditComponent extends ComponentBase implements OnInit, OnDestroy {
-  @Input() vat: number = 0; //%
-  @Input() currency: string = "EUR";
-  @Input() mileageUnits: MasterData[] = [];
-  @Input() pricingType!: PricingType;
-  @Input() disabled: boolean = false;
-  @Input() form!: FormGroup;
-
-  @Output() onAddItem = new EventEmitter();
-  @Output() onCancelEdit = new EventEmitter();
-  @Output() onSaveItem = new EventEmitter<PricingDetailBase>();
-
-  PricingType = PricingType;
-  editingPricing: PricingDetailBase | undefined;
-
-  currencyTranslated: string = this.currency === "EUR" ? "€" : this.currency;
-  termsInMonthsSuggestion: string[] = ["12", "24", "36", "48"];
-  annualMileageSuggestion: string[] = ["5000", "10000", "15000", "20000"];
-  validateMaxDownPaymentMessage: string = "";
-  suggestTotalAmountToBePaid: string = "";
-  suggestMonthFeeExcludingTaxes: string = "";
-  currentEditingItemId: string = "";
-
-  private sub: Subscription | undefined;
-  private sub2: Subscription | undefined;
-  private sub3: Subscription | undefined;
-  private sub4: Subscription | undefined;
-  private sub5: Subscription | undefined;
-  private sub6: Subscription | undefined;
-  status: FormStatus = FormStatus.Read;
-  formStatus = FormStatus;
-  currentIndex: number = -1;
-  constructor(dialog: MatDialog, private fb: FormBuilder, private pricingService: PricingService) {
-    super(dialog);
-  }
-
-  ngOnInit(): void {
-    this.sub2 = this.form.get("monthFee")?.valueChanges.subscribe(() => {
-      this.configureMonthFeeExcludingTaxes();
-      this.configureTotalAmountToBePaid();
-      this.updateDownPaymentValidation();
-    });
-
-    this.sub6 = this.form.get("vat")?.valueChanges.subscribe(() => {
-      this.configureMonthFeeExcludingTaxes();
-    });
-
-    this.sub3 = this.form.get('downPayment')?.valueChanges.subscribe(() => this.configureTotalAmountToBePaid());
-    this.sub4 = this.form.get('termInMonths')?.valueChanges.subscribe(() => {
-      this.configureTotalAmountToBePaid();
-      this.updateDownPaymentValidation();
-    });
-
-    this.sub = this.pricingService.editingPricingIdAction$.subscribe(
-      (data: EditingPricingData) => {
-        if (data.type === this.pricingType) {
-          this.currentIndex = data.index;
-          this.editingPricing = data.data;
-          this.initializeData();
-        }
-      }
-    );
-    this.sub5 = this.pricingService.formStatusAction$.subscribe(
-      (data: FormStatusByType) => {
-        if (data.type === this.pricingType)
-          this.status = data.formStatus;
-      }
-    );
-
-
-    this.initializeData();
-    if (this.disabled) {
-      this.form.disable()
-    }
-  }
-  ngOnDestroy(): void {
-    if (this.sub)
-      this.sub.unsubscribe();
-    if (this.sub2)
-      this.sub2.unsubscribe();
-    if (this.sub3)
-      this.sub3.unsubscribe();
-    if (this.sub4)
-      this.sub4.unsubscribe();
-    if (this.sub5)
-      this.sub5.unsubscribe();
-    if (this.sub6)
-      this.sub6.unsubscribe();
-  }
-
-  onPricingAdding() {
-    if (this.currentEditingItemId) {
-      this.openConfirmDialog('There is a price under edition. Discard changes and add new price?', "Add new price").subscribe((response) => {
-        if (response) {
-          this.onAddItem.next(null);
-        }
-      });
-    }
-    else {
-      this.onAddItem.next(null);
-    }
-  }
-
-  savePricing(): void {
-    if (this.form?.valid) {
-      //Recalculate computed data
-      if (this.pricingType == PricingType.sale) {
-        if (!this.checkDuplicateSalePricing() && !this.checkDuplicateSaleType() && !this.checkDuplicateSaleId()) {
-          const pricingData = this.form.value as SalePriceDetail;
-
-          this.saveItem(pricingData);
-        }
-        else
-          return;
-      }
-      else {
-        if (!this.checkDuplicateLeaseLoanPricing() && !this.checkDuplicateLeaseLoanId()) {
-          const pricingData = this.form.value as PricingDetail;
-
-          if (pricingData.monthFee) {
-            const vat = this.form.get('vat')?.value;
-            pricingData.monthFeeExcludingTaxes = this.getMonthFeeExcludingTaxes(pricingData.monthFee, vat);
-          }
-
-          this.saveItem(pricingData);
-        }
-      }
-
-      this.stopEditing();
-    }
-    else {
-      this.markAllAsTouched();
-    }
-  }
-
-  private saveItem(pricingData: PricingDetailBase): void {
-    if (this.status === FormStatus.New) {
-      this.onSaveItem.next(pricingData);
-    }
-    else if (this.status === FormStatus.Edit) {
-      if (pricingData)
-        this.onSaveItem.next(pricingData);
-    }
-  }
-
-  markAllAsTouched() {
-    if (this.form) {
-      Object.keys(this.form.controls).forEach(field => {
-        const control = this.form.get(field);
-        control?.markAsTouched({ onlySelf: true });
-      });
-    }
-  }
-
-  cancel(): void {
-    if (this.form.dirty) {
-      this.openConfirmDialog('If you cancel, the changes will lost. Are you sure?', "Continue").subscribe((response) => {
-        if (response) {
-          this.stopEditing();
-          this.onCancelEdit.next(null);
-        }
-      });
-    }
-    else {
-      this.stopEditing();
-      this.onCancelEdit.next(null);
-    }
-  }
-
-  private initializeData(): void {
-    if (this.pricingType == PricingType.loan) {
-      this.form.get('debitInterest')?.clearValidators();
-      this.form.get('debitInterest')?.setValidators([Validators.required]);
-
-      this.form.get('effectiveInterest')?.clearValidators();
-      this.form.get('effectiveInterest')?.setValidators([Validators.required]);
-
-      this.form.get('annualMileageUnit')?.clearValidators();
-      this.form.get('yearKms')?.clearValidators();
-
-      this.form.updateValueAndValidity();
-    }
-
-    if (this.status === FormStatus.Edit && this.editingPricing) {
-      if (this.pricingType == PricingType.sale) {
-        const actualEditingPricing = this.editingPricing as SalePriceDetail;
-
-        this.form.patchValue({
-          pricingId: actualEditingPricing.pricingId,
-          price: actualEditingPricing.price,
-          priceExcludingTaxes: actualEditingPricing.priceExcludingTaxes,
-          type: actualEditingPricing.type,
-          vat: this.vat
-        });
-      }
-      else {
-        const actualEditingPricing = this.editingPricing as PricingDetail;
-
-        let annualMileageValue = this.valueIsInMasterData(actualEditingPricing.annualMileageUnit, this.mileageUnits) ? actualEditingPricing.annualMileageUnit : null;
-        this.form.patchValue({
-          pricingId: actualEditingPricing.pricingId,
-          annualMileageUnit: annualMileageValue,
-          yearKms: actualEditingPricing.yearKms,
-          termInMonths: actualEditingPricing.termInMonths,
-          monthFee: actualEditingPricing.monthFee,
-          monthFeeExcludingTaxes: actualEditingPricing.monthFeeExcludingTaxes,
-          debitInterest: actualEditingPricing.debitInterest,
-          effectiveInterest: actualEditingPricing.effectiveInterest,
-          totalAmountToBePaid: actualEditingPricing.totalAmountToBePaid,
-          excessMileageRate: actualEditingPricing.excessMileageRate,
-          underMileageRate: actualEditingPricing.underMileageRate,
-          serviceRates: actualEditingPricing.serviceRates,
-          downPayment: actualEditingPricing.downPayment,
-          vat: this.vat
-        });
-
-        this.configureMonthFeeExcludingTaxes();
-        this.configureTotalAmountToBePaid();
-        this.updateDownPaymentValidation();
-      }
-
-    }
-  }
-
-  private stopEditing(): void {
-    this.form.reset();
-  }
-
-  private configureMonthFeeExcludingTaxes(): void {
-    const monthFee = this.form.get('monthFee')?.value;
-    const vat = this.form.get('vat')?.value;
-    const monthFeeExcludingTaxes = this.getMonthFeeExcludingTaxes(monthFee, vat);
-
-    this.suggestMonthFeeExcludingTaxes = `* Suggestion: ${monthFeeExcludingTaxes} *`;
-  }
-
-  private getMonthFeeExcludingTaxes(monthFee: number, vat: number): number {
-    const monthFeeExcludingTaxes = monthFee ? monthFee / (1 + vat) : 0;
-    const monthFeeExcludingTaxesRounded = parseFloat(monthFeeExcludingTaxes.toFixed(2));
-
-    return monthFeeExcludingTaxesRounded;
-  }
-
-  private configureTotalAmountToBePaid(): void {
-    const monthFee = this.form.get('monthFee')?.value;
-    const termInMonths = this.form.get('termInMonths')?.value;
-    const downPayment = this.form.get('downPayment')?.value;
-    const totalAmountToBePaid = this.getTotalAmountToBePaid(monthFee, termInMonths, downPayment);
-
-    this.suggestTotalAmountToBePaid = `* Suggestion: ${totalAmountToBePaid} *`;
-  }
-
-  private getTotalAmountToBePaid(monthFee: number, termInMonths: number, downPayment: number): number {
-    const totalAmountToBePaid = (monthFee && termInMonths)
-      ? ((monthFee * termInMonths) - downPayment)
-      : 0;
-    const totalAmountToBePaidRounded = parseFloat(totalAmountToBePaid.toFixed(2));
-
-    return totalAmountToBePaidRounded > 0 ? totalAmountToBePaidRounded : 0;
-  }
-
-  private updateDownPaymentValidation(): void {
-    const monthFee = this.form.get('monthFee')?.value;
-    const termInMonths: number = this.form.get('termInMonths')?.value;
-    const maxDownPayment = monthFee * termInMonths;
-
-    this.form.get('downPayment')?.clearValidators();
-    this.form.get('downPayment')?.setValidators([Validators.min(0), Validators.max(maxDownPayment)]);
-    this.form.updateValueAndValidity();
-
-    this.validateMaxDownPaymentMessage = maxDownPayment.toString();
-  }
-
-  compareItem(price: PricingDetail, downPayment: number | undefined, yearKms: number | undefined, termInMonths: number | undefined): boolean {
-    return (price.downPayment ?? 0) === downPayment &&
-      (price.yearKms ?? 0) === yearKms &&
-      (price.termInMonths ?? 0) === termInMonths;
-  }
-
-  compareLoanItem(price: LoanDetail, downPayment: number | undefined, yearKms: number | undefined, termInMonths: number | undefined): boolean {
-    return (price.downPayment ?? 0) === downPayment &&
-      (price.termInMonths ?? 0) === termInMonths;
-  }
-
-  private get currentPricings(): PricingDetail[] {
-    let salePrices: PricingDetail[] = [];
-    let leasePrices = this.form!.parent!.get('lease') as FormArray;
-    let pricingDetails = this.extractPricingDetail(leasePrices);
-    return [...pricingDetails];
-  }
-
-  private get currentLoanPricings(): LoanDetail[] {
-    let loanPrices = this.form!.parent!.get('loan') as FormArray;
-    let pricingDetailsLoan = this.extractLoanPricingDetail(loanPrices);
-    return [...pricingDetailsLoan];
-  }
-
-  private extractPricingDetail(formArray: FormArray): PricingDetail[] {
-    return (formArray.value as PricingDetail[]);
-  }
-
-  private extractLoanPricingDetail(formArray: FormArray): LoanDetail[] {
-    return (formArray.value as LoanDetail[]);
-  }
-
-  checkDuplicateLeaseLoanPricing(): boolean {
-    const downPayment: number | undefined = Number(this.form.get('downPayment')?.value ?? 0);
-    const yearKms: number | undefined = Number(this.form.get('yearKms')?.value ?? 0);
-    const termInMonths: number | undefined = Number(this.form.get('termInMonths')?.value ?? 0);
-    if (this.pricingType == PricingType.lease) {
-      let duplicatedLoan = this.currentLoanPricings.some((pricingDetail: LoanDetail, _) => {
-        return this.compareLoanItem(pricingDetail, downPayment, yearKms, termInMonths);
-      });
-      let duplicatedLease = this.currentPricings.some((pricingDetail: PricingDetail, index) => {
-        return (index !== this.currentIndex && this.compareItem(pricingDetail, downPayment, yearKms, termInMonths));
-      });
-      return duplicatedLease || duplicatedLoan;
-    }
-    else if (this.pricingType == PricingType.loan) {
-      let duplicatedLease = this.currentPricings.some((pricingDetail: PricingDetail, _) => {
-        return this.compareItem(pricingDetail, downPayment, yearKms, termInMonths);
-      });
-      let duplicatedLoan = this.currentLoanPricings.some((pricingDetail: LoanDetail, index) => {
-        return (index !== this.currentIndex && this.compareLoanItem(pricingDetail, downPayment, yearKms, termInMonths));
-      });
-      return duplicatedLease || duplicatedLoan;
-    }
-    else
-      return false;
-  }
-
-  checkDuplicateSalePricing(): boolean {
-    const price = Number(this.form.get('price')?.value ?? 0);
-
-    const salePricesArray = this.form?.parent?.get('sale') as FormArray;
-    if (!salePricesArray) return false;
-
-    const duplicated = salePricesArray.controls.some((ctrl, index) => {
-      if (index === this.currentIndex) return false;
-      return Number(ctrl.get('price')?.value ?? 0) === price;
-    });
-
-    if (duplicated) {
-      this.openConfirmDialog('A sale with the same price already exists.', 'Ok', false);
-    }
-
-    return duplicated;
-  }
-
-
-  checkDuplicateSaleType(): boolean {
-    const type = this.form.get('type')?.value;
-
-    const salePricesArray = this.form?.parent?.get('sale') as FormArray;
-    if (!salePricesArray) return false;
-
-    const duplicated = salePricesArray.controls.some((ctrl, index) => {
-      if (index === this.currentIndex) return false;
-      return ctrl.get('type')?.value === type;
-    });
-
-    if (duplicated) {
-      this.openConfirmDialog(`A sale with the same type ${type} already exists.`, 'Ok', false);
-    }
-
-    return duplicated;
-  }
-
-  checkDuplicateSaleId(): boolean {
-    const pricingId = this.form.get('pricingId')?.value?.trim();
-    if (!pricingId) return false;
-
-    const salePricesArray = this.form?.parent?.get('sale') as FormArray;
-    if (!salePricesArray) return false;
-
-    const duplicated = salePricesArray.controls.some((ctrl, index) => {
-      if (index === this.currentIndex) return false;
-      const otherId = ctrl.get('pricingId')?.value?.trim();
-      return otherId === pricingId;
-    });
-
-    if (duplicated) {
-      this.openConfirmDialog('A sale with the same pricingId already exists.', 'Ok', false);
-    }
-
-    return duplicated;
-  }
-
-  checkDuplicateLeaseLoanId(): boolean {
-    let salePriceString: string = '';
-    let salePrice = this.form!.parent?.get('sale')?.get('pricingId');
-    if (salePrice && salePrice.value) {
-      salePriceString = salePrice.value;
-    }
-    const pricingId: string = this.form.get('pricingId')?.value;
-    if (this.pricingType == PricingType.lease) {
-      let duplicatedOther = this.currentLoanPricings.some((pricingDetail: LoanDetail, index) => {
-        return (pricingDetail.pricingId === pricingId);
-      });
-      let duplicated = this.currentPricings.some((pricingDetail: PricingDetail, index) => {
-        return (index !== this.currentIndex && pricingDetail.pricingId === pricingId);
-      });
-      return duplicated || duplicatedOther || pricingId === salePriceString;
-    }
-    else if (this.pricingType == PricingType.loan) {
-      let duplicatedOther = this.currentPricings.some((pricingDetail: PricingDetail, index) => {
-        return (pricingDetail.pricingId === pricingId);
-      });
-      let duplicated = this.currentLoanPricings.some((pricingDetail: LoanDetail, index) => {
-        return (index !== this.currentIndex && pricingDetail.pricingId === pricingId);
-      });
-      return duplicated || duplicatedOther || pricingId === salePriceString;
-    } else {
-      return false;
-    }
-  }
-
-  private openConfirmDialog(message: string, textButtonAccept: string, showNoButton: boolean = true): Observable<boolean> {
-    const dialogRef = this.dialog.open(ConfirmDialogSimplyComponent, {
-      width: '250px',
-      data: { title: 'Confirm', message, textButtonAccept, showNoButton }
-    });
-
-    return dialogRef.afterClosed();
-  }
-
-  private valueIsInMasterData(value: string | undefined, masterDataValues: MasterData[]): boolean {
-    if (masterDataValues) {
-      return masterDataValues.some(unit => {
-        return unit.value == value;
-      });
-    }
-
-    return false;
-  }
-}
-
-Tengo estos tests:
-
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { PricingEditComponent } from './pricing-edit.component';
@@ -467,29 +9,52 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { FormStatus } from 'src/app/images-modification/ImagesModificationEntity';
 import { PricingType } from 'src/app/enums/pricingType';
+import { of, Subject } from 'rxjs';
+import { EditingPricingData, FormStatusByType } from 'src/app/campaign-modification/campaign-detail';
+
+// ---------- Fake service para controlar las emisiones ----------
+class FakePricingService {
+  editingPricingIdAction$ = new Subject<EditingPricingData>();
+  formStatusAction$ = new Subject<FormStatusByType>();
+}
 
 describe('PricingEditComponent', () => {
   let component: PricingEditComponent;
   let fixture: ComponentFixture<PricingEditComponent>;
   let fb: FormBuilder;
   let md: MatDialog;
-  let ps: PricingService;
+  let ps: FakePricingService;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       declarations: [PricingEditComponent],
       imports: [ReactiveFormsModule, MatDialogModule],
-      providers: [MatDialog, FormBuilder, PricingService, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+      providers: [
+        MatDialog,
+        FormBuilder,
+        { provide: PricingService, useClass: FakePricingService },
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting()
+      ]
     }).compileComponents();
     fb = TestBed.inject(FormBuilder);
     md = TestBed.inject(MatDialog);
-    ps = TestBed.inject(PricingService);
+    ps = TestBed.inject(PricingService) as unknown as FakePricingService;
   });
 
   beforeEach(() => {
     fixture = TestBed.createComponent(PricingEditComponent);
     component = fixture.componentInstance;
-    component.form = new FormGroup({ monthFee: new FormControl(), vat: new FormControl(), downPayment: new FormControl(), termInMonths: new FormControl() });
+    component.form = new FormGroup({
+      monthFee: new FormControl(),
+      vat: new FormControl(),
+      downPayment: new FormControl(),
+      termInMonths: new FormControl()
+    });
+
+    // Spy global único para todos los tests
+    spyOn(md, 'open').and.returnValue({ afterClosed: () => of(true) } as any);
+
     fixture.detectChanges();
   })
 
@@ -781,7 +346,6 @@ describe('PricingEditComponent', () => {
     expect(component.markAllAsTouched).toHaveBeenCalled();
   });
 
-  
   it('should return early if duplicate lease/loan pricing is detected', () => {
     const formValue = {
       vat: 0.21,
@@ -959,6 +523,145 @@ describe('PricingEditComponent', () => {
     expect(result).toBeFalse();
   });
 
-});
+  // ---------------- NUEVOS TESTS ----------------
 
-Y necesito cubrir los métodos initializeData, checkDuplicateLeaseLoanPricing (el if (this.pricingType == PricingType.loan)), checkDuplicateLeaseLoanId (el if (this.pricingType == PricingType.loan)) y el subscribe this.sub = this.pricingService.editingPricingIdAction$.subscribe
+  it('initializeData (loan) debe poner validadores y parchar valores cuando status=Edit', () => {
+    component.pricingType = PricingType.loan;
+    component.vat = 0.21;
+
+    component.form = new FormGroup({
+      pricingId: new FormControl(),
+      annualMileageUnit: new FormControl(),
+      yearKms: new FormControl(),
+      termInMonths: new FormControl(),
+      monthFee: new FormControl(),
+      monthFeeExcludingTaxes: new FormControl(),
+      debitInterest: new FormControl(),
+      effectiveInterest: new FormControl(),
+      totalAmountToBePaid: new FormControl(),
+      excessMileageRate: new FormControl(),
+      underMileageRate: new FormControl(),
+      serviceRates: new FormControl(),
+      downPayment: new FormControl(),
+      vat: new FormControl()
+    });
+
+    component['status'] = FormStatus.Edit;
+    component['editingPricing'] = {
+      pricingId: 'P1',
+      annualMileageUnit: 'KM',
+      yearKms: 10000,
+      termInMonths: 24,
+      monthFee: 121,
+      monthFeeExcludingTaxes: 100,
+      debitInterest: 3.5,
+      effectiveInterest: 4.2,
+      totalAmountToBePaid: 1000,
+      excessMileageRate: 0.1,
+      underMileageRate: 0.05,
+      serviceRates: [],
+      downPayment: 0
+    } as PricingDetail;
+
+    component.mileageUnits = [{ value: 'KM', code: '1', field: undefined, tenant: undefined, id: undefined }];
+
+    (component as any).initializeData();
+
+    expect(component.form.get('debitInterest')?.hasValidator(Validators.required)).toBeTrue();
+    expect(component.form.get('effectiveInterest')?.hasValidator(Validators.required)).toBeTrue();
+
+    expect(component.form.get('annualMileageUnit')?.hasValidator(Validators.required)).toBeFalse();
+    expect(component.form.get('yearKms')?.hasValidator(Validators.required)).toBeFalse();
+
+    expect(component.form.get('pricingId')?.value).toBe('P1');
+    expect(component.form.get('annualMileageUnit')?.value).toBe('KM');
+    expect(component.form.get('yearKms')?.value).toBe(10000);
+    expect(component.form.get('termInMonths')?.value).toBe(24);
+    expect(component.form.get('vat')?.value).toBe(0.21);
+  });
+
+  it('checkDuplicateLeaseLoanPricing (loan) devuelve true si hay duplicado en lease o loan (≠ currentIndex)', () => {
+    component.pricingType = PricingType.loan;
+    component['currentIndex'] = 1;
+
+    component.form = new FormGroup({
+      downPayment: new FormControl(500),
+      yearKms: new FormControl(15000),
+      termInMonths: new FormControl(36)
+    });
+
+    const leaseArray = new FormArray([
+      new FormGroup({ downPayment: new FormControl(500), yearKms: new FormControl(15000), termInMonths: new FormControl(36) }) // dup en lease
+    ]);
+    const loanArray = new FormArray([
+      new FormGroup({ downPayment: new FormControl(999), termInMonths: new FormControl(12) }),
+      new FormGroup({ downPayment: new FormControl(500), termInMonths: new FormControl(36) }) // idx 1 == currentIndex → NO cuenta
+    ]);
+
+    component.form.setParent(new FormGroup({ lease: leaseArray, loan: loanArray }));
+
+    const result = component.checkDuplicateLeaseLoanPricing();
+    expect(result).toBeTrue(); // por el duplicado en lease
+  });
+
+  it('checkDuplicateLeaseLoanPricing (loan) detecta duplicado en loan con índice distinto al actual', () => {
+    component.pricingType = PricingType.loan;
+    component['currentIndex'] = 0;
+
+    component.form = new FormGroup({
+      downPayment: new FormControl(500),
+      yearKms: new FormControl(15000),
+      termInMonths: new FormControl(36)
+    });
+
+    const leaseArray = new FormArray([]);
+    const loanArray = new FormArray([
+      new FormGroup({ downPayment: new FormControl(111), termInMonths: new FormControl(12) }),
+      new FormGroup({ downPayment: new FormControl(500), termInMonths: new FormControl(36) }) // dup en idx 1 (≠ currentIndex)
+    ]);
+
+    component.form.setParent(new FormGroup({ lease: leaseArray, loan: loanArray }));
+
+    expect(component.checkDuplicateLeaseLoanPricing()).toBeTrue();
+  });
+
+  it('checkDuplicateLeaseLoanId (loan) devuelve true si hay id duplicado en lease o sale (loan mismo índice no cuenta)', () => {
+    component.pricingType = PricingType.loan;
+    component['currentIndex'] = 1;
+
+    const pricingId = 'DUP-ID';
+    component.form = new FormGroup({ pricingId: new FormControl(pricingId) });
+
+    const leaseArray = new FormArray([
+      new FormGroup({ pricingId: new FormControl(pricingId) }) // dup en lease
+    ]);
+    const loanArray = new FormArray([
+      new FormGroup({ pricingId: new FormControl('OTHER') }),
+      new FormGroup({ pricingId: new FormControl(pricingId) }) // idx 1 == currentIndex → NO cuenta
+    ]);
+    const saleGroup = new FormGroup({ pricingId: new FormControl(pricingId) }); // dup en sale
+
+    component.form.setParent(new FormGroup({ lease: leaseArray, loan: loanArray, sale: saleGroup }));
+
+    expect(component.checkDuplicateLeaseLoanId()).toBeTrue();
+  });
+
+  it('suscripción editingPricingIdAction$ establece currentIndex, editingPricing e invoca initializeData', () => {
+    component.pricingType = PricingType.lease;
+
+    const initSpy = spyOn<any>(component, 'initializeData').and.callThrough();
+
+    component.ngOnInit();
+
+    ps.editingPricingIdAction$.next({
+      type: PricingType.lease,
+      index: 3,
+      data: { pricingId: 'X' } as any
+    });
+
+    expect(component['currentIndex']).toBe(3);
+    expect(component['editingPricing']).toEqual(jasmine.objectContaining({ pricingId: 'X' }));
+    expect(initSpy).toHaveBeenCalled();
+  });
+
+});
