@@ -1,97 +1,179 @@
 using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Models;
-using Microsoft.Extensions.Caching.Memory;
+using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services;
+using FluentAssertions;
+using Moq;
+using Moq.Protected;
 using PartnerCommunicator.Abstractions.Models;
 using System;
-using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Net;
 using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
+using Xunit;
 
-namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services
+namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Tests.Services
 {
-    public class ModelsService : IModelsService
+    [Trait("Level", "L0")]
+    [ExcludeFromCodeCoverage]
+    public class ModelsServiceTest_L0 : BaseTest
     {
-        // Caché y TTL estáticos (compartidos por todas las instancias del servicio)
-        private static readonly IMemoryCache _cache = new MemoryCache(new MemoryCacheOptions());
-        private static TimeSpan _ttl = TimeSpan.FromMinutes(30);
+        private static HttpClient CreateHttpClient(Mock<HttpMessageHandler> handlerMock)
+            => new HttpClient(handlerMock.Object) { BaseAddress = new Uri("http://localhost/") };
 
-        /// <summary>
-        /// Permite ajustar el TTL de la caché globalmente (opcional).
-        /// </summary>
-        public static void SetCacheTtl(TimeSpan ttl)
+        public ModelsServiceTest_L0() : base()
         {
-            if (ttl <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(ttl));
-            _ttl = ttl;
+
         }
 
-        /// <summary>
-        /// Limpia la caché (opcional, útil en tests).
-        /// </summary>
-        public static void ClearCache() => (_cache as MemoryCache)?.Compact(1.0);
-
-        public virtual async Task<(List<Make>, List<Error>)> GetModels(HttpClient client, string baseUrl, string makeId = "")
+        [Fact]
+        public async Task GetModels_WhenOk_NoMakeId_ShouldReturnList_AndNoErrors()
         {
-            if (string.IsNullOrEmpty(baseUrl)) throw new ArgumentNullException(nameof(baseUrl));
-            if (client is null) throw new ArgumentNullException(nameof(client));
+            // arrange
+            var baseUrl = "https://api.example.com";
+            var expectedUrl = $"{baseUrl}/makes";
 
-            var errors = new List<Error>();
-            var cacheKey = BuildCacheKey(baseUrl, makeId);
+            var json = "{\"makes\":[{\"id\":6,\"name\":\"Alfa Romeo\",\"vehicleTypes\":[\"C\"],\"models\":[{\"id\":1600,\"name\":\"33\",\"vehicleType\":\"C\"},{\"id\":1601,\"name\":\"145\",\"vehicleType\":\"C\"}]}]}";
 
-            // 1) Intentar cache
-            if (_cache.TryGetValue(cacheKey, out List<Make> cached))
-            {
-                return (cached, errors);
-            }
-
-            // 2) No estaba en caché => llamada HTTP
-            var makesFilter = string.IsNullOrEmpty(makeId) ? "" : $"?makeId={makeId}";
-            var requestUri = $"{baseUrl}{makesFilter}";
-            HttpResponseMessage httpResponse = null;
-
-            try
-            {
-                httpResponse = await client.GetAsync(requestUri);
-            }
-            catch (Exception ex)
-            {
-                errors.Add(new Error
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
+            handler.Protected()
+                .Setup<Task<HttpResponseMessage>>(
+                    "SendAsync",
+                    ItExpr.Is<HttpRequestMessage>(r =>
+                        r.Method == HttpMethod.Get &&
+                        r.RequestUri!.ToString() == expectedUrl),
+                    ItExpr.IsAny<CancellationToken>())
+                .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Description = ex.Message,
-                    ErrorType = Error.Type.Warning
+                    Content = new StringContent(json, Encoding.UTF8, "application/json")
                 });
 
-                return (new List<Make>(), errors);
-            }
+            var client = CreateHttpClient(handler);
+            var sut = new ModelsService();
 
-            if (httpResponse.IsSuccessStatusCode)
-            {
-                List<Make> brandsWithModels = new();
-                var responseString = await httpResponse.Content.ReadAsStringAsync();
+            // act
+            var (makes, errors) = await sut.GetModels(client, expectedUrl);
 
-                try
-                {
-                    var container = System.Text.Json.JsonSerializer.Deserialize<MakeContainer>(responseString);
-                    brandsWithModels = container?.Makes ?? new List<Make>();
-
-                    // 3) Guardar en caché si hay datos
-                    _cache.Set(cacheKey, brandsWithModels, _ttl);
-                }
-                catch (Exception ex)
-                {
-                    errors.Add(new Error
-                    {
-                        Description = ex.Message,
-                        ErrorType = Error.Type.Warning
-                    });
-                }
-
-                return (brandsWithModels, errors);
-            }
-
-            // No éxito HTTP => no cacheamos
-            return (new List<Make>(), errors);
+            // assert
+            makes.Should().NotBeNullOrEmpty();
+            makes.FirstOrDefault().Models.Should().HaveCount(2);
+            errors.Should().BeEmpty();
         }
 
-        private static string BuildCacheKey(string baseUrl, string makeId)
-            => $"makes::{baseUrl}::makeId={makeId ?? string.Empty}";
+        [Fact]
+        public async Task GetModels_WhenOk_WithMakeId_ShouldCallUrlWithQuery_AndReturnList()
+        {
+            // arrange
+            var baseUrl = "https://api.example.com/makes";
+            var makeId = "42";
+            var expectedUrl = $"{baseUrl}?makeId={makeId}";
+            var makeWithModels = new MakeContainer()
+            {
+                Makes = [
+                    new Make
+                    {
+                        Id = int.Parse(makeId),
+                        Name = "Lancia",
+                        Models = TestHelper.FillModels()
+                    }
+                ]
+            };
+            var json = JsonSerializer.Serialize(makeWithModels);
+
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
+            handler.Protected()
+                .Setup<Task<HttpResponseMessage>>(
+                    "SendAsync",
+                    ItExpr.Is<HttpRequestMessage>(r =>
+                        r.Method == HttpMethod.Get &&
+                        r.RequestUri!.ToString() == expectedUrl),
+                    ItExpr.IsAny<CancellationToken>())
+                .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(json, Encoding.UTF8, "application/json")
+                });
+
+            var client = CreateHttpClient(handler);
+            var sut = new ModelsService();
+
+            // act
+            var (makes, errors) = await sut.GetModels(client, $"{baseUrl}", makeId);
+
+            // assert
+            makes.Should().HaveCount(1);
+            makes[0].Models.Should().HaveCount(makeWithModels.Makes.FirstOrDefault().Models.Count);
+            errors.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task GetModels_WhenOk_ButInvalidJson_ShouldReturnEmptyList_AndOneWarning()
+        {
+            // arrange
+            var baseUrl = "https://api.example.com";
+            var expectedUrl = $"{baseUrl}/makes";
+            var invalidJson = "{ not-json }";
+
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
+            handler.Protected()
+                .Setup<Task<HttpResponseMessage>>(
+                    "SendAsync",
+                    ItExpr.Is<HttpRequestMessage>(r =>
+                        r.Method == HttpMethod.Get &&
+                        r.RequestUri!.ToString() == expectedUrl),
+                    ItExpr.IsAny<CancellationToken>())
+                .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(invalidJson, Encoding.UTF8, "application/json")
+                });
+
+            var client = CreateHttpClient(handler);
+            var sut = new ModelsService();
+
+            // act
+            var (makes, errors) = await sut.GetModels(client, baseUrl);
+
+            // assert
+            makes.Should().NotBeNull().And.BeEmpty("invalid JSON cannot be deserialized to List<Make>");
+            errors.Should().HaveCount(1, "a deserialization error should be reported");
+            errors[0].ErrorType.Should().Be(Error.Type.Warning);
+        }
+
+        [Fact]
+        public async Task GetModels_WhenExceptionThrown_ShouldReturnEmptyList_AndOneError()
+        {
+            // arrange
+            var baseUrl = "https://api.example.com";
+            var expectedUrl = $"{baseUrl}/makes";
+
+            var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
+            handler.Protected()
+                .Setup<Task<HttpResponseMessage>>(
+                    "SendAsync",
+                    ItExpr.IsAny<HttpRequestMessage>(),
+                    ItExpr.IsAny<CancellationToken>())
+                .ThrowsAsync(new InvalidOperationException("boom"));
+
+            var client = CreateHttpClient(handler);
+            var sut = new ModelsService();
+
+            // act
+            var (makes, errors) = await sut.GetModels(client, baseUrl);
+
+            // assert
+            makes.Should().NotBeNull().And.BeEmpty("transport failure returns empty list");
+            errors.Should().HaveCount(1, "transport errors are collected in the error list");
+            errors[0].Description.Should().Contain("boom");
+        }
+
+        [Fact]
+        public async Task GetModels_WhenBaseUrlIsEmpty_ShouldThrowArgumentNullException()
+        {
+            var sut = new ModelsService();
+            await Assert.ThrowsAsync<ArgumentNullException>(() =>
+                sut.GetModels(new HttpClient(), "", ""));
+        }
     }
 }
