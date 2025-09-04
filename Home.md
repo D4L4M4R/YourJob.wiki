@@ -1,177 +1,166 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
-import { Subscription } from 'rxjs';
-import { MasterDataManagementService } from './masterData-management.service';
-import { FieldType } from 'src/app/enums/enumFieldType';
-import { EntityTrackerError } from 'src/app/core/entityTrackerError';
-import { ComponentBase } from 'src/app/core/componentBase';
-import { MasterData, TenantCreateFields, TenantCreateViewModel } from '../masterData';
-import { ActivatedRoute, Router } from '@angular/router';
-import { FormArray, FormBuilder, FormGroup, Validators } from '@angular/forms';
+describe('CreateMasterDataComponent behaviors', () => {
+  let component: CreateMasterDataComponent;
+  let fixture: ComponentFixture<CreateMasterDataComponent>;
+  let svc: jasmine.SpyObj<MasterDataManagementService>;
+  let router: jasmine.SpyObj<Router>;
 
-@Component({
-  selector: 'pm-create-masterData',
-  templateUrl: './create-masterData.component.html',
-})
+  function setup(tenantParam: string | null, withValue = 'false', serviceReturn: any = of([])) {
+    svc = jasmine.createSpyObj('MasterDataManagementService', ['getMasterData','createMasterData']);
+    svc.getMasterData.and.returnValue(serviceReturn);
+    svc.createMasterData.and.returnValue(of(void 0));
 
-export class CreateMasterDataComponent extends ComponentBase implements OnInit, OnDestroy {
+    router = jasmine.createSpyObj<Router>('Router', ['navigate']);
 
-  sub: Subscription | undefined;
-  createSub: Subscription | undefined;
-  tenantCreateViewModel: TenantCreateViewModel = new TenantCreateViewModel();
-  masterDataForm!: FormGroup;
-
-  constructor(dialog: MatDialog,
-    private masterDataManagementService: MasterDataManagementService,
-    private route: ActivatedRoute,
-    private router: Router,
-    private fb: FormBuilder) {
-    super(dialog);
-  }
-
-  ngOnInit(): void {
-
-    let fieldType: string = this.route.snapshot.params['fieldType'];
-    let originTenant: string = this.route.snapshot.params['originTenant'];
-    let destinationTenant: string = this.route.snapshot.params['destinationTenant'];
-
-    this.masterDataForm = this.fb.group(
-      {
-        tenantName: ['', Validators.required],
-        fields: this.fb.array([this.buildFields()]),
-      }
+    ComponentTestBase.configureTestingModule(
+      [CreateMasterDataComponent, MockAddTenantMasterDataComponent],
+      [
+        { provide: MasterDataManagementService, useValue: svc },
+        { provide: Router, useValue: router },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              params: { }, // fieldType/originTenant/destinationTenant no se usan aquí
+              paramMap: {
+                get: (key: string) => {
+                  if (key === 'tenant') return tenantParam;
+                  if (key === 'withValue') return withValue;
+                  return null;
+                }
+              }
+            }
+          }
+        }
+      ]
     );
 
-    let tenant = this.route.snapshot.paramMap.get('tenant');
-    let withValue = JSON.parse(this.route.snapshot.paramMap.get('withValue')!);
-
-    if (tenant == "New tenant with no fields") {
-      let tenantCreateFields = new TenantCreateFields();
-      tenantCreateFields.field = FieldType[FieldType.acceleration_unit_of_measure];
-      this.tenantCreateViewModel.tenantFields.push(tenantCreateFields);
-
-      this.resetForm();
-    }
-    else if (tenant == "New tenant") {
-      let fieldTypes = Object.values(FieldType).filter((f) => isNaN(Number(f))).sort();
-      fieldTypes.forEach(element => {
-        let tenantCreateFields = new TenantCreateFields();
-        tenantCreateFields.field = element.toString();
-        this.tenantCreateViewModel.tenantFields.push(tenantCreateFields);
-      });
-
-      this.resetForm();
-    }
-    else if (tenant != undefined) {
-      this.sub = this.masterDataManagementService.getMasterData(tenant, "", "").subscribe(
-        {
-          next: masterDataList => {
-            if (masterDataList instanceof EntityTrackerError) {
-              var error = <EntityTrackerError>masterDataList;
-              this.openDialog(error.friendlyMessage ?? 'Some error');
-            }
-            else {
-              masterDataList.forEach(element => {
-                let tenantCreateFields = new TenantCreateFields();
-                tenantCreateFields.field = element.field as unknown as keyof typeof FieldType;
-                tenantCreateFields.code = element.code;
-                tenantCreateFields.value = withValue ? element.value : "";
-                this.tenantCreateViewModel.tenantFields.push(tenantCreateFields);
-              });
-
-              this.resetForm();
-            }
-          },
-          error: (error: EntityTrackerError) => this.onSaveError(error)
-        }
-      )
-    }
+    fixture = TestBed.createComponent(CreateMasterDataComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
   }
 
-  private resetForm() {
-    this.masterDataForm.reset({
-      tenant: "",
-    });
-    this.masterDataForm.setControl('fields', this.fb.array(this.buildFieldsForMasterData(this.tenantCreateViewModel.tenantFields)));
-  }
+  it('ngOnInit: "New tenant with no fields" pre-carga un único field y resetea el formulario', () => {
+    setup('New tenant with no fields');
+    // Debe haber un formArray con tantos grupos como tenantFields cargados (1)
+    const arr = component.masterDataFields;
+    expect(arr.length).toBe(1);
+  });
 
-  buildFields(field: string = '', code: string = '', value: string = ''): FormGroup {
-    return this.fb.group({
-      field: [field, Validators.required],
-      code: [code, Validators.required],
-      value: [value, Validators.required]
-    });
-  }
+  it('ngOnInit: "New tenant" pre-carga todos los FieldType (versión string del enum)', () => {
+    setup('New tenant');
+    const expectedCount = Object.values(FieldType).filter(v => isNaN(Number(v))).length;
+    expect(component.masterDataFields.length).toBe(expectedCount);
+  });
 
-  addField(): void {
-    this.masterDataFields.push(this.buildFields());
-  }
+  it('ngOnInit: tenant existente (withValue=false) mapea campos y deja value vacío', () => {
+    const apiList = [{ field: 'Brand', code: 'BMW', value: 'B M W' }];
+    setup('ES', 'false', of(apiList as any));
+    const arr = component.masterDataFields;
+    expect(arr.length).toBe(1);
+    const grp = arr.at(0) as FormGroup;
+    expect(grp.get('field')?.value).toBe('Brand');
+    expect(grp.get('code')?.value).toBe('BMW');
+    expect(grp.get('value')?.value).toBe(''); // withValue=false
+  });
 
-  onFieldDeleted(index: number) {
-    this.removeField(index);
-  }
+  it('ngOnInit: tenant existente (withValue=true) conserva el value', () => {
+    const apiList = [{ field: 'Brand', code: 'BMW', value: 'B M W' }];
+    setup('ES', 'true', of(apiList as any));
+    const grp = (component.masterDataFields.at(0) as FormGroup);
+    expect(grp.get('value')?.value).toBe('B M W');
+  });
 
-  private removeField(index: number): void {
-    this.masterDataFields.removeAt(index);
-  }
+  it('addField añade un FormGroup al FormArray', () => {
+    setup('New tenant with no fields');
+    const before = component.masterDataFields.length;
+    component.addField();
+    expect(component.masterDataFields.length).toBe(before + 1);
+  });
 
-  get masterDataFields(): FormArray {
-    return this.masterDataForm.get('fields') as FormArray;
-  }
+  it('onFieldDeleted elimina el índice indicado del FormArray', () => {
+    setup('New tenant with no fields');
+    component.addField();
+    component.addField();
+    const before = component.masterDataFields.length;
+    component.onFieldDeleted(1);
+    expect(component.masterDataFields.length).toBe(before - 1);
+  });
 
-  getFormGroup(control: any): FormGroup {
-    return control as FormGroup;
-  }
+  it('buildFieldsForMasterData crea grupos con los valores proporcionados', () => {
+    setup('New tenant with no fields');
+    const input = [
+      { field: 'Brand', code: 'BMW', value: 'B M W' },
+      { field: 'Model', code: 'X3', value: 'x3' },
+    ] as any;
+    const groups = component.buildFieldsForMasterData(input);
+    expect(groups.length).toBe(2);
+    expect(groups[0].get('field')?.value).toBe('Brand');
+    expect(groups[1].get('code')?.value).toBe('X3');
+  });
 
-  buildFieldsForMasterData(fields: TenantCreateFields[]): FormGroup[] {
-    let formGroups: FormGroup[] = [];
-    if (fields) {
-      fields.forEach(element => {
-        formGroups.push(this.buildFields(element.field, element.code, element.value));
-      });
-    };
-    return formGroups;
-  }
+  it('getFormGroup devuelve el mismo FormGroup', () => {
+    setup('New tenant with no fields');
+    const g = component.buildFields('Brand','BMW','');
+    expect(component.getFormGroup(g)).toBe(g);
+  });
 
-  onSubmit() {
-    if (this.masterDataForm.valid) {
-      let newMasterDataTenantModel: MasterData[] = [];
+  it('onSubmit válido: construye modelo, llama al servicio, dialog y navega', () => {
+    setup('New tenant with no fields');
+    spyOn<any>(component, 'openDialog').and.stub();
 
-      let fields = this.masterDataForm.value['fields'];
-      if (fields) {
-        fields.forEach((element: { field: string; code: string, value: string; }) => {
-          let masterData = new MasterData();
-          masterData.code = element.code;
-          masterData.field = element.field;
-          masterData.value = element.value;
-          masterData.tenant = this.masterDataForm.value['tenantName'];
+    component.masterDataForm.get('tenantName')?.setValue('ES');
+    const arr = component.masterDataFields;
+    arr.clear();
+    arr.push(component.buildFields('Brand','BMW','B M W'));
 
-          newMasterDataTenantModel.push(masterData);
-        });
-      }
-      this.createSub = this.masterDataManagementService.createMasterData(newMasterDataTenantModel).subscribe(() => {
-        this.openDialog('Tenant created');
-        this.router.navigate(['masterDataManagement/'])
-      }
-      );
+    component.onSubmit();
 
-    }
-    else {
-      this.openDialog('All parameters are required');
-    }
-  }
+    expect(svc.createMasterData).toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledWith(['masterDataManagement/']);
+  });
 
-  backToList(){
-    this.router.navigate(['masterDataManagement/'],
-    {
-        queryParamsHandling: "preserve"
-    });
-  }
+  it('onSubmit inválido: muestra diálogo de error y no llama servicio', () => {
+    setup('New tenant with no fields');
+    spyOn<any>(component, 'openDialog').and.stub();
 
-  ngOnDestroy(): void {
-    if (this.sub)
-      this.sub.unsubscribe();
-    if (this.createSub)
-      this.createSub.unsubscribe();
-  }
-}
+    // tenantName requerido sin valor
+    component.masterDataForm.get('tenantName')?.setValue('');
+
+    component.onSubmit();
+
+    expect(svc.createMasterData).not.toHaveBeenCalled();
+    expect((component as any).openDialog).toHaveBeenCalledWith('All parameters are required');
+  });
+
+  it('backToList navega preservando query params', () => {
+    setup('New tenant');
+    component.backToList();
+    expect(router.navigate).toHaveBeenCalledWith(['masterDataManagement/'], { queryParamsHandling: 'preserve' });
+  });
+
+  it('ngOnDestroy desuscribe sub y createSub si existen', () => {
+    setup('ES', 'false', of([]));
+    // Forzamos suscripciones para simular que existen
+    (component as any).sub = svc.getMasterData('ES','','').subscribe();
+    (component as any).createSub = svc.createMasterData([] as any).subscribe();
+    const s1 = (component as any).sub;
+    const s2 = (component as any).createSub;
+    spyOn(s1, 'unsubscribe').and.callThrough();
+    spyOn(s2, 'unsubscribe').and.callThrough();
+
+    component.ngOnDestroy();
+
+    expect(s1.unsubscribe).toHaveBeenCalled();
+    expect(s2.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('ngOnInit: tenant existente y servicio devuelve EntityTrackerError → openDialog', () => {
+    const err = new EntityTrackerError();
+    err.friendlyMessage = 'Some error';
+    setup('ES', 'false', of(err as any));
+    const spyOpen = spyOn<any>(component, 'openDialog').and.stub();
+
+    // ya se ejecutó en detectChanges() dentro de setup
+    expect(spyOpen).toHaveBeenCalledWith('Some error');
+  });
+});
