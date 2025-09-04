@@ -1,371 +1,752 @@
-He dejado los tests así:
+Ahora de este componente:
+
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { FormBuilder, FormGroup } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
+import { combineLatestWith, Observable, of, Subscription, tap } from 'rxjs';
+import { CampaignDetail, CampaignMarketplaceDetail, ImageDetail, } from 'src/app/campaign-modification/campaign-detail';
+import { ConfirmDialogSimplyComponent } from 'src/app/shared/confirm-dialog-simply/confirm-dialog-simply.component';
+import { MarketImagesService } from '../market-images.service';
+import { CampaignMarketplaceDetailConfig } from '../campaignMarketplaceDetailConfig';
+import { CanComponentDeactivate } from 'src/app/images-modification/images-modification.guard';
+import { AuthService } from 'src/app/core/auth.service';
+import { PopupService } from '../popup-global-info/popup-service.service';
+import { ActivatedRoute, Data } from '@angular/router';
+import { CampaignDetailResolved } from 'src/app/campaign-modification/CampaignDetailResolved';
+import { EntityTrackerError } from 'src/app/core/entityTrackerError';
+import { ImageDetailItem } from '../../ImageDetailItem';
+import { EnumDataType } from 'src/app/enums/enumDataType';
+import { ImagesModificationService } from '../../images-modification.service';
+import { MarketplaceComponentBaseComponent } from 'src/app/campaign-modification/marketplaceComponentBase';
+import { FormStatus } from '../../ImagesModificationEntity';
+
+@Component({
+  selector: 'pm-marketplace-images',
+  templateUrl: './marketplace-images.component.html',
+  styleUrls: ['./marketplace-images.component.css']
+})
+export class MarketplaceImagesComponent extends MarketplaceComponentBaseComponent implements OnInit, OnDestroy, CanComponentDeactivate {
+  marketplaceId: string | undefined;
+  campaignImages: ImageDetail[] | undefined;
+
+  campaignDetail!: CampaignDetail;
+  campaignDetailResolved: CampaignDetailResolved | undefined;
+
+  campaignMarketplaceDetailConfig: CampaignMarketplaceDetailConfig | undefined;
+  mainForm!: FormGroup;
+  sameImagesAsGlobals: boolean = true;
+  subConfirmDialog: Subscription | undefined;
+  subItems: Subscription | undefined;
+  subModal: Subscription | undefined;
+  subSubmit: Subscription | undefined;
+  subSubmitDelete: Subscription | undefined;
+  subResolvedData: Subscription | undefined;
+  currentType: EnumDataType = EnumDataType.Images;
+  draft = false;
+
+  constructor(
+    private fb: FormBuilder,
+    private authService: AuthService,
+    private popupService: PopupService,
+    private imagesModificationService: ImagesModificationService,
+    private route: ActivatedRoute,
+    private marketImagesService: MarketImagesService,
+    dialog: MatDialog
+  ) {
+    super(dialog);
+  }
+
+
+
+  ngOnInit(): void {
+    this.mainForm = this.fb.group({
+      items: [[]]
+    });
+
+    let data = this.route.parent?.parent?.parent?.data ?? of([]);
+    this.route.paramMap.pipe(combineLatestWith(data))
+      .subscribe(([params, parentData]) => {
+        this.campaignDetailResolved = (parentData as Data)['resolvedData'] as CampaignDetailResolved;
+        if (this.campaignDetailResolved) {
+          if (this.campaignDetailResolved.error) {
+            this.openDialog(this.campaignDetailResolved.error);
+          }
+          else {
+            if (this.campaignDetailResolved && this.campaignDetailResolved.campaignDetail
+              && this.campaignDetailResolved.campaignDetail.i18NItems
+              && this.campaignDetailResolved.campaignDetail.i18NItems[0].car) {
+
+              this.campaignDetail = this.campaignDetailResolved.campaignDetail;
+              this.draft = this.campaignDetail.draft;
+              var car = this.campaignDetailResolved.campaignDetail.i18NItems[0].car;
+              this.campaignImages = [...car.images ?? [], ...car.otherImages ?? []];
+              this.marketImagesService.setAllMarketplaceImages(this.campaignDetail.campaignMarketplaces, [...car.images ?? [], ...car.otherImages ?? []]);
+            }
+          }
+        }
+        //Do it after setting the global campaign info
+        const marketplaceIdParam = params.get('marketplaceId');
+        if (marketplaceIdParam) {
+          this.marketplaceId = marketplaceIdParam;
+          this.initializeMarketplaceDetail();
+          this.mainForm.markAsPristine();
+        }
+      })
+
+    this.subItems = this.mainForm.get("items")?.valueChanges.subscribe((images: ImageDetailItem[]) => {
+      if (this.marketplaceId) {
+        this.marketImagesService.setImages(this.marketplaceId, images);
+        this.mainForm.markAsDirty();
+      }
+    });
+
+    if (!this.authService.hasModificationPermission()) {
+      this.mainForm.disable();
+    }
+  }
+  private persistCampaignResolvedImages(imagesParam: ImageDetail[] | undefined) {
+    if (this.campaignDetailResolved && this.campaignDetailResolved.campaignDetail) {
+      if (this.campaignDetailResolved.campaignDetail.campaignMarketplaces && this.campaignDetailResolved.campaignDetail.campaignMarketplaces?.length > 0) {
+        var cm = this.campaignDetailResolved.campaignDetail.campaignMarketplaces?.find(p => p.marketplaceId == this.marketplaceId);
+        if (cm) {
+          cm.images = [...imagesParam ?? []];
+        } else {
+          var cmd = new CampaignMarketplaceDetail();
+          cmd.images = [...imagesParam ?? []];
+          this.campaignDetailResolved.campaignDetail.campaignMarketplaces.push(cmd);
+        }
+      } else {
+        var cmd = new CampaignMarketplaceDetail();
+        cmd.images = [...imagesParam ?? []];
+        cmd.marketplaceId = this.marketplaceId;
+        this.campaignDetailResolved.campaignDetail.campaignMarketplaces = [cmd];
+      }
+    }
+  }
+
+
+
+  ngOnDestroy(): void {
+    if (this.subConfirmDialog)
+      this.subConfirmDialog.unsubscribe();
+
+    if (this.subItems)
+      this.subItems.unsubscribe();
+
+    if (this.subModal)
+      this.subModal.unsubscribe();
+
+    if (this.subSubmit)
+      this.subSubmit.unsubscribe();
+
+    if (this.subSubmitDelete)
+      this.subSubmitDelete.unsubscribe();
+  }
+
+  get items(): ImageDetailItem[] {
+    return this.mainForm.get("items")?.value as ImageDetailItem[];
+  }
+
+  //Available finance modes checks
+  onImagesAvailableChange() {
+    this.mainForm.markAsDirty();
+    if (this.campaignMarketplaceDetailConfig) {
+      let mkDetail: CampaignMarketplaceDetailConfig | undefined;
+
+      if (this.marketplaceId) {
+        mkDetail = this.marketImagesService.getMarkeplaceImagesDetailConfig(this.marketplaceId);
+
+        if (mkDetail && mkDetail.images && mkDetail.images.length > 0)
+          this.initImagesData(mkDetail.images);
+      }
+    }
+
+    this.resetStatus();
+  }
+
+  onUseGlobal(useGlobal: boolean) {
+    if (useGlobal) {
+      //Reset others checks
+      this.onImagesAvailableChange();
+      this.mainForm.reset();
+    }
+    this.sameImagesAsGlobals = useGlobal;
+  }
+
+  onSubmit(): void {
+    if (!this.marketplaceId) return;
+
+    if (this.checkValidData()) {
+      const marketplacesImages = this.marketImagesService.getCampaignMarketplaceModify(this.marketplaceId);
+
+      if (this.sameImagesAsGlobals) {
+        this.subSubmitDelete = this.imagesModificationService.deleteImages(this.campaignDetail.id!, this.marketplaceId, this.campaignDetail.countrySource!, true, this.draft).subscribe({
+          next: (data) => {
+            let reload = false;
+
+            reload = this.handleApiResponse(data, this.mainForm, 'images');
+
+            if (reload)
+              this.persistCampaignResolvedImages(undefined);
+          },
+          error: (error: EntityTrackerError) => this.openDialog(error.message ?? '')
+        });
+      }
+      else {
+        if (marketplacesImages) {
+          this.subSubmit = this.imagesModificationService.updateMarketplaceImages(this.campaignDetail.id!, this.marketplaceId, marketplacesImages, this.campaignDetail.countrySource!, this.draft).subscribe({
+            next: (data) => {
+              let reload: boolean = false;
+
+              reload = this.handleApiResponse(data, this.mainForm, 'images');
+
+              if (reload && this.marketplaceId) {
+                const marketplacesImages = this.marketImagesService.getCampaignMarketplaceModify(this.marketplaceId);
+                if (marketplacesImages) {
+                  this.persistCampaignResolvedImages(marketplacesImages.images);
+                } else {
+                  this.persistCampaignResolvedImages(undefined);
+                }
+              }
+            },
+            error: (error: EntityTrackerError) => this.openDialog(error.message ?? '')
+          });
+        }
+      }
+    }
+    else
+      return;
+  }
+  //Modal to close global information
+  openModal(event: MouseEvent): void {
+    const buttonRect = (event.target as HTMLElement).getBoundingClientRect();
+
+    let dataToShowInModal: any;
+    dataToShowInModal = this.campaignImages;
+
+    this.subModal = this.popupService.openPopup(`Global images`,
+      dataToShowInModal,
+      150,
+      buttonRect.left
+    ).subscribe({
+      next: (data: any) => {
+        this.initImagesData(data as ImageDetail[]);
+        this.resetStatus();
+      }
+    });
+  }
+
+  protected checkValidData(): boolean {
+    if (!this.sameImagesAsGlobals) {
+      if (!this.campaignMarketplaceDetailConfig?.images || this.campaignMarketplaceDetailConfig.images.length == 0) {
+        this.openDialog("If you check the 'Different images for this marketplace' option you need to add one image at least.");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private initializeMarketplaceDetail() {
+    if (this.marketplaceId)
+      this.campaignMarketplaceDetailConfig = this.marketImagesService.getMarkeplaceImagesDetailConfig(this.marketplaceId);
+
+    if (this.campaignMarketplaceDetailConfig) {
+
+      //When init, if there are no images use global to show them -> send info to form
+      if (this.campaignMarketplaceDetailConfig.images && this.campaignMarketplaceDetailConfig.images.length > 0) {
+        this.initImagesData(this.campaignMarketplaceDetailConfig.images);
+        this.sameImagesAsGlobals = false;
+      } else {
+        this.sameImagesAsGlobals = true;
+      }
+    }
+  }
+
+  private initImagesData(images: ImageDetail[] | undefined) {
+    if (images && images.length > 0) {
+      const imageDetailItemList: ImageDetailItem[] = images.map(
+        (image, index) => {
+          const item = new ImageDetailItem(
+            image.id,
+            image.urlStorage,
+            image.date,
+            image.statusImage,
+            image.countrySource,
+            image.countryImageId,
+            image.description,
+            image.view,
+            image.urlCountry,
+            image.tags,
+            index
+          );
+          return item;
+        }
+      )
+      if (imageDetailItemList && imageDetailItemList.length > 0) {
+        this.mainForm.patchValue(
+          {
+            items: imageDetailItemList
+          });
+      }
+    } else {
+      this.mainForm = this.fb.group({
+        items: [[]]
+      });
+    }
+  }
+
+  canDeactivate(): Observable<boolean> {
+    if (this.mainForm.dirty && !this.mainForm.disabled) {
+      return this.openGenericConfirmDialog('Some changes are detected, if you leave you will lose them. ¿Do you want to continue?', null, false
+      ).pipe(
+        tap((result: boolean) => {
+          if (result) {
+            this.resetStatus();
+          }
+        })
+      );
+    }
+    return of(true).pipe(
+      tap(() => {
+        this.resetStatus();
+      })
+  );
+  }
+
+  private openGenericConfirmDialog(message: string, textButtonAccept: string | null, showNoButton: boolean = true): Observable<boolean> {
+    const dialogRef = this.dialog.open(ConfirmDialogSimplyComponent, {
+      width: '250px',
+      data: { title: 'Confirm', message, textButtonAccept, showNoButton }
+    });
+
+    return dialogRef.afterClosed();
+  }
+
+  private resetStatus(): void {
+    this.imagesModificationService.setCurrentFormImage({ index: -1, image: undefined });
+    this.imagesModificationService.setFormStatus(FormStatus.Read);
+  }
+}
+
+
+Tengo estos tests:
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { RouterTestingModule } from '@angular/router/testing';
-import { of, throwError } from 'rxjs';
-import { MSAL_INSTANCE, MSAL_GUARD_CONFIG, MSAL_INTERCEPTOR_CONFIG, MsalService } from '@azure/msal-angular';
-import { MSALInstanceFactory, MSALGuardConfigFactory, MSALInterceptorConfigFactory } from 'src/app/app.module';
-import { By } from '@angular/platform-browser';
-import { LogErrorModel, UserAssignedModel } from './log-errors';
-import { LogErrorStatus } from 'src/app/enums/enumLogErrorStatusFilter';
-import { LogErrorsComponent } from './log-errors.component';
-import { LogErrorsService } from './log-errors.service';
-import { DatePipe } from '@angular/common';
-import { MatPaginatorModule } from '@angular/material/paginator';
-import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
-import { SharedModule } from 'src/app/shared/shared.module';
-import { MatTableModule } from '@angular/material/table';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatSelectModule } from '@angular/material/select';
-import { MatNativeDateModule } from '@angular/material/core';
-import { MatIconModule } from '@angular/material/icon';
-import { MatSortModule } from '@angular/material/sort';
-import { MatTabsModule } from '@angular/material/tabs';
-import { MatInputModule } from '@angular/material/input';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatExpansionModule } from '@angular/material/expansion';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { PagedResult } from 'src/app/core/common';
-import { HttpResponse, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
-describe('LogErrorsComponent', () => {
+import { MarketplaceImagesComponent } from './marketplace-images.component';
+import { ActivatedRoute } from '@angular/router';
+import { CampaignDetail, CampaignMarketplaceDetail, CampaignMarketplaceModify, CarDetail, I18NitemDetail, ImageDetail } from 'src/app/campaign-modification/campaign-detail';
+import { MarketImagesService } from '../market-images.service';
+import { of } from 'rxjs';
+import { EnumStatusApiCall } from 'src/app/enums/enumStatusApiCall';
+import { ImagesModificationService } from '../../images-modification.service';
+import { CampaignDetailResolved } from 'src/app/campaign-modification/CampaignDetailResolved';
+import { MatDialog } from '@angular/material/dialog';
+import { CampaignMarketplaceDetailConfig } from '../campaignMarketplaceDetailConfig';
+import { Component, Input } from '@angular/core';
+import { FormGroup } from '@angular/forms';
+import { EnumDataType } from 'src/app/enums/enumDataType';
+import { TabType } from 'src/app/campaign-modification/campaign-modification-form-status.service';
+import { FieldType } from 'src/app/enums/enumFieldType';
+import { ComponentTestBase } from 'src/app/testing/componentTestBase';
 
-  let userAssignedModel1: UserAssignedModel[] = [
-    {
-      dateAssigned: "",
-      id: "id1a",
-      dateUnassigned: "",
-      logErrorId: "logErrorId1a",
-      userName: "userName1a"
-    },
-    {
-      dateAssigned: "",
-      id: "id1b",
-      dateUnassigned: "",
-      logErrorId: "logErrorId1b",
-      userName: "userName1b"
-    }];
+describe('MarketplaceImagesComponent', () => {
+  let component: MarketplaceImagesComponent;
+  const mockImagesModificationService = jasmine.createSpyObj('CampaignModificationService',
+    ['deleteImages', 'updateMarketplaceImages', 'setCurrentFormImage', 'setFormStatus']);
+  const mockMarketImagesService: any = jasmine.createSpyObj([
+    'getCampaignMarketplaceModify', 'setImages', 'getMarkeplaceImagesDetailConfig'
+  ]);
 
-  let userAssignedModel2: UserAssignedModel[] = [
-    {
-      dateAssigned: "",
-      id: "id2a",
-      dateUnassigned: "",
-      logErrorId: "logErrorId2a",
-      userName: "userName2a"
-    },
-    {
-      dateAssigned: "",
-      id: "id2b",
-      dateUnassigned: "",
-      logErrorId: "logErrorId2b",
-      userName: "userName2b"
-    }];
+  @Component({
+    selector: 'pm-customization-same-different',
+    template: '<p>Mock</p>'
+  })
+  class MockCustomizationSameDifferent {
+    @Input() mainForm!: FormGroup;
+    @Input() disabled!: boolean;
+    @Input() dataType!: EnumDataType;
+    @Input() sameDataAsGlobals: boolean = true;
+  }
 
-  let logErrorModelList: LogErrorModel[] = [
-    {
-      position: 1,
-      id: "id1",
-      entityType: "entityType1",
-      entiytId: "entiytId1",
-      date: "",
-      lastUpdateDate: "",
-      actionType: 1,
-      description: "description1",
-      receivedJSON: "receivedJSON1",
-      exceptionMessage: "exceptionMessage1",
-      userAssigned: userAssignedModel1,
-      dateSolved: "",
-      severity: "severity1",
-      stackTrace: "stackTrace1",
-      countryDelegationId: "countryDelegationId1",
-      comments: "comments1",
-      status: LogErrorStatus.Open,
-      userAssignedName: "userAssignedName1"
-    },
-    {
-      position: 2,
-      id: "id2",
-      entityType: "entityType2",
-      entiytId: "entiytId2",
-      date: "",
-      lastUpdateDate: "",
-      actionType: 1,
-      description: "description2",
-      receivedJSON: "receivedJSON2",
-      exceptionMessage: "exceptionMessage2",
-      userAssigned: userAssignedModel2,
-      dateSolved: "",
-      severity: "severity2",
-      stackTrace: "stackTrace2",
-      countryDelegationId: "countryDelegationId2",
-      comments: "comments2",
-      status: LogErrorStatus.Open,
-      userAssignedName: "userAssignedName2"
-    }
-  ];
-
-  let pagedResultLogErrorModel: PagedResult<LogErrorModel> = {
-    results: logErrorModelList,
-    currentPage: 0,
-    firstRowOnPage: 0,
-    header: "",
-    lastRowOnPage: 0,
-    linkTemplate: "",
-    pageCount: 1,
-    pageSize: 1,
-    rowCount: 1
-  };
-
-  let component: LogErrorsComponent;
-  let fixture: ComponentFixture<LogErrorsComponent>;
-  let mockedTypedService: LogErrorsService;
-  let mockService;
-  let dialog: MatDialog;
-
-  beforeEach(async () => {
-
-    mockService = jasmine.createSpyObj(['searchCriteriaChanged']);
-    mockService.search$ = of(pagedResultLogErrorModel);
-    dialog = TestBed.inject(MatDialog);
-
-    await TestBed.configureTestingModule({
-      declarations: [LogErrorsComponent],
-      imports: [MatDialogModule, FormsModule, ReactiveFormsModule, RouterTestingModule, MatPaginatorModule, BrowserAnimationsModule,
-        SharedModule, ReactiveFormsModule, MatTableModule, MatPaginatorModule, MatDatepickerModule, MatSelectModule, MatNativeDateModule, MatIconModule,
-        MatSortModule, MatTabsModule, MatInputModule, MatAutocompleteModule, MatExpansionModule, MatFormFieldModule, MatDialogModule, MatCheckboxModule],
-      providers: [
+  mockImagesModificationService.deleteImages.and.returnValue(of({ status: EnumStatusApiCall.OK, message: "response" }));
+  mockMarketImagesService.getMarkeplaceImagesDetailConfig.and.returnValue(
+    new CampaignMarketplaceDetailConfig({
+      images: [
         {
-          provide: LogErrorsService, useValue: mockService
-        },
-        DatePipe,
-        MsalService,
-        {
-          provide: MSAL_INSTANCE,
-          useFactory: MSALInstanceFactory,
-        },
-        {
-          provide: MSAL_GUARD_CONFIG,
-          useFactory: MSALGuardConfigFactory,
-        },
-        {
-          provide: MSAL_INTERCEPTOR_CONFIG,
-          useFactory: MSALInterceptorConfigFactory,
-        },
-        provideHttpClient(withInterceptorsFromDi()),
-        provideHttpClientTesting()
+          id: "1245",
+        } as ImageDetail
       ]
-    })
-      .compileComponents();
+    } as CampaignMarketplaceDetail)
+  );
+  mockMarketImagesService.getCampaignMarketplaceModify.and.returnValue({
+    pricings: undefined,
+    salePrices: undefined,
+    loanPrices: undefined,
+    images: [
+      {
+        id: "1234"
+      }
+    ],
+    availableFinanceModes: undefined
+  } as CampaignMarketplaceModify);
+  
+  let fixture: ComponentFixture<MarketplaceImagesComponent>; 
+  let mockDialog: any;
 
-    fixture = TestBed.createComponent(LogErrorsComponent);
-    mockedTypedService = TestBed.inject(LogErrorsService);
+  beforeEach(() => {
+    mockMarketImagesService.getMarkeplaceImagesDetailConfig.and.returnValue(
+      new CampaignMarketplaceDetailConfig({
+        images: [
+          {
+            id: "1245",
+          } as ImageDetail
+        ]
+      } as CampaignMarketplaceDetail)
+    );
+    mockImagesModificationService.updateMarketplaceImages.and.returnValue(of({ status: EnumStatusApiCall.OK, message: "response" }));
+    const activatedRouteStub = {
+      paramMap: of(new Map<string, string>([['marketplaceId', '123']])),
+      parent: {
+        parent: {
+          parent: {
+            data: of({
+              resolvedData: {
+                campaignDetail: {
+                  id: 1,
+                  vat: 21,
+                  currency: 'EUR',
+                  pricings: [],
+                  loanPrices: [],
+                  salePrices: [],
+                  draft: false,
+                  campaignMarketplaces: [],
+                  i18NItems: [
+                    {
+                      car: {
+                        images: [{
+
+                        } as ImageDetail],
+                        otherImages: undefined,
+                      } as CarDetail
+                    } as I18NitemDetail
+                  ]
+                },
+                masterData: {
+                  [TabType.Metadata]: [
+                    {
+                      field: FieldType[FieldType.mileage_unit_of_measure],
+                      code: 'KM',
+                      tenant: 'any',
+                      value: 'Kilómetros',
+                      id: '1'
+                    }
+                  ]
+                }
+              }
+            })
+          }
+        }
+      }
+    };
+
+    ComponentTestBase.configureTestingModule(
+      [MarketplaceImagesComponent,MockCustomizationSameDifferent],
+      [
+        { provide: MarketImagesService, useValue: mockMarketImagesService },
+        { provide: ImagesModificationService, useValue: mockImagesModificationService },
+        { provide: ActivatedRoute, useValue: activatedRouteStub },
+      ]
+    );  
+    mockDialog = TestBed.inject(MatDialog);
+    fixture = TestBed.createComponent(MarketplaceImagesComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
-  it('should create', () => {
+ it('should create', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should draw the logs once the service is called', () => {
-    let fg: FormGroup = new FormGroup({
-      id: new FormControl(''),
-      logErrorStatus: new FormControl(logErrorModelList[0].status),
-      environment: new FormControl(''),
-      pageSize: new FormControl('10'),
-      pageIndex: new FormControl('1'),
-      totalCount: new FormControl('')
-    });
+ it('call to delete when select images as global', () => {
+    //Arrange  
+    //let mockSubject = new Subject<any>();
+    let serviceReturnObject = new CampaignMarketplaceModify();
+    spyOn(component as any, 'checkValidData').and.returnValue(true);
+    component.marketplaceId = "LDA";
+    component.campaignDetail = new CampaignDetail("", "", "", true, "", undefined, undefined, "", 1, undefined, 1, "", undefined, undefined, "", "", undefined);
+    component.campaignDetail.id = "1";
+    component.sameImagesAsGlobals = true;
+    fixture.detectChanges();
+    //Act -> on init 
+    component.onSubmit();
+    //Assert
+    expect(mockImagesModificationService.deleteImages).toHaveBeenCalled();
 
-    mockedTypedService!.searchCriteriaChanged(fg);
-
-    expect(component.logErrorModelList?.length).toBe(logErrorModelList.length);
-
-    let table = fixture.debugElement.query(By.css('.table'));
-
-    if (table) {
-      const tableHtml = table.nativeElement;
-      //Header + array length
-      expect(tableHtml.rows.length).toBe(1 + logErrorModelList.length);
-    }
-    else
-      expect(table).toBeDefined();
   });
 
-  describe('LogErrorsComponent actions: paginate & delete flows', () => {
+ it('call to put when select different images as global', () => {
+    //Arrange  
+    let serviceReturnObject = new CampaignMarketplaceModify();
+    spyOn(component as any, 'checkValidData').and.returnValue(true);    
+    component.marketplaceId = "LDA";
+    component.campaignDetail = new CampaignDetail("", "", "", true, "", undefined, undefined, "", 1, undefined, 1, "", undefined, undefined, "", "", undefined);
+    component.campaignDetail.id = "1";
+    component.sameImagesAsGlobals = false;
+    fixture.detectChanges();
 
-    it('onPaginateChange should call onPerformSearch with (pageIndex+1, pageSize)', () => {
-      const spySearch = spyOn(component, 'onPerformSearch').and.callThrough();
+    //Act -> on init 
+    component.onSubmit();
+    //Assert
+    expect(mockImagesModificationService.updateMarketplaceImages).toHaveBeenCalled();
 
-      const ev = { pageIndex: 0, pageSize: 25 } as any; // PageEvent-like
-      component.onPaginateChange(ev);
+  });
 
-      expect(spySearch).toHaveBeenCalledWith(1, 25);
-    });
+ it('canDeactivate should open dialog with dirty form', () => {
+    component.mainForm.markAsDirty();
+    component.mainForm.enable;
+    component.canDeactivate();
+    expect(mockDialog.open).toHaveBeenCalled();
+  });
 
-    it('onDelete should open confirm dialog with expected text', () => {
-      const spyOpenConfirm = spyOn(component, 'openConfirmDialogToDelete').and.callThrough();
-      component.onDelete();
-      expect(spyOpenConfirm).toHaveBeenCalledWith('Are you sure to delete?');
-    });
+ it('onSubmit -> checkValidData false should open dialog', () => {
+    component.sameImagesAsGlobals = false;
+    if (component.campaignMarketplaceDetailConfig)
+      component.campaignMarketplaceDetailConfig.images = [];
+    component.onSubmit();
+    expect(mockDialog.open).toHaveBeenCalled();
+  });
 
-    it('openConfirmDialogToDelete: success path (all 204) -> shows success and clears selection + triggers search', () => {
-      // Arrange dialog closes with "true"
-      spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(true) } as any);
-      // Mock deleteLog: all 204
-      (mockedTypedService as any).deleteLog = jasmine.createSpy('deleteLog').and.callFake((id: string) =>
-        of(new HttpResponse<any>({ status: 204 }))
-      );
+ it('onSubmit -> checkValidData false (with no images) should open dialog', () => {
+    component.sameImagesAsGlobals = false;
+    component.marketplaceId = "CMS";
+    component.campaignMarketplaceDetailConfig = new CampaignMarketplaceDetailConfig(
+      {
+        marketplaceId: undefined,
+        status: undefined,
+        publicationDate: undefined,
+        cancelDate: undefined,
+        errorDetail: undefined,
+        externalId: undefined,
+        pricings: undefined,
+        salePrices: undefined,
+        loanPrices: undefined,
+        images: [],
+        availableFinanceModes: undefined,
+        metadata: undefined
+      } as CampaignMarketplaceDetail
+    );
+    component.onSubmit();
+    expect(mockDialog.open).toHaveBeenCalled();
+  });
 
-      // Prepare selection with two ids
-      const rows = [{ id: 'log1' } as any, { id: 'log2' } as any];
-      rows.forEach(r => component.selection.select(r));
 
-      const spyOpenDialog = spyOn<any>(component, 'openDialog').and.stub();
-      const spySearch = spyOn(component, 'onPerformSearch').and.stub();
+ it('onSubmit with reload should call persistCampaignResolvedImages', () => {
+    component.marketplaceId  = "CMS";
+    component.sameImagesAsGlobals = true;
+    component.campaignDetail = new CampaignDetail("", "", "", true, "", undefined, undefined, "", 1, undefined, 1, "", undefined, undefined, "", "", undefined);
+    component.campaignDetail.id = "11";
+    spyOn(component as any, 'checkValidData').and.returnValue(true);
+    spyOn(component as any, 'handleApiResponse').and.returnValue(true);
+    var persistSpy = spyOn(component as any, 'persistCampaignResolvedImages');
 
-      // Act
-      component.openConfirmDialogToDelete('Sure?');
+    //act
+    component.onSubmit();
 
-      // Assert
-      expect((mockedTypedService as any).deleteLog).toHaveBeenCalledTimes(2);
-      expect(spyOpenDialog).toHaveBeenCalledWith('All delete operations have been completed successfully');
-      expect(component.selection.selected.length).toBe(0);
-      expect(spySearch).toHaveBeenCalled();
-    });
+    //assert
+    expect(persistSpy).toHaveBeenCalled();
+  });
 
-    it('openConfirmDialogToDelete: partial failures (one non-204) -> shows failures count', () => {
-      spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(true) } as any);
+ it('onSubmit with reload should call persistCampaignResolvedImages for real with match marketplaceid', () => {
+    component.campaignDetailResolved = new CampaignDetailResolved();
+    component.campaignDetailResolved!.campaignDetail = new CampaignDetail("", "", "", true, "", undefined, undefined, "", 1, undefined, 1, "", undefined, undefined, "", "", undefined);
+    component.marketplaceId = "CMS";
+    component.campaignDetailResolved!.campaignDetail.campaignMarketplaces = [
+      {
+        marketplaceId: component.marketplaceId,
+        images: undefined,
+        externalId: '',
+        metadata: undefined
+      } as CampaignMarketplaceDetail
+    ];
+    component.sameImagesAsGlobals = true;
+    component.campaignDetail = new CampaignDetail("", "", "", true, "", undefined, undefined, "", 1, undefined, 1, "", undefined, undefined, "", "", undefined);
+    spyOn(component as any, 'checkValidData').and.returnValue(true);
+    spyOn(component as any, 'handleApiResponse').and.returnValue(true);
 
-      // First 204, second 500
-      (mockedTypedService as any).deleteLog = jasmine.createSpy('deleteLog').and.returnValues(
-        of(new HttpResponse<any>({ status: 204 })),
-        of(new HttpResponse<any>({ status: 500 }))
-      );
+    //act
+    component.onSubmit();
 
-      component.selection.select({ id: 'a' } as any);
-      component.selection.select({ id: 'b' } as any);
+    //assert
+    if (component.campaignDetailResolved.campaignDetail.campaignMarketplaces?.length > 0 &&
+      component.campaignDetailResolved.campaignDetail.campaignMarketplaces![0].images &&
+      component.campaignDetailResolved.campaignDetail.campaignMarketplaces![0].images?.length > 0) {
+      expect(component.campaignDetailResolved.campaignDetail.campaignMarketplaces![0].images[0].id).toBe("1234");
+    }
+    else {
+      expect(component.campaignDetailResolved.campaignDetail.campaignMarketplaces).toBeDefined();
+      expect(component.campaignDetailResolved.campaignDetail.campaignMarketplaces?.length).toBeGreaterThan(0);
+    }
+  });
+ it('onSubmit with reload and no same images should call persistCampaignResolvedImages for real with match marketplaceid', () => {
 
-      const spyOpenDialog = spyOn<any>(component, 'openDialog').and.stub();
+    component.campaignDetailResolved = new CampaignDetailResolved();
+    component.campaignDetailResolved!.campaignDetail = new CampaignDetail("", "", "", true, "", undefined, undefined, "", 1, undefined, 1, "", undefined, undefined, "", "", undefined);
+    component.marketplaceId = "CMS";
+    component.campaignDetailResolved!.campaignDetail.campaignMarketplaces = [
+      {
+        marketplaceId: component.marketplaceId,
+        images: undefined,
+        externalId: '',
+        metadata: undefined
+      } as CampaignMarketplaceDetail
+    ];
+    component.sameImagesAsGlobals = false;
+    component.campaignDetail = new CampaignDetail("", "", "", true, "", undefined, undefined, "", 1, undefined, 1, "", undefined, undefined, "", "", undefined);
+    spyOn(component as any, 'checkValidData').and.returnValue(true);
+    spyOn(component as any, 'handleApiResponse').and.returnValue(true);
 
-      component.openConfirmDialogToDelete('Sure?');
+    //act
+    component.onSubmit();
 
-      expect((mockedTypedService as any).deleteLog).toHaveBeenCalledTimes(2);
-      expect(spyOpenDialog).toHaveBeenCalledWith('1 delete operations have failed');
-    });
+    //assert
+    if (component.campaignDetailResolved.campaignDetail.campaignMarketplaces?.length > 0 &&
+      component.campaignDetailResolved.campaignDetail.campaignMarketplaces![0].images &&
+      component.campaignDetailResolved.campaignDetail.campaignMarketplaces![0].images?.length > 0) {
+      expect(component.campaignDetailResolved.campaignDetail.campaignMarketplaces![0].images[0].id).toBe("1234");
+    }
+    else {
+      expect(component.campaignDetailResolved.campaignDetail.campaignMarketplaces).toBeDefined();
+      expect(component.campaignDetailResolved.campaignDetail.campaignMarketplaces?.length).toBeGreaterThan(0);
+    }
+  });
 
-    it('openConfirmDialogToDelete: API error -> shows error message', () => {
-      spyOn(dialog, 'open').and.returnValue({ afterClosed: () => of(true) } as any);
 
-      (mockedTypedService as any).deleteLog = jasmine.createSpy('deleteLog').and.returnValue(
-        // Simulate service error with .message (component uses err.message ?? 'Some error')
-        // Could also include friendlyMessage if you adapt the component accordingly.
-        // eslint-disable-next-line rxjs/no-ignored-error
-        throwError(() => ({ message: 'Oops' }))
-      );
+ it('onSubmit with reload should call persistCampaignResolvedImages for real with other marketplace', () => {
+    component.campaignDetailResolved = new CampaignDetailResolved();
+    component.campaignDetailResolved!.campaignDetail = new CampaignDetail("", "", "", true, "", undefined, undefined, "", 1, undefined, 1, "", undefined, undefined, "", "", undefined);
+    component.marketplaceId = "CMS";
+    component.campaignDetailResolved!.campaignDetail.campaignMarketplaces = [
+      {
+        marketplaceId: "OTHER",
+        images: undefined,
+        externalId: '',
+        metadata: undefined
+      } as CampaignMarketplaceDetail
+    ];
+    component.sameImagesAsGlobals = true;
+    component.campaignDetail = new CampaignDetail("", "", "", true, "", undefined, undefined, "", 1, undefined, 1, "", undefined, undefined, "", "", undefined);
+    spyOn(component as any, 'checkValidData').and.returnValue(true);
+    spyOn(component as any, 'handleApiResponse').and.returnValue(true);
 
-      component.selection.select({ id: 'x' } as any);
+    //act
+    component.onSubmit();
 
-      const spyOpenDialog = spyOn<any>(component, 'openDialog').and.stub();
+    //assert
+    if (component.campaignDetailResolved.campaignDetail.campaignMarketplaces?.length > 0 &&
+      component.campaignDetailResolved.campaignDetail.campaignMarketplaces![0].images &&
+      component.campaignDetailResolved.campaignDetail.campaignMarketplaces![0].images?.length > 0) {
+      expect(component.campaignDetailResolved.campaignDetail.campaignMarketplaces![0].images[0].id).toBe("1234");
+    }
+    else {
+      expect(component.campaignDetailResolved.campaignDetail.campaignMarketplaces).toBeDefined();
+      expect(component.campaignDetailResolved.campaignDetail.campaignMarketplaces?.length).toBeGreaterThan(0);
+    }
 
-      component.openConfirmDialogToDelete('Sure?');
+  });
 
-      expect((mockedTypedService as any).deleteLog).toHaveBeenCalledTimes(1);
-      expect(spyOpenDialog).toHaveBeenCalledWith('Oops');
-    });
+ it('onSubmit with real checkvaliddata', () => {
+    component.marketplaceId = "CMS";
+    component.sameImagesAsGlobals = false;
+    //act
+    component.onSubmit();
+
+    //assert    
+    expect(mockDialog.open).toHaveBeenCalled();
+
+  });
+
+ it('onSubmit with sameImagesAsGlobals true should checkvaliddata no dialog', () => {
+    component.marketplaceId = "CMS";
+    component.sameImagesAsGlobals = true;    
+    //act
+    component.onSubmit();
+
+    //assert    
+    expect(mockMarketImagesService.getCampaignMarketplaceModify).toHaveBeenCalled();
+
+  });
+
+ it('onSubmit with reload should call persistCampaignResolvedImages for real with no marketplaces set', () => {
+   
+    component.campaignDetailResolved = new CampaignDetailResolved();
+    component.campaignDetailResolved!.campaignDetail = new CampaignDetail("", "", "", true, "", undefined, undefined, "", 1, undefined, 1, "", undefined, undefined, "", "", undefined);
+    component.marketplaceId = "CMS";
+    //component.campaignDetailResolved!.campaignDetail.campaignMarketplaces = undefined;
+    component.sameImagesAsGlobals = true;
+    component.campaignDetail = new CampaignDetail("", "", "", true, "", undefined, undefined, "", 1, undefined, 1, "", undefined, undefined, "", "", undefined);
+    spyOn(component as any, 'checkValidData').and.returnValue(true);
+    spyOn(component as any, 'handleApiResponse').and.returnValue(true);
+
+    //act
+    component.onSubmit();
+
+    //assert
+    if (component.campaignDetailResolved.campaignDetail.campaignMarketplaces &&
+      component.campaignDetailResolved.campaignDetail.campaignMarketplaces.length > 0 &&
+      component.campaignDetailResolved.campaignDetail.campaignMarketplaces![0].images &&
+      component.campaignDetailResolved.campaignDetail.campaignMarketplaces![0].images?.length > 0) {
+      expect(component.campaignDetailResolved.campaignDetail.campaignMarketplaces![0].images[0].id).toBe("1234");
+    }
+    else {
+      expect(component.campaignDetailResolved.campaignDetail.campaignMarketplaces).toBeDefined();
+      expect(component.campaignDetailResolved.campaignDetail.campaignMarketplaces?.length).toBeGreaterThan(0);
+    }
+  });
+
+ it('onSubmit with reload should call initImagesData', () => {
+    component.sameImagesAsGlobals = false;
+    component.marketplaceId = "CMS";
+    component.campaignDetail = new CampaignDetail("", "", "", true, "", undefined, undefined, "", 1, undefined, 1, "", undefined, undefined, "", "", undefined);
+    component.campaignDetail.id = "11";
+    spyOn(component as any, 'checkValidData').and.returnValue(true);
+    spyOn(component as any, 'handleApiResponse').and.returnValue(true);
+
+    //act
+    component.onSubmit();
+
+    //assert
+    expect(mockImagesModificationService.updateMarketplaceImages).toHaveBeenCalled();
+  });
+
+ it('onImagesAvailableChange with images should call initImagesData', () => {
+    var spy = spyOn(component as any, 'initImagesData');
+    component.marketplaceId = "CMS";
+    component.campaignMarketplaceDetailConfig = new CampaignMarketplaceDetailConfig({
+      images: [
+        {
+          id: "1245",
+        } as ImageDetail
+      ]
+    } as CampaignMarketplaceDetail);
+    //act
+    component.onImagesAvailableChange();
+    //assert
+    expect(spy).toHaveBeenCalledTimes(1);
+
+  });
+
+ it('onUseGlobal should set sameImagesAsGlobals ', () => {
+    var spy = spyOn(component as any, 'onImagesAvailableChange');
+    //act
+    component.onUseGlobal(true);
+
+    //assert
+    expect(component.sameImagesAsGlobals).toBe(true);
+    expect(spy).toHaveBeenCalledTimes(1);
+
   });
 
 });
 
-
-Pero algo he roto porque tengo estos errores:
-
-[LogErrorsComponent](http://localhost:9876/context.html?spec=LogErrorsComponent) > [should create](http://localhost:9876/context.html?spec=LogErrorsComponent%20should%20create)
-Error: Cannot configure the test module when the test module has already been instantiated. Make sure you are not using `inject` before `TestBed.configureTestingModule`.
-    at TestBedImpl.assertNotInstantiated (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2077:19)
-    at TestBedImpl.configureTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1944:14)
-    at TestBedImpl.configureTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1789:37)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/logs/logErrors/log-errors.component.spec.ts:134:19)
-    at Generator.next (<anonymous>)
-    at asyncGeneratorStep (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:3:1)
-    at _next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:17:1)
-    at executor (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:22:1)
-    at new ZoneAwarePromise (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:2702:25)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:14:1)
-[LogErrorsComponent](http://localhost:9876/context.html?spec=LogErrorsComponent) > [should draw the logs once the service is called](http://localhost:9876/context.html?spec=LogErrorsComponent%20should%20draw%20the%20logs%20once%20the%20service%20is%20called)
-Error: Cannot configure the test module when the test module has already been instantiated. Make sure you are not using `inject` before `TestBed.configureTestingModule`.
-    at TestBedImpl.assertNotInstantiated (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2077:19)
-    at TestBedImpl.configureTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1944:14)
-    at TestBedImpl.configureTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1789:37)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/logs/logErrors/log-errors.component.spec.ts:134:19)
-    at Generator.next (<anonymous>)
-    at asyncGeneratorStep (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:3:1)
-    at _next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:17:1)
-    at executor (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:22:1)
-    at new ZoneAwarePromise (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:2702:25)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:14:1)
-[LogErrorsComponent](http://localhost:9876/context.html?spec=LogErrorsComponent) > [LogErrorsComponent actions: paginate & delete flows](http://localhost:9876/context.html?spec=LogErrorsComponent%20LogErrorsComponent%20actions%3A%20paginate%20%26%20delete%20flows) > [openConfirmDialogToDelete: success path (all 204) -> shows success and clears selection + triggers search](http://localhost:9876/context.html?spec=LogErrorsComponent%20LogErrorsComponent%20actions%3A%20paginate%20%26%20delete%20flows%20openConfirmDialogToDelete%3A%20success%20path%20(all%20204)%20-%3E%20shows%20success%20and%20clears%20selection%20%2B%20triggers%20search)
-Error: Cannot configure the test module when the test module has already been instantiated. Make sure you are not using `inject` before `TestBed.configureTestingModule`.
-    at TestBedImpl.assertNotInstantiated (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2077:19)
-    at TestBedImpl.configureTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1944:14)
-    at TestBedImpl.configureTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1789:37)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/logs/logErrors/log-errors.component.spec.ts:134:19)
-    at Generator.next (<anonymous>)
-    at asyncGeneratorStep (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:3:1)
-    at _next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:17:1)
-    at executor (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:22:1)
-    at new ZoneAwarePromise (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:2702:25)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:14:1)
-[LogErrorsComponent](http://localhost:9876/context.html?spec=LogErrorsComponent) > [LogErrorsComponent actions: paginate & delete flows](http://localhost:9876/context.html?spec=LogErrorsComponent%20LogErrorsComponent%20actions%3A%20paginate%20%26%20delete%20flows) > [openConfirmDialogToDelete: partial failures (one non-204) -> shows failures count](http://localhost:9876/context.html?spec=LogErrorsComponent%20LogErrorsComponent%20actions%3A%20paginate%20%26%20delete%20flows%20openConfirmDialogToDelete%3A%20partial%20failures%20(one%20non-204)%20-%3E%20shows%20failures%20count)
-Error: Cannot configure the test module when the test module has already been instantiated. Make sure you are not using `inject` before `TestBed.configureTestingModule`.
-    at TestBedImpl.assertNotInstantiated (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2077:19)
-    at TestBedImpl.configureTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1944:14)
-    at TestBedImpl.configureTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1789:37)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/logs/logErrors/log-errors.component.spec.ts:134:19)
-    at Generator.next (<anonymous>)
-    at asyncGeneratorStep (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:3:1)
-    at _next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:17:1)
-    at executor (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:22:1)
-    at new ZoneAwarePromise (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:2702:25)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:14:1)
-[LogErrorsComponent](http://localhost:9876/context.html?spec=LogErrorsComponent) > [LogErrorsComponent actions: paginate & delete flows](http://localhost:9876/context.html?spec=LogErrorsComponent%20LogErrorsComponent%20actions%3A%20paginate%20%26%20delete%20flows) > [onPaginateChange should call onPerformSearch with (pageIndex+1, pageSize)](http://localhost:9876/context.html?spec=LogErrorsComponent%20LogErrorsComponent%20actions%3A%20paginate%20%26%20delete%20flows%20onPaginateChange%20should%20call%20onPerformSearch%20with%20(pageIndex%2B1%2C%20pageSize))
-Error: Cannot configure the test module when the test module has already been instantiated. Make sure you are not using `inject` before `TestBed.configureTestingModule`.
-    at TestBedImpl.assertNotInstantiated (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2077:19)
-    at TestBedImpl.configureTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1944:14)
-    at TestBedImpl.configureTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1789:37)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/logs/logErrors/log-errors.component.spec.ts:134:19)
-    at Generator.next (<anonymous>)
-    at asyncGeneratorStep (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:3:1)
-    at _next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:17:1)
-    at executor (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:22:1)
-    at new ZoneAwarePromise (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:2702:25)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:14:1)
-[LogErrorsComponent](http://localhost:9876/context.html?spec=LogErrorsComponent) > [LogErrorsComponent actions: paginate & delete flows](http://localhost:9876/context.html?spec=LogErrorsComponent%20LogErrorsComponent%20actions%3A%20paginate%20%26%20delete%20flows) > [onDelete should open confirm dialog with expected text](http://localhost:9876/context.html?spec=LogErrorsComponent%20LogErrorsComponent%20actions%3A%20paginate%20%26%20delete%20flows%20onDelete%20should%20open%20confirm%20dialog%20with%20expected%20text)
-Error: Cannot configure the test module when the test module has already been instantiated. Make sure you are not using `inject` before `TestBed.configureTestingModule`.
-    at TestBedImpl.assertNotInstantiated (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2077:19)
-    at TestBedImpl.configureTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1944:14)
-    at TestBedImpl.configureTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1789:37)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/logs/logErrors/log-errors.component.spec.ts:134:19)
-    at Generator.next (<anonymous>)
-    at asyncGeneratorStep (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:3:1)
-    at _next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:17:1)
-    at executor (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:22:1)
-    at new ZoneAwarePromise (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:2702:25)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:14:1)
-[LogErrorsComponent](http://localhost:9876/context.html?spec=LogErrorsComponent) > [LogErrorsComponent actions: paginate & delete flows](http://localhost:9876/context.html?spec=LogErrorsComponent%20LogErrorsComponent%20actions%3A%20paginate%20%26%20delete%20flows) > [openConfirmDialogToDelete: API error -> shows error message](http://localhost:9876/context.html?spec=LogErrorsComponent%20LogErrorsComponent%20actions%3A%20paginate%20%26%20delete%20flows%20openConfirmDialogToDelete%3A%20API%20error%20-%3E%20shows%20error%20message)
-Error: Cannot configure the test module when the test module has already been instantiated. Make sure you are not using `inject` before `TestBed.configureTestingModule`.
-    at TestBedImpl.assertNotInstantiated (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:2077:19)
-    at TestBedImpl.configureTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1944:14)
-    at TestBedImpl.configureTestingModule (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@angular/core/fesm2022/testing.mjs:1789:37)
-    at UserContext.<anonymous> (http://localhost:9876/_karma_webpack_/webpack:/src/app/logs/logErrors/log-errors.component.spec.ts:134:19)
-    at Generator.next (<anonymous>)
-    at asyncGeneratorStep (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:3:1)
-    at _next (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:17:1)
-    at executor (http://localhost:9876/_karma_webpack_/webpack:/node_modules/@babel/runtime/helpers/esm/asyncToGenerator.js:22:1)
-    at new ZoneAwarePromise (http://localhost:9876/_karma_webpack_/webpack:/node_modules/zone.js/fesm2015/zone.js:2702:25)
-    at UserContext.<anonymous> (http://localhos
+y necesito tests para cubrir los métodos openModal, initializeMarketplaceDetail y initImagesData
