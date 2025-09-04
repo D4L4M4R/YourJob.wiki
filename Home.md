@@ -1,47 +1,107 @@
-it('onShowLeaseGlobalInfoChange should uncheck and NOT init when user cancels confirm', fakeAsync(() => {
-  spyOn<any>(component, 'openGenericConfirmDialog').and.returnValue(of(false));
-  const spyInit = spyOn<any>(component, 'initLeaseData');
+onShowLeaseGlobalInfoChange(event: any) {
+  this.resetStatus(PricingType.lease);
+  if (!this.campaignMarketplaceDetailConfig) return;
 
-  component.campaignMarketplaceDetailConfig!.pricings = [{ pricingId: 'local' } as any];
+  if (event.checked) {
+    if (this.campaignMarketplaceDetailConfig?.pricings && this.campaignMarketplaceDetailConfig?.pricings.length > 0) {
+      this.subConfirmDialog = this.openGenericConfirmDialog(
+        'If you ckeck this option, lease prices will be removed from the marketplace and replaces with the global ones. Are you sure you want to continue?',
+        'Continue',
+        true
+      ).subscribe((response) => {
+        if (response) {
+          this.mainForm.markAsDirty();
+          this.initLeaseData(this.campaignLeasePricings, true);
+          this.campaignMarketplaceDetailConfig!.leaseGlobalInfoChecked = true;
+        } else {
+          event.source.checked = false;
+          this.campaignMarketplaceDetailConfig!.leaseGlobalInfoChecked = false;
+        }
+        if (this.marketplaceId)
+          this.marketPricingsService.setLeaseGlobalInfoChecked(this.marketplaceId, this.campaignMarketplaceDetailConfig!.leaseGlobalInfoChecked);
+      });
+      return; // IMPORTANTE: no seguir para no pisar el valor
+    } else {
+      this.initLeaseData(this.campaignLeasePricings, true);
+      this.campaignMarketplaceDetailConfig.leaseGlobalInfoChecked = true;
+    }
+  } else {
+    this.initLeaseData(undefined, true);
+    this.campaignMarketplaceDetailConfig.leaseGlobalInfoChecked = false;
+  }
 
-  const evt = { checked: true, source: { checked: true } } as any;
+  if (this.marketplaceId)
+    this.marketPricingsService.setLeaseGlobalInfoChecked(this.marketplaceId, this.campaignMarketplaceDetailConfig.leaseGlobalInfoChecked);
+}
 
-  component.onShowLeaseGlobalInfoChange(evt);
-  tick(); // <-- procesa el subscribe
+onShowSaleGlobalInfoChange(event: any) {
+  this.resetStatus(PricingType.sale);
+  if (!this.campaignMarketplaceDetailConfig) return;
 
-  expect(evt.source.checked).toBeFalse();
-  expect(component.campaignMarketplaceDetailConfig!.leaseGlobalInfoChecked).toBeFalse();
-  expect(spyInit).not.toHaveBeenCalled();
-}));
+  if (event.checked) {
+    if (this.campaignMarketplaceDetailConfig?.salePrices && this.campaignMarketplaceDetailConfig?.salePrices.length > 0) {
+      this.subConfirmDialog = this.openGenericConfirmDialog(
+        'If you ckeck this option, sale prices will be removed from the marketplace and replaces with the global ones. Are you sure you want to continue?',
+        'Continue',
+        true
+      ).subscribe((response) => {
+        if (response) {
+          this.mainForm.markAsDirty();
+          this.initSaleData(this.campaignSalePrices, true);
+          this.campaignMarketplaceDetailConfig!.saleGlobalInfoChecked = true;
+        } else {
+          event.source.checked = false;
+          this.campaignMarketplaceDetailConfig!.saleGlobalInfoChecked = false;
+        }
+        if (this.marketplaceId)
+          this.marketPricingsService.setSaleGlobalInfoChecked(this.marketplaceId, this.campaignMarketplaceDetailConfig!.saleGlobalInfoChecked);
+      });
+      return;
+    } else {
+      this.initSaleData(this.campaignSalePrices, true);
+      this.campaignMarketplaceDetailConfig.saleGlobalInfoChecked = true;
+    }
+  } else {
+    this.initSaleData(undefined, true);
+    this.campaignMarketplaceDetailConfig.saleGlobalInfoChecked = false;
+  }
 
-it('onShowSaleGlobalInfoChange should uncheck and NOT init when user cancels confirm', fakeAsync(() => {
-  spyOn<any>(component, 'openGenericConfirmDialog').and.returnValue(of(false));
-  const spyInit = spyOn<any>(component, 'initSaleData');
+  if (this.marketplaceId)
+    this.marketPricingsService.setSaleGlobalInfoChecked(this.marketplaceId, this.campaignMarketplaceDetailConfig.saleGlobalInfoChecked);
+}
 
-  component.campaignMarketplaceDetailConfig!.salePrices = [{ pricingId: 'localSale' } as any];
+onShowLoanGlobalInfoChange(event: any) {
+  this.resetStatus(PricingType.loan);
+  if (!this.campaignMarketplaceDetailConfig) return;
 
-  const evt = { checked: true, source: { checked: true } } as any;
+  if (event.checked) {
+    if (this.campaignMarketplaceDetailConfig?.loanPrices && this.campaignMarketplaceDetailConfig?.loanPrices.length > 0) {
+      this.subConfirmDialog = this.openGenericConfirmDialog(
+        'If you ckeck this option, loan prices will be removed from the marketplace and replaces with the global ones. Are you sure you want to continue?',
+        'Continue',
+        true
+      ).subscribe((response) => {
+        if (response) {
+          this.initLoanData(this.campaignLoanPrices, true);
+          this.mainForm.markAsDirty();
+          this.campaignMarketplaceDetailConfig!.loanGlobalInfoChecked = true;
+        } else {
+          event.source.checked = false;
+          this.campaignMarketplaceDetailConfig!.loanGlobalInfoChecked = false;
+        }
+        if (this.marketplaceId)
+          this.marketPricingsService.setLoanGlobalInfoChecked(this.marketplaceId, this.campaignMarketplaceDetailConfig!.loanGlobalInfoChecked);
+      });
+      return;
+    } else {
+      this.initLoanData(this.campaignLoanPrices, true);
+      this.campaignMarketplaceDetailConfig.loanGlobalInfoChecked = true;
+    }
+  } else {
+    this.initLoanData(undefined, true);
+    this.campaignMarketplaceDetailConfig.loanGlobalInfoChecked = false;
+  }
 
-  component.onShowSaleGlobalInfoChange(evt);
-  tick(); // <-- procesa el subscribe
-
-  expect(evt.source.checked).toBeFalse();
-  expect(component.campaignMarketplaceDetailConfig!.saleGlobalInfoChecked).toBeFalse();
-  expect(spyInit).not.toHaveBeenCalled();
-}));
-
-it('onShowLoanGlobalInfoChange should uncheck and NOT init when user cancels confirm', fakeAsync(() => {
-  spyOn<any>(component, 'openGenericConfirmDialog').and.returnValue(of(false));
-  const spyInit = spyOn<any>(component, 'initLoanData');
-
-  component.campaignMarketplaceDetailConfig!.loanPrices = [{ pricingId: 'localLoan' } as any];
-
-  const evt = { checked: true, source: { checked: true } } as any;
-
-  component.onShowLoanGlobalInfoChange(evt);
-  tick(); // <-- procesa el subscribe
-
-  expect(evt.source.checked).toBeFalse();
-  expect(component.campaignMarketplaceDetailConfig!.loanGlobalInfoChecked).toBeFalse();
-  expect(spyInit).not.toHaveBeenCalled();
-}));
+  if (this.marketplaceId)
+    this.marketPricingsService.setLoanGlobalInfoChecked(this.marketplaceId, this.campaignMarketplaceDetailConfig.loanGlobalInfoChecked);
+}
