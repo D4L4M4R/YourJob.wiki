@@ -1,667 +1,700 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+De este componente:
 
-import { PricingEditComponent } from './pricing-edit.component';
-import { PricingDetail } from 'src/app/campaign-modification/campaign-detail';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { ReactiveFormsModule, FormBuilder, FormControl, FormGroup, Validators, FormArray } from '@angular/forms';
-import { PricingService } from '../../pricing-modification.service';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
-import { FormStatus } from 'src/app/images-modification/ImagesModificationEntity';
-import { PricingType } from 'src/app/enums/pricingType';
-import { of, Subject } from 'rxjs';
-import { EditingPricingData, FormStatusByType } from 'src/app/campaign-modification/campaign-detail';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { FormArray, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { AllDataModel, Chips, CreateOrReplaceCampaignModel, OfferChips, OfferModelApi, OffersCreateEmptyOffersVM, OffersCreateFields, OffersCreateViewModel, OffersTextsCreateFields } from '../special-offers-wizard';
+import { SpecialOffersWizardService } from '../special-offers-wizard.service';
+import { COMMA, ENTER } from '@angular/cdk/keycodes';
+import { MatChipInputEvent } from '@angular/material/chips';
+import { FinanceModesSpecialOffers } from 'src/app/enums/enumFinanceModesSpecialOffers';
+import { OfferType } from 'src/app/enums/enumOfferType';
 
-// ---------- Fake service para controlar las emisiones ----------
-class FakePricingService {
-  editingPricingIdAction$ = new Subject<EditingPricingData>();
-  formStatusAction$ = new Subject<FormStatusByType>();
+@Component({
+  selector: 'pm-special-offers-wizard',
+  templateUrl: './manage-special-offers-wizard.component.html',
+})
+
+export class ManageSpecialOffersWizardComponent implements OnInit, OnDestroy {
+
+
+  sub: Subscription | undefined;
+  saveUpdateSub: Subscription | undefined;
+
+  allDataModel: AllDataModel | undefined;
+
+  manageForm!: FormGroup;
+
+  readonly separatorKeysCodes: number[] = [ENTER, COMMA];
+
+  constructor(private router: Router,
+    private route: ActivatedRoute,
+    private fb: FormBuilder,
+    private specialOffersWizardService: SpecialOffersWizardService) {
+  }
+
+  ngAfterViewInit() {
+    setTimeout(() => {
+      this.specialOffersWizardService.stepCriteriaChanged("3");
+    });
+  }
+
+  ngOnInit(): void {
+    this.sub = this.route.parent!.data.subscribe(data => {
+      this.allDataModel = data['resolvedData'].allDataModel;
+      this.allDataModel!.offersCreateEmptyOffersVM = undefined
+      this.fillChips();
+
+      if (this.allDataModel?.offersCreateViewModel?.specialOfferCode == undefined) {
+        this.router.navigate(['/specialOffersWizard/'])
+      }
+    });
+
+    this.saveUpdateSub = this.specialOffersWizardService.saveUpdate$.subscribe(
+      {
+        next: () => {
+          this.allDataModel!.offersCreateViewModel!.error = undefined;
+          this.router.navigate(['/specialOffersWizard/result'])
+        },
+        error: (error) => {
+          this.allDataModel!.offersCreateViewModel!.error = error;
+          this.router.navigate(['/specialOffersWizard/result'])
+        }
+      });
+
+    this.initReactiveForm();
+    this.fillForm();
+  } 
+
+  initReactiveForm() {
+    this.manageForm = this.fb.group(
+      {
+        startDate: ['', [Validators.required]],
+        endDate: ['', [Validators.required]],
+        specialOffersFields: this.fb.array([this.buildOffer(this.specialOffersWizardService.emptyOffer())])
+      }
+    )
+  }
+
+  buildOffer(offersCreateFields: OffersCreateFields): FormGroup {
+    return this.fb.group({
+      type: [offersCreateFields.type, Validators.required],
+      amount: [offersCreateFields.amount, [Validators.required,Validators.min(0)]],
+      financeMode: [offersCreateFields.financeMode, Validators.required],
+      minPrice: [offersCreateFields.minPrice, Validators.min(0)],
+      maxPrice: [offersCreateFields.maxPrice,Validators.min(0)],
+      fuelTypes: [offersCreateFields.fuelTypes],
+      make: [offersCreateFields.make],
+      model: [offersCreateFields.model],
+      location: [location],
+      offersTextFields: this.fb.array([this.buildText(this.specialOffersWizardService.emptyText())])
+    });
+  }
+
+  buildText(offersTextsCreateFields: OffersTextsCreateFields): FormGroup {
+    return this.fb.group({
+      culture: [offersTextsCreateFields.culture, [Validators.required, Validators.maxLength(5)]],
+      label: [offersTextsCreateFields.label, Validators.required],
+      disclaimer: [offersTextsCreateFields.disclaimer, Validators.required]
+    });
+  }
+
+  fillForm() {
+    this.manageForm.reset({
+      startDate: this.allDataModel?.offersCreateViewModel?.startDate,
+      endDate: this.allDataModel?.offersCreateViewModel?.endDate,
+    });
+    this.manageForm.setControl('specialOffersFields', this.fb.array(this.buildSpecialOffersFieldsFromList(this.allDataModel?.offersCreateViewModel?.specialOffersFields!)));
+
+  }
+
+  buildSpecialOffersFieldsFromList(OffersFields: OffersCreateFields[]): FormGroup[] {
+    let formGroups: FormGroup[] = [];
+
+    if (OffersFields) {
+      OffersFields.forEach(offer => {
+        let offersCreateFieldsFB = this.buildOffer(offer);
+        offersCreateFieldsFB.setControl('offersTextFields', this.fb.array(this.buildOffersTextFieldsFromList(offer.offersTextFields)));
+        formGroups.push(offersCreateFieldsFB);
+      });
+    };
+
+    return formGroups;
+  }
+
+  buildOffersTextFieldsFromList(OffersTexts: OffersTextsCreateFields[]): FormGroup[] {
+    let formGroups: FormGroup[] = [];
+
+    if (OffersTexts) {
+      OffersTexts.forEach(text => {
+        formGroups.push(this.buildText(text));
+      });
+    };
+
+    return formGroups;
+  }
+
+  get OffersArray(): FormArray {
+    return this.manageForm.get('specialOffersFields') as FormArray;
+  }
+
+  addOffer(): void {
+    let offer = new OfferChips();
+    this.chips!.offerChips.push(offer);
+
+    this.OffersArray.push(this.buildOffer(this.specialOffersWizardService.emptyOffer()));
+  }
+
+ 
+
+  private textsArray(offerIndex: number): FormArray {
+    let specialOffersFieldsFA = this.OffersArray.at(offerIndex) as FormGroup;
+
+    return specialOffersFieldsFA.get('offersTextFields') as FormArray;
+  } 
+
+  
+
+  getTextsFormGroupControls(i: number) {
+    let specialOffersFieldsFA = this.OffersArray.at(i) as FormArray;
+    let offersTextFieldsFA = specialOffersFieldsFA.get('offersTextFields') as FormArray;
+    let controls = offersTextFieldsFA.controls;
+
+    return controls;
+  }
+
+  onClickBack() {
+    this.specialOffersWizardService.resetAllDataModel(this.allDataModel);
+    this.router.navigate(['/specialOffersWizard/search'],
+      {
+        queryParams: { ownerId: this.allDataModel!.specialOffersSearchVM.locale }
+      });
+  }
+
+  onSubmit() {
+    this.allDataModel!.createOrReplaceCampaignModel = this.ConvertToCreateOrReplaceCampaignModel();
+    this.CopyFormToAllDataModel();
+    this.specialOffersWizardService.saveUpdateCriteriaChanged(this.allDataModel!.createOrReplaceCampaignModel!);
+  }
+  CopyFormToAllDataModel() {
+    let offersCreateViewModel = this.allDataModel!.offersCreateViewModel!;
+    offersCreateViewModel.specialOffersFields = [];
+    let formValues: OffersCreateFields[] = [];
+    formValues = this.manageForm.value['specialOffersFields'];
+
+    formValues.forEach((item, index) => {
+      let newOffersCreateFields = new OffersCreateFields();
+      newOffersCreateFields.amount = item.amount!;
+      newOffersCreateFields.financeMode = item.financeMode!;
+      newOffersCreateFields.fuelTypes = this.chips?.offerChips[index].fuels?.toString();
+      newOffersCreateFields.location = this.chips?.offerChips[index].locations?.toString();
+      newOffersCreateFields.make = item.make!
+      newOffersCreateFields.maxPrice = item.maxPrice == undefined || item.maxPrice == null ? "" : item.maxPrice;
+      newOffersCreateFields.minPrice = item.minPrice!;
+      newOffersCreateFields.model = this.chips?.offerChips[index].models?.toString();
+      newOffersCreateFields.type = item.type!;
+
+      item.offersTextFields.forEach((element2, index2) => {
+        let newOffersTextsCreateFields = new OffersTextsCreateFields();
+        newOffersTextsCreateFields.culture = element2.culture!;
+        newOffersTextsCreateFields.disclaimer = element2.disclaimer!
+        newOffersTextsCreateFields.label = element2.label!;
+        newOffersCreateFields.offersTextFields.push(newOffersTextsCreateFields);
+      });
+
+      offersCreateViewModel.specialOffersFields.push(newOffersCreateFields);
+    });
+
+    this.allDataModel!.offersCreateViewModel = offersCreateViewModel;
+  }
+
+  ConvertToCreateOrReplaceCampaignModel(): CreateOrReplaceCampaignModel {
+    let result = new CreateOrReplaceCampaignModel();
+    result.channel = this.allDataModel!.offersCreateViewModel!.channel;
+    result.country = this.allDataModel!.offersCreateViewModel!.country;
+    result.externalId = this.allDataModel!.offersCreateViewModel!.externalId;
+    result.partner = this.allDataModel!.offersCreateViewModel!.partner;
+
+    result.specialOfferCode = this.allDataModel!.offersCreateViewModel!.specialOfferCode;
+    result.endDate = this.manageForm.value['endDate'];
+    result.startDate = this.manageForm.value['startDate'];
+    result.offers = this.MapOffers();
+
+    return result;
+  }
+
+  MapOffers(): OfferModelApi[] {
+    let result: OfferModelApi[] = [];
+    let specialOffersFields: OffersCreateFields[] = [];
+    specialOffersFields = this.manageForm.value['specialOffersFields']
+
+    specialOffersFields.forEach((element, index) => {
+      let item = new OfferModelApi();
+      item.amount = +element.amount!;
+      item.maxPrice = element.maxPrice == null || element.maxPrice == "" ? null : +element.maxPrice;
+      item.minPrice = +element.minPrice!;
+      item.financeMode = FinanceModesSpecialOffers[element!.financeMode! as keyof typeof FinanceModesSpecialOffers];//en minuscula
+      item.fuelTypes = this.chips?.offerChips[index].fuels?.toString();
+      item.location = this.chips?.offerChips[index].locations?.toString();
+      item.make = element.make;
+      item.model = this.chips?.offerChips[index].models?.toString();
+      item.type = OfferType[element!.type! as keyof typeof OfferType];//en mayuscula
+      item.texts = element.offersTextFields;
+
+      result.push(item);
+    });
+
+    return result;
+  }
+
+  chips: Chips = new Chips();
+  fillChips() {
+    this.chips = new Chips();
+    this.allDataModel?.offersCreateViewModel?.specialOffersFields.forEach(element => {
+      let offer = new OfferChips();
+
+      offer.fuels = element.fuelTypes == undefined || element.fuelTypes == "" ? [] : element.fuelTypes!.split(',')!;
+      offer.models = element.model == undefined || element.model == "" ? [] : element.model!.split(',')!;
+      offer.locations = element.location == undefined || element.location == "" ? [] : element.location!.split(',')!;
+
+      this.chips?.offerChips.push(offer);
+    });
+  }
+  getFormGroup(control:any) : FormGroup
+  {
+      return control as FormGroup;
+  }
+  onActionOnOffer(data:any) {
+    switch(data.type)
+    {
+      case 'model':
+          if(data.action==='add')
+          {
+            this.addModel(data.chipEvent,data.index);
+          }
+          else
+          {
+            this.removeModel(data.value,data.index);
+          }
+        break;
+      case 'location':
+        if(data.action==='add')
+        {
+            this.addLocation(data.chipEvent,data.index);
+        }
+        else
+        {
+          this.removeLocation(data.value,data.index);
+        }
+        break;
+      case 'fuel':
+        if(data.action==='add')
+        {
+            this.addFuel(data.chipEvent,data.index);
+        }
+        else
+        {
+          this.removeFuel(data.value,data.index);
+        }
+      break;
+      case 'text':
+        if(data.action==='add')
+        {
+           this.addText(data.index);
+        }        
+      break;
+      case 'offer':
+        if(data.action==='remove')
+        {
+           this.removeOffer(data.index);
+        }  
+      break;
+    }   
+    
+  }
+  onActionOnText(data:any) {
+      this.removeText(data.offerIndex, data.textIndex);
+  }
+  
+  ngOnDestroy(): void {
+    if (this.sub)
+      this.sub.unsubscribe();
+    if (this.saveUpdateSub)
+      this.saveUpdateSub.unsubscribe();
+  }
+
+  private removeText(offerIndex: number, textIndex: number): void {
+    let specialOffersFieldsFA = this.textsArray(offerIndex);
+    specialOffersFieldsFA.removeAt(textIndex);
+  }
+  private removeOffer(index: number): void {
+    this.chips!.offerChips.splice(index, 1);
+    this.OffersArray.removeAt(index);
+  }
+  private addText(offerIndex: number): void {
+    let specialOffersFieldsFA = this.textsArray(offerIndex);
+    specialOffersFieldsFA.push(this.buildText(this.specialOffersWizardService.emptyText()));
+  }
+  private addModel(event: MatChipInputEvent, index: number): void {
+    const input = event.chipInput.inputElement;
+    const value = event.value;
+
+    if (this.chips!.offerChips.length == index)//new offer
+    {
+      let offer = new OfferChips();
+      this.chips!.offerChips.push(offer);
+    }
+
+    if ((value || '').trim()) {
+      if (this.chips!.offerChips[index]?.models == undefined)
+        this.chips!.offerChips[index]!.models = [];
+      this.chips!.offerChips[index]?.models?.push(value.trim());
+    }
+
+    if (input) {
+      input.value = '';
+    }
+  }
+  private removeModel(model: string, index: number): void {
+    let offer = this.chips!.offerChips[index];
+    const position = offer.models.indexOf(model);
+
+    if (index >= 0) {
+      offer.models.splice(position, 1);
+    }
+  }
+  private addLocation(event: MatChipInputEvent, index: number): void {
+    const input = event.chipInput.inputElement;
+    const value = event.value;
+
+    if (this.chips!.offerChips.length == index)//new offer
+    {
+      let offer = new OfferChips();
+      this.chips!.offerChips.push(offer);
+    }
+
+    if ((value || '').trim()) {
+      if (this.chips!.offerChips[index].locations == undefined)
+        this.chips!.offerChips[index].locations = [];
+      this.chips!.offerChips[index].locations.push(value.trim());
+    }
+
+    if (input) {
+      input.value = '';
+    }
+  }
+  private removeLocation(location: string, index: number): void {
+    let offer = this.chips!.offerChips[index];
+    const position = offer.locations.indexOf(location);
+
+    if (index >= 0) {
+      offer.locations.splice(position, 1);
+    }
+  }
+  private addFuel(event: MatChipInputEvent, index: number): void {
+    const input = event.chipInput.inputElement;
+    const value = event.value;
+
+    if (this.chips!.offerChips.length == index)//new offer
+    {
+      let offer = new OfferChips();
+      this.chips!.offerChips.push(offer);
+    }
+
+    if ((value || '').trim()) {
+      if (this.chips!.offerChips[index].fuels == undefined)
+        this.chips!.offerChips[index].fuels = [];
+      this.chips!.offerChips[index].fuels.push(value.trim());
+    }
+
+    if (input) {
+      input.value = '';
+    }
+  }
+  private removeFuel(fuel: string, index: number): void {
+    let offer = this.chips!.offerChips[index];
+    const position = offer.fuels.indexOf(fuel);
+
+    if (index >= 0) {
+      offer.fuels.splice(position, 1);
+    }
+  }
 }
 
-describe('PricingEditComponent', () => {
-  let component: PricingEditComponent;
-  let fixture: ComponentFixture<PricingEditComponent>;
-  let fb: FormBuilder;
-  let md: MatDialog;
-  let ps: FakePricingService;
+Tengo estos tests:
+
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute } from '@angular/router';
+import { of } from 'rxjs';
+import { ManageSpecialOffersWizardComponent } from './manage-special-offers-wizard.component';
+import { FormArray } from '@angular/forms';
+import { SpecialOffersWizardService } from '../special-offers-wizard.service';
+import { OffersCreateFields, OffersTextsCreateFields } from '../special-offers-wizard';
+import { ComponentTestBase } from 'src/app/testing/componentTestBase';
+
+describe('ManageSpecialOffersWizardComponent', () => {
+  let component: ManageSpecialOffersWizardComponent;
+  let fixture: ComponentFixture<ManageSpecialOffersWizardComponent>;
+  let mockService = jasmine.createSpyObj(['emptyOffer', 'emptyText', 'saveUpdateCriteriaChanged']);
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [PricingEditComponent],
-      imports: [ReactiveFormsModule, MatDialogModule],
-      providers: [
-        MatDialog,
-        FormBuilder,
-        { provide: PricingService, useClass: FakePricingService },
-        provideHttpClient(withInterceptorsFromDi()),
-        provideHttpClientTesting()
+    mockService.saveUpdate$ = of({});
+    let offersTextsCreateFields = new OffersTextsCreateFields();
+    offersTextsCreateFields.culture = '';
+    offersTextsCreateFields.disclaimer = '';
+    offersTextsCreateFields.label = '';
+    let offersCreateFields: OffersCreateFields = {
+      amount: '1000',
+      financeMode: 'Cash',
+      type: 'Cash',
+      minPrice: '500',
+      maxPrice: '1500',
+      fuelTypes: '',
+      make: 'Ford',
+      model: 'Focus',
+      location: 'Madrid',
+      offersTextFields: [{
+        culture: 'es', label: 'Label', disclaimer: 'Disclaimer',
+        cultureError: undefined,
+        labelError: undefined,
+        disclaimerError: undefined,
+        offerId: undefined,
+        index: undefined
+      }],
+      campaignId: "123",
+      index: "1"
+    };
+    mockService.emptyText.and.returnValue({ offersTextsCreateFields });
+    mockService.emptyOffer.and.returnValue({ offersCreateFields });
+
+
+
+    ComponentTestBase.configureTestingModule(
+      [ManageSpecialOffersWizardComponent],
+      [
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of({ get: () => 'mockMarketplaceId' }),
+            parent: {
+              data: of({ resolvedData: { allDataModel: { offersCreateViewModel: { error: null } }, error: null } })
+            }
+          }
+        },
+        {
+          provide: SpecialOffersWizardService, useValue: mockService
+        }
       ]
-    }).compileComponents();
-    fb = TestBed.inject(FormBuilder);
-    md = TestBed.inject(MatDialog);
-    ps = TestBed.inject(PricingService) as unknown as FakePricingService;
-  });
+    );    
 
-  beforeEach(() => {
-    fixture = TestBed.createComponent(PricingEditComponent);
+    fixture = TestBed.createComponent(ManageSpecialOffersWizardComponent);
     component = fixture.componentInstance;
-    component.form = new FormGroup({
-      monthFee: new FormControl(),
-      vat: new FormControl(),
-      downPayment: new FormControl(),
-      termInMonths: new FormControl()
-    });
-
-    // Spy global único para todos los tests
-    spyOn(md, 'open').and.returnValue({ afterClosed: () => of(true) } as any);
 
     fixture.detectChanges();
-  })
-
-  it('should return true for duplicate values', () => {
-    const price: PricingDetail = {
-      downPayment: 1000,
-      yearKms: 15000,
-      termInMonths: 36,
-      annualMileageUnit: 'km',
-      monthFee: undefined,
-      monthFeeExcludingTaxes: undefined,
-      debitInterest: undefined,
-      effectiveInterest: undefined,
-      totalAmountToBePaid: undefined,
-      excessMileageRate: undefined,
-      underMileageRate: undefined,
-      serviceRates: undefined,
-      pricingId: undefined
-    };
-    const result = component.compareItem(price, 1000, 15000, 36);
-    expect(result).toBe(true);
   });
 
-  it('should return false for downPayment', () => {
-    const price: PricingDetail = {
-      downPayment: 1001,
-      yearKms: 15000,
-      termInMonths: 36,
-      annualMileageUnit: 'km',
-      monthFee: undefined,
-      monthFeeExcludingTaxes: undefined,
-      debitInterest: undefined,
-      effectiveInterest: undefined,
-      totalAmountToBePaid: undefined,
-      excessMileageRate: undefined,
-      underMileageRate: undefined,
-      serviceRates: undefined,
-      pricingId: undefined
-    };
-    const result = component.compareItem(price, 1000, 15000, 36);
-    expect(result).toBe(false);
+  it('should create', () => {
+    expect(component).toBeTruthy();
   });
 
-  it('should return false for yearKms', () => {
-    const price: PricingDetail = {
-      downPayment: 1000,
-      yearKms: 15001,
-      termInMonths: 36,
-      annualMileageUnit: 'km',
-      monthFee: undefined,
-      monthFeeExcludingTaxes: undefined,
-      debitInterest: undefined,
-      effectiveInterest: undefined,
-      totalAmountToBePaid: undefined,
-      excessMileageRate: undefined,
-      underMileageRate: undefined,
-      serviceRates: undefined,
-      pricingId: undefined
-    };
-    const result = component.compareItem(price, 1000, 15000, 36);
-    expect(result).toBe(false);
+  it('should build OffersTextFields from list', () => {
+    const text = new OffersTextsCreateFields();
+    text.culture = 'es';
+    text.label = 'label';
+    text.disclaimer = 'disc';
+    const result = component.buildOffersTextFieldsFromList([text]);
+    expect(result.length).toBe(1);
   });
 
-  it('should return false for termInMonths', () => {
-    const price: PricingDetail = {
-      downPayment: 1000,
-      yearKms: 15000,
-      termInMonths: 31,
-      annualMileageUnit: 'km',
-      monthFee: undefined,
-      monthFeeExcludingTaxes: undefined,
-      debitInterest: undefined,
-      effectiveInterest: undefined,
-      totalAmountToBePaid: undefined,
-      excessMileageRate: undefined,
-      underMileageRate: undefined,
-      serviceRates: undefined,
-      pricingId: undefined
-    };
-    const result = component.compareItem(price, 1000, 15000, 36);
-    expect(result).toBe(false);
+  it('should add a new offer and update chips', () => {
+    const initialLength = component.OffersArray.length;
+    component.addOffer();
+    expect(component.OffersArray.length).toBe(initialLength + 1);
+    expect(component.chips.offerChips.length).toBeGreaterThan(0);
   });
 
-  it('should return false for annualMileageUnit', () => {
-    const price: PricingDetail = {
-      downPayment: 1000,
-      yearKms: 15000,
-      termInMonths: 39,
-      annualMileageUnit: 'miles',
-      monthFee: undefined,
-      monthFeeExcludingTaxes: undefined,
-      debitInterest: undefined,
-      effectiveInterest: undefined,
-      totalAmountToBePaid: undefined,
-      excessMileageRate: undefined,
-      underMileageRate: undefined,
-      serviceRates: undefined,
-      pricingId: undefined
-    };
-    const result = component.compareItem(price, 1000, 15000, 36);
-    expect(result).toBe(false);
-  });
+  it('should return text form group controls for an offer', () => {
+    const offerFormGroup = component.buildOffer(new OffersCreateFields());
+    const offersArray = component.manageForm.get('specialOffersFields') as FormArray;
+    offersArray.setControl(0, offerFormGroup);
 
-  it('should return false for undefined values', () => {
-    const price: PricingDetail = {
-      downPayment: undefined,
-      yearKms: undefined,
-      termInMonths: undefined,
-      annualMileageUnit: undefined,
-      monthFee: undefined,
-      monthFeeExcludingTaxes: undefined,
-      debitInterest: undefined,
-      effectiveInterest: undefined,
-      totalAmountToBePaid: undefined,
-      excessMileageRate: undefined,
-      underMileageRate: undefined,
-      serviceRates: undefined,
-      pricingId: undefined
-    };
-    const result = component.compareItem(price, 1000, 15000, 36);
-    expect(result).toBe(false);
-  });
-
-  it('should return false for undefined parameters', () => {
-    const price: PricingDetail = {
-      downPayment: 1000,
-      yearKms: 15000,
-      termInMonths: 36,
-      annualMileageUnit: 'miles',
-      monthFee: undefined,
-      monthFeeExcludingTaxes: undefined,
-      debitInterest: undefined,
-      effectiveInterest: undefined,
-      totalAmountToBePaid: undefined,
-      excessMileageRate: undefined,
-      underMileageRate: undefined,
-      serviceRates: undefined,
-      pricingId: undefined
-    };
-    const result = component.compareItem(price, undefined, undefined, undefined);
-    expect(result).toBe(false);
-  });
-
-  it('should compare loan items correctly', () => {
-    const loanItem = { downPayment: 1000, termInMonths: 24 } as any;
-    const result = component.compareLoanItem(loanItem, 1000, undefined, 24);
-    expect(result).toBe(true);
-  });
-
-  it('should return month fee excluding taxes correctly', () => {
-    const result = component['getMonthFeeExcludingTaxes'](121, 0.21);
-    expect(result).toBeCloseTo(100, 1);
-  });
-
-  it('should return total amount to be paid', () => {
-    const result = component['getTotalAmountToBePaid'](100, 12, 200);
-    expect(result).toBe(1000);
-  });
-
-  it('should return 0 if result of total amount to be paid is negative', () => {
-    const result = component['getTotalAmountToBePaid'](100, 2, 300);
-    expect(result).toBe(0);
-  });
-
-  it('should update down payment validation', () => {
-    component.form.get('monthFee')?.setValue(100);
-    component.form.get('termInMonths')?.setValue(12);
-    component['updateDownPaymentValidation']();
-    const validators = component.form.get('downPayment')?.validator?.({} as any);
-    expect(validators?.['max']).toBeUndefined();
-    expect(component.validateMaxDownPaymentMessage).toBe('1200');
-  });
-
-  it('should mark all controls as touched', () => {
-    const control = component.form.get('monthFee')!;
-    spyOn(control, 'markAsTouched');
-    component.markAllAsTouched();
-    expect(control.markAsTouched).toHaveBeenCalledWith({ onlySelf: true });
-  });
-
-  it('should detect value in master data', () => {
-    const result = component['valueIsInMasterData']('km', [{
-      value: 'km', code: '1',
-      field: undefined,
-      tenant: undefined,
-      id: undefined
-    }]);
-    expect(result).toBe(true);
-  });
-
-  it('should return false if value not in master data', () => {
-    const result = component['valueIsInMasterData']('miles', [{
-      value: 'km', code: '1',
-      field: undefined,
-      tenant: undefined,
-      id: undefined
-    }]);
-    expect(result).toBe(false);
-  });
-
-  it('should reset the form when stopEditing is called', () => {
-    const spy = spyOn(component.form, 'reset');
-    component['stopEditing']();
-    expect(spy).toHaveBeenCalled();
-  });
-
-  it('should call onSaveItem with pricingData if status is New', () => {
-    component.status = FormStatus.New;
-    const pricingData = { price: 100 } as any;
-    spyOn(component.onSaveItem, 'next');
-    component['saveItem'](pricingData);
-    expect(component.onSaveItem.next).toHaveBeenCalledWith(pricingData);
-  });
-
-  it('should call onSaveItem with pricingData if status is Edit', () => {
-    component.status = FormStatus.Edit;
-    const pricingData = { price: 200 } as any;
-    spyOn(component.onSaveItem, 'next');
-    component['saveItem'](pricingData);
-    expect(component.onSaveItem.next).toHaveBeenCalledWith(pricingData);
-  });
-
-  it('should detect duplicated sale ID', () => {
-    const formArray = fb.array([
-      fb.group({ pricingId: ['123'] }),
-      fb.group({ pricingId: ['456'] }),
+    const offersTextFields = new FormArray([
+      component.buildText(new OffersTextsCreateFields())
     ]);
-    component.form = fb.group({ pricingId: ['123'] });
-    component['currentIndex'] = 1;
-    component.form.setParent(fb.group({ sale: formArray }));
-    const result = component.checkDuplicateSaleId();
-    expect(result).toBe(true);
+    offerFormGroup.setControl('offersTextFields', offersTextFields);
+
+    const controls = component.getTextsFormGroupControls(0);
+    expect(Array.isArray(controls)).toBeTrue();
   });
 
-  it('should not detect duplicated sale ID when no match', () => {
-    const formArray = fb.array([
-      fb.group({ pricingId: ['123'] }),
-      fb.group({ pricingId: ['456'] }),
-    ]);
-    component.form = fb.group({ pricingId: ['789'] });
-    component['currentIndex'] = 1;
-    component.form.setParent(fb.group({ sale: formArray }));
-    const result = component.checkDuplicateSaleId();
-    expect(result).toBe(false);
+
+  it('should submit and call saveUpdateCriteriaChanged', () => {
+    component.allDataModel!.offersCreateViewModel!.specialOffersFields = [];
+    component.onSubmit();
+    expect(component.allDataModel!.createOrReplaceCampaignModel).toBeTruthy();
   });
 
-  it('should emit onAddItem when no item is being edited', () => {
-    spyOn(component.onAddItem, 'next');
-    component.currentEditingItemId = '';
-    component.onPricingAdding();
-    expect(component.onAddItem.next).toHaveBeenCalledWith(null);
+  it('should convert form to allDataModel correctly', () => {
+    const offerFormGroup = component.buildOffer(new OffersCreateFields());
+    const offersArray = component.manageForm.get('specialOffersFields') as FormArray;
+    offersArray.setControl(0, offerFormGroup);
+
+    offerFormGroup.setControl('offersTextFields', new FormArray([
+      component.buildText({ culture: 'es', label: 'label', disclaimer: 'text' } as OffersTextsCreateFields)
+    ]));
+
+    component.chips.offerChips = [{
+      fuels: ['gasolina'],
+      locations: ['Madrid'],
+      models: ['Focus']
+    }];
+
+    component.CopyFormToAllDataModel();
+
+    expect(component.allDataModel!.offersCreateViewModel!.specialOffersFields.length).toBeGreaterThan(0);
   });
 
-  it('should emit onAddItem after confirmation when item is being edited', () => {
-    spyOn(component.onAddItem, 'next');
-    spyOn(component as any, 'openConfirmDialog').and.returnValue({ subscribe: (cb: any) => cb(true) } as any);
-    component.currentEditingItemId = 'some-id';
-    component.onPricingAdding();
-    expect(component.onAddItem.next).toHaveBeenCalledWith(null);
-  });
 
-  it('should save valid sale pricing and stop editing', () => {
-    const formValue = {
-      vat: 0.21,
-      monthFee: 10,
-      downPayment: 0,
-      termInMonths: 12
-    };
-    spyOn(component, 'checkDuplicateSalePricing').and.returnValue(false);
-    spyOn(component, 'checkDuplicateSaleType').and.returnValue(false);
-    spyOn(component, 'checkDuplicateSaleId').and.returnValue(false);
-    spyOn(component as any, 'saveItem');
-    spyOn(component as any, 'stopEditing');
+  it('should convert to CreateOrReplaceCampaignModel', () => {
+    component.allDataModel!.offersCreateViewModel!.channel = 'web';
+    component.allDataModel!.offersCreateViewModel!.country = 'ES';
+    component.allDataModel!.offersCreateViewModel!.externalId = 'ext123';
+    component.allDataModel!.offersCreateViewModel!.partner = 'partner1';
+    component.allDataModel!.offersCreateViewModel!.specialOfferCode = 'codeX';
 
-    component.status = 0;
-    component.pricingType = PricingType.sale;
-    component.form.setValue(formValue);
-    component.savePricing();
-
-    expect(component.form?.valid).toBeTrue();
-    expect((component as any).saveItem).toHaveBeenCalled();
-    expect((component as any).stopEditing).toHaveBeenCalled();
-  });
-
-  it('should not save if form is invalid', () => {
-    spyOn(component, 'markAllAsTouched');
-    component.form = new FormGroup({ price: new FormControl(null, Validators.required) });
-    component.savePricing();
-    expect(component.markAllAsTouched).toHaveBeenCalled();
-  });
-
-  it('should return early if duplicate lease/loan pricing is detected', () => {
-    const formValue = {
-      vat: 0.21,
-      monthFee: 100,
-      downPayment: 0,
-      termInMonths: 12
-    };
-    component.status = FormStatus.New;
-    component.pricingType = PricingType.sale;
-
-    spyOn(component, 'checkDuplicateSalePricing').and.returnValue(true);
-    spyOn(component, 'checkDuplicateSaleType').and.returnValue(false);
-    const saveSpy = spyOn(component as any, 'saveItem');
-    const stopSpy = spyOn(component as any, 'stopEditing');
-
-    component.form.setValue(formValue);
-    component.savePricing();
-
-    expect(component.form?.valid).toBeTrue();
-    expect(saveSpy).not.toHaveBeenCalled();
-    expect(stopSpy).not.toHaveBeenCalled();
-  });
-
-  it('should calculate monthFeeExcludingTaxes and save item for lease pricing', () => {
-    const formValue = {
-      vat: 0.21,
-      monthFee: 121,
-      downPayment: 0,
-      termInMonths: 12
-    };
-
-    const expectedMonthFeeExcludingTaxes = 100;
-
-    component.status = FormStatus.New;
-    component.pricingType = PricingType.lease;
-
-    spyOn(component, 'checkDuplicateLeaseLoanPricing').and.returnValue(false);
-    spyOn(component, 'checkDuplicateLeaseLoanId').and.returnValue(false);
-    const saveSpy = spyOn(component as any, 'saveItem');
-    const stopSpy = spyOn(component as any, 'stopEditing');
-
-    component.form = fb.group({
-      vat: [formValue.vat],
-      monthFee: [formValue.monthFee],
-      downPayment: [formValue.downPayment],
-      termInMonths: [formValue.termInMonths]
+    component.manageForm.patchValue({
+      startDate: '2025-01-01',
+      endDate: '2025-01-31'
     });
 
-    component.savePricing();
-
-    expect(saveSpy).toHaveBeenCalled();
-    const savedData = saveSpy.calls.mostRecent().args[0] as PricingDetail;
-    expect(savedData.monthFeeExcludingTaxes).toBeCloseTo(expectedMonthFeeExcludingTaxes, 1);
-    expect(stopSpy).toHaveBeenCalled();
+    const model = component.ConvertToCreateOrReplaceCampaignModel();
+    expect(model).toBeTruthy();
+    expect(model.specialOfferCode).toBeDefined();
   });
 
-  it('should emit onCancelEdit if form is not dirty', () => {
-    spyOn(component.onCancelEdit, 'next');
-    spyOn(component as any, 'stopEditing');
-    component.form.markAsPristine();
-    component.cancel();
-    expect(component.onCancelEdit.next).toHaveBeenCalled();
-    expect((component as any).stopEditing).toHaveBeenCalled();
-  });
-
-  it('should emit onCancelEdit after confirm if form is dirty', () => {
-    spyOn(component.onCancelEdit, 'next');
-    spyOn(component as any, 'stopEditing');
-    spyOn(component as any, 'openConfirmDialog').and.returnValue({ subscribe: (cb: any) => cb(true) } as any);
-    component.form.markAsDirty();
-    component.cancel();
-    expect(component.onCancelEdit.next).toHaveBeenCalled();
-    expect((component as any).stopEditing).toHaveBeenCalled();
-  });
-
-  it('should return current pricing from form', () => {
-    const dummyArray = fb.array([fb.group({ pricingId: '1' })]);
-    component.form = fb.group({}); // necesita tener parent
-    component.form.setParent(fb.group({ lease: dummyArray }));
-    const result = (component as any).currentPricings;
+  it('should map offers from form', () => {
+    const result = component.MapOffers();
     expect(Array.isArray(result)).toBeTrue();
   });
 
-  it('should return current loan pricing from form', () => {
-    const dummyArray = fb.array([fb.group({ pricingId: '1' })]);
-    component.form = fb.group({});
-    component.form.setParent(fb.group({ loan: dummyArray }));
-    const result = (component as any).currentLoanPricings;
-    expect(Array.isArray(result)).toBeTrue();
+  it('should fill chips from offersCreateViewModel', () => {
+    const field = new OffersCreateFields();
+    field.fuelTypes = 'diesel';
+    field.model = 'model1';
+    field.location = 'Madrid';
+    component.allDataModel!.offersCreateViewModel!.specialOffersFields = [field];
+
+    component.fillChips();
+
+    expect(component.chips.offerChips.length).toBe(1);
+    expect(component.chips.offerChips[0].fuels).toContain('diesel');
+    expect(component.chips.offerChips[0].models).toContain('model1');
+    expect(component.chips.offerChips[0].locations).toContain('Madrid');
   });
 
-  it('should extract pricing details from FormArray', () => {
-    const array = fb.array([
-      fb.group({ pricingId: ['123'], monthFee: [100] }),
-      fb.group({ pricingId: ['456'], monthFee: [200] })
-    ]);
-    const result = (component as any).extractPricingDetail(array);
-    expect(result.length).toBe(2);
+  it('should handle onActionOnOffer correctly (add model)', () => {
+    const mockEvent = {
+      chipInput: { inputElement: document.createElement('input') },
+      value: 'BMW'
+    };
+    component.onActionOnOffer({ type: 'model', action: 'add', chipEvent: mockEvent, index: 0 });
+    expect(component.chips.offerChips[0].models).toContain('BMW');
   });
 
-  it('should extract loan pricing details from FormArray', () => {
-    const array = fb.array([
-      fb.group({ pricingId: ['aaa'], debitInterest: [3.5] }),
-      fb.group({ pricingId: ['bbb'], debitInterest: [2.0] })
-    ]);
-    const result = (component as any).extractLoanPricingDetail(array);
-    expect(result.length).toBe(2);
+  it('should handle onActionOnOffer correctly (remove model)', () => {
+    component.chips.offerChips.push({ models: ['Audi'], fuels: [], locations: [] });
+    component.onActionOnOffer({ type: 'model', action: 'remove', value: 'Audi', index: 0 });
+    expect(component.chips.offerChips[0].models).not.toContain('Audi');
   });
 
-  it('should detect duplicate lease or loan pricing', () => {
-    component.pricingType = 0;
-    component['currentIndex'] = -1;
-    component.form = fb.group({
-      downPayment: [1000],
-      yearKms: [15000],
-      termInMonths: [36]
-    });
-    const leaseArray = fb.array([
-      fb.group({ downPayment: [1000], yearKms: [15000], termInMonths: [36] })
-    ]);
-    const loanArray = fb.array([]);
-    component.form.setParent(fb.group({ lease: leaseArray, loan: loanArray }));
-    const result = component.checkDuplicateLeaseLoanPricing();
-    expect(result).toBe(true);
+  it('should handle onActionOnOffer for adding text', () => {
+    spyOn<any>(component, 'addText');
+    component.onActionOnOffer({ type: 'text', action: 'add', index: 0 });
+    expect((component as any).addText).toHaveBeenCalledWith(0);
   });
 
-  it('should detect duplicate sale pricing', () => {
-    const array = fb.array([
-      fb.group({ price: [120] }),
-      fb.group({ price: [130] })
-    ]);
-    component.form = fb.group({ price: [120] });
-    component['currentIndex'] = 1;
-    component.form.setParent(fb.group({ sale: array }));
-    const result = component.checkDuplicateSalePricing();
-    expect(result).toBe(true);
-  });
-
-  it('should detect duplicate sale type', () => {
-    const array = fb.array([
-      fb.group({ type: ['b2b'] }),
-      fb.group({ type: ['b2c'] })
-    ]);
-    component.form = fb.group({ type: ['b2b'] });
-    component['currentIndex'] = 1;
-    component.form.setParent(fb.group({ sale: array }));
-    const result = component.checkDuplicateSaleType();
-    expect(result).toBe(true);
-  });
-
-  it('should detect duplicate lease/loan ID', () => {
-    const pricingId = 'DUPLICATE-ID';
-    component.pricingType = 0;
-    component['currentIndex'] = 1;
-    component.form = fb.group({ pricingId: [pricingId] });
-
-    const leaseArray = fb.array([
-      fb.group({ pricingId: [pricingId] })
-    ]);
-    const loanArray = fb.array([]);
-    const parent = fb.group({ lease: leaseArray, loan: loanArray, sale: fb.group({ pricingId: [pricingId] }) });
-    component.form.setParent(parent);
-
-    const result = component.checkDuplicateLeaseLoanId();
-    expect(result).toBe(true);
-  });
-
-  it('should return false in checkDuplicateLeaseLoanPricing when pricingType is not Lease or Loan', () => {
-    component.pricingType = PricingType.sale;
-    component.form = new FormGroup({
-      sale: new FormArray([])
+  it('should correctly map offers from form values to OfferModelApi objects', () => {
+    const offerFormGroup = component.buildOffer({
+      amount: '1000',
+      financeMode: 'Cash',
+      type: 'Cash',
+      minPrice: '500',
+      maxPrice: '1500',
+      fuelTypes: '',
+      make: 'Toyota',
+      model: '',
+      location: '',
+      offersTextFields: [{
+        culture: 'es', label: 'Label', disclaimer: 'Disclaimer',
+        cultureError: undefined,
+        labelError: undefined,
+        disclaimerError: undefined,
+        offerId: undefined,
+        index: undefined
+      }],
+      campaignId: '',
+      index: ''
     });
 
-    const result = component['checkDuplicateLeaseLoanPricing']();
-    expect(result).toBeFalse();
+    const formArray = component.manageForm.get('specialOffersFields') as FormArray;
+    formArray.clear();
+    formArray.push(offerFormGroup);
+
+    component.chips.offerChips = [{
+      fuels: ['diesel'],
+      models: ['Corolla'],
+      locations: ['Madrid']
+    }];
+
+    const mappedOffers = component.MapOffers();
+
+    expect(mappedOffers.length).toBeGreaterThan(0);
+    expect(mappedOffers[0]).toBeDefined();
+    expect(mappedOffers[0].make).toBe('Toyota');
+    expect(mappedOffers[0].fuelTypes).toBe('diesel');
+    expect(mappedOffers[0].model).toBe('Corolla');
+    expect(mappedOffers[0].location).toBe('Madrid');
   });
 
-  // ---------------- NUEVOS TESTS ----------------
 
-  it('initializeData (loan) debe poner validadores y parchar valores cuando status=Edit', () => {
-    component.pricingType = PricingType.loan;
-    component.vat = 0.21;
-
-    component.form = new FormGroup({
-      pricingId: new FormControl(),
-      annualMileageUnit: new FormControl(),
-      yearKms: new FormControl(),
-      termInMonths: new FormControl(),
-      monthFee: new FormControl(),
-      monthFeeExcludingTaxes: new FormControl(),
-      debitInterest: new FormControl(),
-      effectiveInterest: new FormControl(),
-      totalAmountToBePaid: new FormControl(),
-      excessMileageRate: new FormControl(),
-      underMileageRate: new FormControl(),
-      serviceRates: new FormControl(),
-      downPayment: new FormControl(),
-      vat: new FormControl()
-    });
-
-    component['status'] = FormStatus.Edit;
-    component['editingPricing'] = {
-      pricingId: 'P1',
-      annualMileageUnit: 'KM',
-      yearKms: 10000,
-      termInMonths: 24,
-      monthFee: 121,
-      monthFeeExcludingTaxes: 100,
-      debitInterest: 3.5,
-      effectiveInterest: 4.2,
-      totalAmountToBePaid: 1000,
-      excessMileageRate: 0.1,
-      underMileageRate: 0.05,
-      serviceRates: [],
-      downPayment: 0
-    } as PricingDetail;
-
-    component.mileageUnits = [{ value: 'KM', code: '1', field: undefined, tenant: undefined, id: undefined }];
-
-    (component as any).initializeData();
-
-    expect(component.form.get('debitInterest')?.hasValidator(Validators.required)).toBeTrue();
-    expect(component.form.get('effectiveInterest')?.hasValidator(Validators.required)).toBeTrue();
-
-    expect(component.form.get('annualMileageUnit')?.hasValidator(Validators.required)).toBeFalse();
-    expect(component.form.get('yearKms')?.hasValidator(Validators.required)).toBeFalse();
-
-    expect(component.form.get('pricingId')?.value).toBe('P1');
-    expect(component.form.get('annualMileageUnit')?.value).toBe('KM');
-    expect(component.form.get('yearKms')?.value).toBe(10000);
-    expect(component.form.get('termInMonths')?.value).toBe(24);
-    expect(component.form.get('vat')?.value).toBe(0.21);
+  it('should remove fuel on action type "fuel" with action "remove"', () => {
+    component.chips.offerChips = [{ fuels: ['diesel'], locations: [], models: [] }];
+    component.onActionOnOffer({ type: 'fuel', action: 'remove', value: 'diesel', index: 0 });
+    expect(component.chips.offerChips[0].fuels).not.toContain('diesel');
   });
 
-  it('checkDuplicateLeaseLoanPricing (loan) devuelve true si hay duplicado en lease o loan (≠ currentIndex)', () => {
-    component.pricingType = PricingType.loan;
-    component['currentIndex'] = 1;
-
-    component.form = new FormGroup({
-      downPayment: new FormControl(500),
-      yearKms: new FormControl(15000),
-      termInMonths: new FormControl(36)
-    });
-
-    const leaseArray = new FormArray([
-      new FormGroup({ downPayment: new FormControl(500), yearKms: new FormControl(15000), termInMonths: new FormControl(36) }) // dup en lease
-    ]);
-    const loanArray = new FormArray([
-      new FormGroup({ downPayment: new FormControl(999), termInMonths: new FormControl(12) }),
-      new FormGroup({ downPayment: new FormControl(500), termInMonths: new FormControl(36) }) // idx 1 == currentIndex → NO cuenta
-    ]);
-
-    component.form.setParent(new FormGroup({ lease: leaseArray, loan: loanArray }));
-
-    const result = component.checkDuplicateLeaseLoanPricing();
-    expect(result).toBeTrue(); // por el duplicado en lease
+  it('should remove location on action type "location" with action "remove"', () => {
+    component.chips.offerChips = [{ fuels: [], locations: ['Sevilla'], models: [] }];
+    component.onActionOnOffer({ type: 'location', action: 'remove', value: 'Sevilla', index: 0 });
+    expect(component.chips.offerChips[0].locations).not.toContain('Sevilla');
   });
 
-  it('checkDuplicateLeaseLoanPricing (loan) detecta duplicado en loan con índice distinto al actual', () => {
-    component.pricingType = PricingType.loan;
-    component['currentIndex'] = 0;
+  it('should remove offer from chips and form on action type "offer" with action "remove"', () => {
+    const offer = component.buildOffer(new OffersCreateFields());
+    const offersArray = component.manageForm.get('specialOffersFields') as FormArray;
+    offersArray.push(offer);
+    component.chips.offerChips.push({ fuels: [], locations: [], models: [] });
 
-    component.form = new FormGroup({
-      downPayment: new FormControl(500),
-      yearKms: new FormControl(15000),
-      termInMonths: new FormControl(36)
-    });
+    const initialLength = component.OffersArray.length;
+    component.onActionOnOffer({ type: 'offer', action: 'remove', index: 0 });
 
-    const leaseArray = new FormArray([]);
-    const loanArray = new FormArray([
-      new FormGroup({ downPayment: new FormControl(111), termInMonths: new FormControl(12) }),
-      new FormGroup({ downPayment: new FormControl(500), termInMonths: new FormControl(36) }) // dup en idx 1 (≠ currentIndex)
-    ]);
-
-    component.form.setParent(new FormGroup({ lease: leaseArray, loan: loanArray }));
-
-    expect(component.checkDuplicateLeaseLoanPricing()).toBeTrue();
+    expect(component.OffersArray.length).toBe(initialLength - 1);
+    expect(component.chips.offerChips.length).toBe(0);
   });
 
-  it('checkDuplicateLeaseLoanId (loan) devuelve true si hay id duplicado en lease o sale (loan mismo índice no cuenta)', () => {
-    component.pricingType = PricingType.loan;
-    component['currentIndex'] = 1;
+  it('should add a location to the offer chip', () => {
+    const mockEvent = {
+      chipInput: { inputElement: document.createElement('input') },
+      value: 'Sevilla'
+    };
 
-    const pricingId = 'DUP-ID';
-    component.form = new FormGroup({ pricingId: new FormControl(pricingId) });
+    component.chips.offerChips = [{ locations: [], fuels: [], models: [] }];
+    (component as any).addLocation(mockEvent, 0);
 
-    const leaseArray = new FormArray([
-      new FormGroup({ pricingId: new FormControl(pricingId) }) // dup en lease
-    ]);
-    const loanArray = new FormArray([
-      new FormGroup({ pricingId: new FormControl('OTHER') }),
-      new FormGroup({ pricingId: new FormControl(pricingId) }) // idx 1 == currentIndex → NO cuenta
-    ]);
-    const saleGroup = new FormGroup({ pricingId: new FormControl(pricingId) }); // dup en sale
-
-    component.form.setParent(new FormGroup({ lease: leaseArray, loan: loanArray, sale: saleGroup }));
-
-    expect(component.checkDuplicateLeaseLoanId()).toBeTrue();
-  });
-
-  it('suscripción editingPricingIdAction$ establece currentIndex, editingPricing e invoca initializeData', () => {
-    component.pricingType = PricingType.lease;
-
-    const initSpy = spyOn<any>(component, 'initializeData').and.callThrough();
-
-    component.ngOnInit();
-
-    ps.editingPricingIdAction$.next({
-      type: PricingType.lease,
-      index: 3,
-      data: { pricingId: 'X' } as any
-    });
-
-    expect(component['currentIndex']).toBe(3);
-    expect(component['editingPricing']).toEqual(jasmine.objectContaining({ pricingId: 'X' }));
-    expect(initSpy).toHaveBeenCalled();
+    expect(component.chips.offerChips[0].locations).toContain('Sevilla');
   });
 
 });
+
+Y necesito cubrir los métodos addFuel, onActionOnText, removeText, getFormGroup, textsArray y addText
