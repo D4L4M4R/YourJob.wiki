@@ -1,60 +1,97 @@
-[Fact]
-public async Task GetModels_WhenCached_ShouldSkipHttpCall_OnSecondInvocation()
+using Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Models;
+using Microsoft.Extensions.Caching.Memory;
+using PartnerCommunicator.Abstractions.Models;
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Threading.Tasks;
+
+namespace Ald.Omega.Dispatcher.MarketplaceConnectors.Autoscout.Services
 {
-    // arrange
-    var baseUrl = "https://api.example.com/makes";
-    var makeId = "42";
-    var expectedUrl = $"{baseUrl}?makeId={makeId}";
-
-    var payload = new MakeContainer
+    public class ModelsService : IModelsService
     {
-        Makes =
-        [
-            new Make
-            {
-                Id = int.Parse(makeId),
-                Name = "Lancia",
-                Models = TestHelper.FillModels()
-            }
-        ]
-    };
-    var json = JsonSerializer.Serialize(payload);
+        // Caché y TTL estáticos (compartidos por todas las instancias del servicio)
+        private static readonly IMemoryCache _cache = new MemoryCache(new MemoryCacheOptions());
+        private static TimeSpan _ttl = TimeSpan.FromMinutes(30);
 
-    var handler = new Mock<HttpMessageHandler>(MockBehavior.Strict);
-
-    // Solo permitimos UNA llamada HTTP GET (la 1ª). Si hubiera una 2ª, el test fallará.
-    handler.Protected()
-        .Setup<Task<HttpResponseMessage>>(
-            "SendAsync",
-            ItExpr.Is<HttpRequestMessage>(r =>
-                r.Method == HttpMethod.Get &&
-                r.RequestUri!.ToString() == expectedUrl),
-            ItExpr.IsAny<CancellationToken>())
-        .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK)
+        /// <summary>
+        /// Permite ajustar el TTL de la caché globalmente (opcional).
+        /// </summary>
+        public static void SetCacheTtl(TimeSpan ttl)
         {
-            Content = new StringContent(json, Encoding.UTF8, "application/json")
-        })
-        .Verifiable();
+            if (ttl <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(ttl));
+            _ttl = ttl;
+        }
 
-    var client = CreateHttpClient(handler);
-    var sut = new ModelsService();
+        /// <summary>
+        /// Limpia la caché (opcional, útil en tests).
+        /// </summary>
+        public static void ClearCache() => (_cache as MemoryCache)?.Compact(1.0);
 
-    // act
-    var (firstMakes, firstErrors)  = await sut.GetModels(client, baseUrl, makeId);
-    var (secondMakes, secondErrors) = await sut.GetModels(client, baseUrl, makeId); // debe venir de caché
+        public virtual async Task<(List<Make>, List<Error>)> GetModels(HttpClient client, string baseUrl, string makeId = "")
+        {
+            if (string.IsNullOrEmpty(baseUrl)) throw new ArgumentNullException(nameof(baseUrl));
+            if (client is null) throw new ArgumentNullException(nameof(client));
 
-    // assert
-    firstErrors.Should().BeEmpty();
-    secondErrors.Should().BeEmpty();
+            var errors = new List<Error>();
+            var cacheKey = BuildCacheKey(baseUrl, makeId);
 
-    firstMakes.Should().NotBeNullOrEmpty();
-    secondMakes.Should().NotBeNullOrEmpty();
-    secondMakes.Should().BeEquivalentTo(firstMakes, "second call should be served from cache");
+            // 1) Intentar cache
+            if (_cache.TryGetValue(cacheKey, out List<Make> cached))
+            {
+                return (cached, errors);
+            }
 
-    // comprobamos que SOLO hubo una llamada HTTP
-    handler.Protected().Verify(
-        "SendAsync",
-        Times.Once(),
-        ItExpr.IsAny<HttpRequestMessage>(),
-        ItExpr.IsAny<CancellationToken>());
+            // 2) No estaba en caché => llamada HTTP
+            var makesFilter = string.IsNullOrEmpty(makeId) ? "" : $"?makeId={makeId}";
+            var requestUri = $"{baseUrl}{makesFilter}";
+            HttpResponseMessage httpResponse = null;
+
+            try
+            {
+                httpResponse = await client.GetAsync(requestUri);
+            }
+            catch (Exception ex)
+            {
+                errors.Add(new Error
+                {
+                    Description = ex.Message,
+                    ErrorType = Error.Type.Warning
+                });
+
+                return (new List<Make>(), errors);
+            }
+
+            if (httpResponse.IsSuccessStatusCode)
+            {
+                List<Make> brandsWithModels = new();
+                var responseString = await httpResponse.Content.ReadAsStringAsync();
+
+                try
+                {
+                    var container = System.Text.Json.JsonSerializer.Deserialize<MakeContainer>(responseString);
+                    brandsWithModels = container?.Makes ?? new List<Make>();
+
+                    // 3) Guardar en caché si hay datos
+                    _cache.Set(cacheKey, brandsWithModels, _ttl);
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(new Error
+                    {
+                        Description = ex.Message,
+                        ErrorType = Error.Type.Warning
+                    });
+                }
+
+                return (brandsWithModels, errors);
+            }
+
+            // No éxito HTTP => no cacheamos
+            return (new List<Make>(), errors);
+        }
+
+        private static string BuildCacheKey(string baseUrl, string makeId)
+            => $"makes::{baseUrl}::makeId={makeId ?? string.Empty}";
+    }
 }
