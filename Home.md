@@ -1,1 +1,1 @@
-[omega_conectors.pptx](https://github.com/user-attachments/files/22255991/omega_conectors.pptx)
+[2025_09_Omega Project Presentation.pptx](https://github.com/user-attachments/files/22292407/2025_09_Omega.Project.Presentation.pptx)
