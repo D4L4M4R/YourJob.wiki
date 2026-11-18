@@ -5,3 +5,4 @@ https://app.pluralsight.com/ilx/video-courses/ea2dbac3-9c3d-40b0-af52-7c20390039
 
 
 https://app.pluralsight.com/skilliq/scrum/intro
+[Full Stack Developer_JD.docx](https://github.com/user-attachments/files/35032901/Full.Stack.Developer_JD.docx)
