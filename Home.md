@@ -15,3 +15,6 @@ I’ve been working for Ayvens for almost three years, through a consultancy, an
 I work as a full stack developer. On the backend I work with C# and .NET, using Domain-Driven Design with commands and handlers. Recently we migrated the platform from .NET 8 to .NET 10. On the frontend I work with Angular and TypeScript. Our services run in Docker containers, and we deploy with Azure DevOps pipelines. I also write unit tests as part of my daily work. We work in sprints, with the usual Agile ceremonies.
 
 I really enjoy working on Omega and with the team, and I know the project and the business very well. So I’m very happy about the opportunity to become an internal employee and to keep growing with Ayvens.
+
+[CompBen Ayvens_2027_individual contributor.pdf](https://github.com/user-attachments/files/35513902/CompBen.Ayvens_2027_individual.contributor.pdf)
+
